@@ -1,21 +1,36 @@
 # النجاح — المنصة التعليمية الجزائرية
 
-واجهة عربية RTL للسنة الرابعة متوسط، مبنية حاليًا كصفحة HTML/CSS/JavaScript متصلة بخدمات Supabase من المتصفح.
+واجهة عربية باتجاه RTL لدعم تلاميذ السنة الرابعة متوسط ومرافقة أساتذة وإدارة المؤسسات التعليمية.
 
-## البنية الحالية
-- نقطة الدخول: `index.html`
-- إعداد Vercel: `vercel.json`
-- لا توجد حاليًا حزمة بناء أو إطار عمل؛ النشر ثابت من جذر المستودع.
-- الواجهة تتضمن أقسام الدروس، أرشيف امتحانات شهادة التعليم المتوسط، الإعلانات، تسجيل الدخول، مجموعات الأقسام والمحادثات.
+## التقنية والبنية
+- الواجهة: HTML + Tailwind CDN + JavaScript + Supabase JS v2.
+- قاعدة البيانات والمصادقة والتخزين والوقت الحقيقي: Supabase.
+- الاستضافة والنشر التلقائي: Vercel.
+- نقطة الدخول: `index.html`.
+- إعداد Vercel: `vercel.json`.
+- وظائف المصادقة: `supabase/functions/username-login` و`supabase/functions/username-register`.
+- جذر المشروع: جذر المستودع `/`.
+- الفرع: `main`.
 
-## النشر
-- GitHub: `yacinetajer-ai/alnajaah`
-- الفرع: `main`
-- الاستضافة: Vercel
-- جذر المشروع: `/`
+## المستودعات والنشر
+- GitHub: https://github.com/yacinetajer-ai/alnajaah
+- Vercel project: `alnajaah-git`
+- رابط النشر المرتبط تلقائيًا بالفرع: https://alnajaah-git.vercel.app
+- النطاق المختصر `https://alnajaah.vercel.app` مربوط حاليًا بنشر إنتاجي بعينه؛ انظر `docs/PRODUCTION_STATUS.md` قبل الاعتماد على تحديثه تلقائيًا.
 
-## إعدادات Supabase
-تعتمد الواجهة على مشروع Supabase قائم وعلى وظائف Edge Functions وسياسات قاعدة البيانات. لا تضع مفاتيح الخدمة السرية أو مفاتيح الإدارة في هذا المستودع أو في كود المتصفح. يجب أن يكون مفتاح المتصفح من نوع publishable/anon فقط، مع فرض RLS والتحقق من الصلاحيات داخل قاعدة البيانات والدوال الخلفية.
+## Supabase
+- Project ref: `znmlvcgtjnafnzditbhn`
+- Edge Functions: `username-login` و`username-register`، الحالة النشطة version 6.
+- Buckets: `learning-assets` (عام لملفات الدروس والامتحانات) و`class-chat-files` (خاص بمرفقات المحادثات).
+- تتطلب وظائف Edge Function متغيرات Supabase الافتراضية `SUPABASE_URL` و`SUPABASE_ANON_KEY` و`SUPABASE_SERVICE_ROLE_KEY` داخل بيئة Supabase. لا تُضف مفتاح service-role إلى GitHub أو Vercel أو كود المتصفح.
 
-## حدود التحقق
-وجود عناصر الواجهة لا يعني أن قاعدة البيانات تحتوي جميع الدروس أو صور الامتحانات والتصحيحات. يلزم فحص الجداول والسياسات والدوال والتخزين، ثم اختبار حسابات المدير والأستاذ والتلميذ والمحادثات على بيئة حقيقية قبل إعلان الاكتمال.
+## التحقق الآلي
+يوجد GitHub Actions workflow في `.github/workflows/validate.yml` يفحص صياغة JavaScript المضمنة وملفات النشر المطلوبة. آخر تحقق ناجح سجّل نجاح فحص الصياغة ووجود ملفات النشر.
+
+## مصادر تعليمية استرشادية
+- الديوان الوطني للمطبوعات المدرسية: https://www.onps.dz/category/الكتب/scolaires/cem/4cem
+- موارد السنة الرابعة متوسط في DzExams: https://www.dzexams.com/ar/4am
+- المخططات السنوية الرسمية للتربية المدنية: https://education.gov.dz/wp-content/uploads/2015/04/4-AM-ed-civ.pdf
+
+## حدود المحتوى والتحقق
+راجع `docs/PRODUCTION_STATUS.md` للأعداد الفعلية في قاعدة البيانات. لا تعتبر ملخصات الدروس المنشورة بديلا عن مراجعة الأستاذ أو عن الكتاب المدرسي. ولا يوصف أرشيف الامتحانات بأنه مكتمل حتى تُرفع صور المواضيع والتصحيحات فعليا إلى التخزين وتُختبر روابطها.
