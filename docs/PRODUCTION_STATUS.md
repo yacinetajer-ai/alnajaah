@@ -64,3 +64,12 @@ The lesson entries are concise study notes, not a verified complete transcriptio
 5. The branded alias alnajaah.vercel.app is separate from the Git-connected Vercel project; use https://alnajaah-git.vercel.app.
 
 Do not announce this platform as a complete exam archive until exam images and correction files are uploaded and verified, and teacher/student and chat flows have been exercised with real accounts.
+
+
+## تحديثات 7 ديسمبر 2026
+- أضيف بناء Vite وتقسيم حزمة Supabase، وملفات PWA للتثبيت والتخزين المؤقت لهيكل التطبيق وبعض قراءات المحتوى العامة بعد الاتصال.
+- أضيف فلتر وتجميع حسب الفصل الدراسي، وترتيب يدوي للدروس، وروابط مباشرة قابلة للمشاركة.
+- أضيف حذف الدروس للمسؤول الأعلى فقط، مع حذف سجلات التقدم والمفضلة التابعة عند حذف الدرس.
+- آخر فحص CI: فحص الصياغة والاختبارات الآلية وبناء Vite والتحقق من ملفات `dist` وتوليد أرشيف المصدر.
+- لا تزال حقول الشرح المفصل والأمثلة والتمرينات فارغة للدروس القديمة، كما أن أرشيف الامتحانات المصورة لم يُرفع إلى Storage بعد. روابط الأرشيف الخارجي في الواجهة مساعدة مؤقتة وليست بديلاً عن استضافة الصور والملفات داخل المنصة.
+- الفصل الدراسي للدروس القديمة «غير محدد» إلى أن يراجع التوزيع السنوي ويُدخل الفصل الصحيح؛ لم تُسنَد الفصول بالتخمين.
