@@ -19,7 +19,7 @@
 (()=>{'use strict';
 const URL='https://znmlvcgtjnafnzditbhn.supabase.co',KEY='sb_publishable_p8QetbIsUsedUl8QYJjjaA_u0JeBjK-';
 const db=supabase.createClient(URL,KEY),$=id=>document.getElementById(id);
-const edge=URL+'/functions/v1/';let user=null,profile=null,subjects=[],activeGroup=null,groupChannel=null,notificationChannel=null,authMode='login';
+const edge=URL+'/functions/v1/';let user=null,profile=null,subjects=[],publicLessons=[],publicExams=[],activeGroup=null,groupChannel=null,notificationChannel=null,authMode='login';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'\&amp;','<':'\&lt;','>':'\&gt;','"':'\&quot;',"'":'\&#39;'}[c]));
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),4000)}
 function subjectName(id){return subjects.find(x=>x.id===id)?.name||'عام'}
