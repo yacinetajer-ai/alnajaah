@@ -1,2 +1,6 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 
 *{box-sizing:border-box}body{font-family:Cairo,sans-serif;background:#f4f8f6;color:#123b37}.hero{background:radial-gradient(circle at 15% 20%,#d6a94e44,transparent 32%),linear-gradient(120deg,#082f2c,#0f766e)}.card{background:white;border:1px solid #e1ece7;border-radius:18px;box-shadow:0 8px 25px #123b370b}.field{width:100%;border:1px solid #d5e3de;border-radius:12px;padding:11px 13px;background:white;outline:none}.field:focus{border-color:#0f766e;box-shadow:0 0 0 3px #0f766e18}.btn{padding:10px 16px;border-radius:12px;font-weight:800}.primary{background:#0f766e;color:white}.soft{background:#e7f3ef;color:#0f766e}.badge{background:#e2f3ee;color:#0f766e;border-radius:30px;padding:4px 10px;font-size:11px;font-weight:800}.navbtn{padding:8px 12px;border-radius:10px;font-weight:700;color:#49645e}.navbtn:hover{background:#e7f3ef;color:#0f766e}.chat-scroll{height:min(52vh,520px);overflow:auto;background:#f6faf8;border-radius:16px;padding:14px}.bubble{max-width:min(82%,620px);border-radius:16px;padding:10px 13px;background:white;border:1px solid #e1ece7;overflow-wrap:anywhere}.bubble.mine{background:#e1f3ed;border-color:#c6e7dc;margin-right:auto}.muted{color:#718780}.hidden{display:none!important}button:disabled{opacity:.55;cursor:not-allowed}
