@@ -11,22 +11,37 @@ function showAuth(){ $('authModal').classList.remove('hidden');$('authModal').cl
 function closeAuth(){ $('authModal').classList.add('hidden');$('authModal').classList.remove('flex') }
 function setAuthMode(m){authMode=m;$('signupOnly').classList.toggle('hidden',m!=='signup');$('tabLogin').className='btn flex-1 '+(m==='login'?'primary':'bg-slate-100');$('tabSignup').className='btn flex-1 '+(m==='signup'?'primary':'bg-slate-100');$('authSubmit').textContent=m==='login'?'تسجيل الدخول':'إنشاء الحساب'}
 function renderLessonResults(){
- const q=($('lessonSearch')?.value||'').trim().toLowerCase(),sid=$('lessonFilterSubject')?.value||'',unit=$('lessonFilterUnit')?.value||'',term=$('lessonFilterTerm')?.value||'';
+ const q=($('lessonSearch')?.value||'').trim().toLowerCase();
+ const sid=$('lessonFilterSubject')?.value||'';
+ const unit=$('lessonFilterUnit')?.value||'';
+ const term=$('lessonFilterTerm')?.value||'';
  const rows=publicLessons.filter(x=>(!sid||x.subject_id===sid)&&(!unit||x.unit===unit)&&(!term||(x.term||'غير محدد')===term)&&(!q||[x.title,x.unit,x.content,x.detailed_content,subjectName(x.subject_id)].join(' ').toLowerCase().includes(q)));
  const terms=['الفصل الأول','الفصل الثاني','الفصل الثالث','غير محدد'];
- const subjectOrder=new Map(subjects.map((s,i)=>[s.id,i]));
- $('lessonList').innerHTML=terms.filter(t=>rows.some(x=>(x.term||'غير محدد')===t)).map(t=>{
+ const html=terms.map(t=>{
   const termRows=rows.filter(x=>(x.term||'غير محدد')===t);
-  const subjectGroups=[...new Set(termRows.map(x=>x.subject_id))].sort((a,b)=>(subjectOrder.get(a)??999)-(subjectOrder.get(b)??999)).map(subjectId=>{
-   const group=termRows.filter(x=>x.subject_id===subjectId).sort((a,b)=>(Number(a.lesson_order)||0)-(Number(b.lesson_order)||0)||a.title.localeCompare(b.title,'ar'));
-   return '<section class="col-span-full"><div class="flex items-center gap-2 mt-4 mb-3"><h4 class="font-bold text-base">'+esc(subjectName(subjectId))+'</h4><span class="badge">'+group.length+' درس</span></div><div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4">'+group.map(x=>{
-    const summary=x.content||'يتناول هذا الدرس موضوع '+x.title+' ضمن مادة '+subjectName(x.subject_id)+'.';
+  if(!termRows.length)return '';
+  const groups=subjects.filter(s=>termRows.some(x=>x.subject_id===s.id)).map(s=>{
+   const group=termRows.filter(x=>x.subject_id===s.id).sort((a,b)=>(Number(a.lesson_order)||0)-(Number(b.lesson_order)||0)||String(a.title||'').localeCompare(String(b.title||''),'ar'));
+   const cards=group.map(x=>{
+    const summary=x.content||('يتناول هذا الدرس موضوع '+x.title+' ضمن مادة '+subjectName(x.subject_id)+'.');
     const complete=String(x.detailed_content||'').trim().length>=120&&Array.isArray(x.examples)&&x.examples.length>0&&Array.isArray(x.exercises)&&x.exercises.length>0;
-    return '<article class="card p-5 flex flex-col"><span class="badge self-start">'+esc(t)+'</span><h3 class="font-black text-lg mt-3">'+esc(x.title)+'</h3>'+(x.unit?'<p class="text-xs muted mt-1">'+esc(x.unit)+'</p>':'')+'<p class="text-sm text-slate-600 mt-3 leading-7 line-clamp-3">'+esc(summary)+'</p><p class="text-xs mt-2 '+(complete?'text-emerald-700':'text-amber-700')+'">'+(complete?'شرح وأمثلة وتمرينات متاحة':'يجري استكمال الشرح التطبيقي')+'</p><div class="mt-auto pt-4 flex flex-wrap gap-2"><button type="button" class="btn soft text-xs" data-open-lesson="'+x.id+'">اقرأ الدرس كاملا</button><button type="button" class="btn soft text-xs" data-copy-lesson="'+x.id+'">نسخ رابط الدرس</button></div></article>';
-   }).join('')+'</div></section>';
+    return `<article class="card p-5 flex flex-col">
+      <span class="badge self-start">${esc(t)}</span>
+      <h3 class="font-black text-lg mt-3">${esc(x.title)}</h3>
+      ${x.unit?`<p class="text-xs muted mt-1">${esc(x.unit)}</p>`:''}
+      <p class="text-sm text-slate-600 mt-3 leading-7 line-clamp-3">${esc(summary)}</p>
+      <p class="text-xs mt-2 ${complete?'text-emerald-700':'text-amber-700'}">${complete?'شرح وأمثلة وتمرينات متاحة':'يجري استكمال الشرح التطبيقي'}</p>
+      <div class="mt-auto pt-4 flex flex-wrap gap-2">
+       <button type="button" class="btn soft text-xs" data-open-lesson="${x.id}">اقرأ الدرس كاملا</button>
+       <button type="button" class="btn soft text-xs" data-copy-lesson="${x.id}">نسخ رابط الدرس</button>
+      </div>
+    </article>`;
+   }).join('');
+   return `<div class="col-span-full"><div class="flex items-center gap-2 mt-4 mb-3"><h4 class="font-bold text-base">${esc(s.name)}</h4><span class="badge">${group.length} درس</span></div><div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4">${cards}</div></div>`;
   }).join('');
-  return '<section class="col-span-full"><div class="flex items-center gap-3 my-3"><h3 class="font-black text-xl">'+esc(t)+'</h3><span class="badge">'+termRows.length+' درس</span></div><div class="space-y-2">'+subjectGroups+'</div></section>';
- }).join('')||'<div class="card p-6">لا توجد نتائج مطابقة.</div>';
+  return `<section class="col-span-full"><div class="flex items-center gap-3 my-3"><h3 class="font-black text-xl">${esc(t)}</h3><span class="badge">${termRows.length} درس</span></div><div class="grid gap-2">${groups}</div></section>`;
+ }).join('');
+ $('lessonList').innerHTML=html||'<div class="card p-6">لا توجد نتائج مطابقة.</div>';
 }
 async function renderExamResults(){const q=($('examSearch')?.value||'').trim().toLowerCase(),sid=$('examFilterSubject')?.value||'',year=$('examFilterYear')?.value||'';const rows=publicExams.filter(x=>(!sid||x.subject_id===sid)&&(!year||String(x.year)===year)&&(!q||[x.title,x.year,subjectName(x.subject_id)].join(' ').toLowerCase().includes(q)));if(!rows.length){$('examList').innerHTML='<div class="card p-6">لا توجد امتحانات مصورة منشورة. ستظهر هنا صفحات الامتحانات الفعلية بعد رفعها، ولن نستبدل الصور بفهرس أو روابط خارجية.</div>';return}const cards=await Promise.all(rows.map(async x=>{const paths=(x.image_paths||[]).filter(Boolean),sol=(x.solution_paths||[]).filter(Boolean);const urls=await Promise.all(paths.map(async p=>{if(/^https?:\\\/\\\//i.test(p))return null;const r=await db.storage.from('learning-assets').createSignedUrl(p,1800);return r.error?null:r.data.signedUrl}));const imgs=urls.filter(Boolean).map((u,i)=>'<a href="'+u+'" target="_blank" rel="noopener"><img src="'+u+'" alt="صفحة '+(i+1)+' من امتحان '+esc(x.title)+'" loading="lazy" class="w-full rounded-xl border mt-2"></a>').join('');const links=sol.map((p,i)=>assetLink(p,'التصحيح '+(i+1))).join('');return '<article class="card p-5"><span class="badge">'+esc(subjectName(x.subject_id))+' · '+x.year+'</span><h3 class="font-black mt-3">'+esc(x.title)+'</h3>'+(imgs||'<p class="text-sm text-amber-800 bg-amber-50 rounded-xl p-3 mt-3">لا توجد صفحات صور مرفوعة لهذا الامتحان.</p>')+(links?'<div class="flex flex-wrap gap-2 mt-3">'+links+'</div>':'')+'</article>'}));$('examList').innerHTML=cards.join('')}
 async function loadPublic(){const [s,l,e,n]=await Promise.all([db.from('subjects').select('*').eq('is_active',true).order('sort_order'),db.from('lessons').select('*').eq('is_published',true).order('term',{ascending:true}).order('lesson_order',{ascending:true}).order('created_at',{ascending:false}),db.from('exam_papers').select('*').eq('is_published',true).order('year',{ascending:false}),db.from('announcements').select('*').eq('is_published',true).order('published_at',{ascending:false})]);const failures=[['المواد',s.error],['الدروس',l.error],['الامتحانات',e.error],['الإعلانات',n.error]].filter(x=>x[1]);if(failures.length)throw new Error(failures.map(x=>x[0]+': '+x[1].message).join(' | '));subjects=s.data||[];const activeSubjectIds=new Set(subjects.map(x=>x.id));publicLessons=(l.data||[]).filter(x=>activeSubjectIds.has(x.subject_id));publicExams=(e.data||[]).filter(x=>activeSubjectIds.has(x.subject_id)&&(x.image_paths||[]).some(p=>p&&!String(p).startsWith('http://')&&!String(p).startsWith('https://')));$('subjectCount').textContent=subjects.length;$('lessonCount').textContent=publicLessons.length;$('examCount').textContent=publicExams.length;
