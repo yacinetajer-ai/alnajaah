@@ -3,11 +3,11 @@
 واجهة عربية باتجاه RTL لدعم تلاميذ السنة الرابعة متوسط ومرافقة أساتذة وإدارة المؤسسات التعليمية.
 
 ## التقنية والبنية
-- الواجهة: HTML + Tailwind CDN + JavaScript + Supabase JS v2.
+- الواجهة: HTML + JavaScript ES modules عبر Vite + Tailwind CSS/PostCSS محلي + Supabase JS v2.
 - قاعدة البيانات والمصادقة والتخزين والوقت الحقيقي: Supabase.
 - الاستضافة والنشر التلقائي: Vercel.
-- نقطة الدخول: `index.html`.
-- إعداد Vercel: `vercel.json`.
+- نقطة دخول الويب: `index.html`، ومنطق التطبيق: `src/main.js`، والتنسيقات: `src/style.css`.
+- إعداد Vercel: `vercel.json` مع بناء إنتاجي إلى `dist/`.
 - وظائف المصادقة: `supabase/functions/username-login` و`supabase/functions/username-register`.
 - جذر المشروع: جذر المستودع `/`.
 - الفرع: `main`.
