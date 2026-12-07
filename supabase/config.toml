@@ -1,0 +1,7 @@
+project_id = "znmlvcgtjnafnzditbhn"
+
+[functions.username-login]
+verify_jwt = false
+
+[functions.username-register]
+verify_jwt = false
