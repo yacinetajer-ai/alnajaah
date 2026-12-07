@@ -24,7 +24,7 @@ const lessons = Array.from({ length: 79 }, (_, index) => ({
 }));
 
 async function mockPublicSupabase(page) {
-  await page.route('https://znmlvcgtjnafnzditbhn.supabase.co/rest/v1/**', async route => {
+  await page.route('**/rest/v1/**', async route => {
     const path = new URL(route.request().url()).pathname;
     let body = [];
     if (path.endsWith('/subjects')) body = subjects;
@@ -48,6 +48,7 @@ test('public homepage renders the nine active subjects and lesson cards', async 
   await expect(page.locator('h1')).toContainText('طريقك إلى');
   await expect(page.locator('#subjectCount')).toHaveText('9');
   await expect(page.locator('#lessonCount')).toHaveText('79');
+  console.log('LESSON LIST DIAGNOSTIC', await page.locator('#lessonList').innerText());
   await expect(page.locator('#lessonList article')).toHaveCount(79);
   expect(pageErrors).toEqual([]);
 });
@@ -58,6 +59,7 @@ test('lesson details, deep links, الفصل grouping and search work', async ({
   await expect(page.locator('#lessonCount')).toHaveText('79');
   const lessonButton = page.locator('[data-open-lesson]').filter({ hasText: 'التوكيد' }).first();
   await lessonButton.click();
+  console.log('DETAIL MODAL DIAGNOSTIC', await page.locator('#lessonList').innerText());
   await expect(page.locator('#lessonDetailModal')).toBeVisible();
   await expect(page.locator('#lessonDetailBody')).toContainText('التوكيد اللفظي');
   await expect(page.locator('#lessonDetailExamples article')).toHaveCount(1);
