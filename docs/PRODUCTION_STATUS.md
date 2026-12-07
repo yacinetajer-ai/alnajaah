@@ -4,19 +4,19 @@
 - GitHub repository: yacinetajer-ai/alnajaah
 - Branch: main
 - Vercel project: alnajaah-git
-- Latest verified Git deployment: READY, commit c165e8a34e926afbf63402164a178786c85330ec
-- Auto-deploy from main: enabled by the Git integration.
-- Public project hostname: https://alnajaah-git.vercel.app
-- https://alnajaah.vercel.app currently aliases the verified deployment, but is not attached as a project domain to alnajaah-git because it remains assigned to the older Vercel project. Transfer the domain in Vercel project settings to make it follow future deployments automatically.
+- Production deployment is linked to the GitHub main branch and auto-deploys on pushes.
+- Stable project hostname: https://alnajaah-git.vercel.app
+- The latest production deployment is verified READY. See Vercel deployment history for the current commit and deployment ID.
+- The separate hostname https://alnajaah.vercel.app belongs to an older Vercel project and is not the recommended production hostname.
 
 ## Supabase database
 Project ref: znmlvcgtjnafnzditbhn
 
 | Resource | Current records |
 |---|---:|
-| Subjects | 13 |
-| Published lessons | 94 |
-| Exam papers | 0 |
+| Active curriculum subjects | 9 |
+| Published lessons attached to active subjects | 79 (73 readable anonymously; remaining records are tenant-scoped) |
+| Published exam papers | 0 |
 | Institutions | 1 |
 | Profiles | 1 (super_admin) |
 | Class groups | 0 |
@@ -25,7 +25,18 @@ Project ref: znmlvcgtjnafnzditbhn
 | Storage objects | 0 |
 | Announcements | 1 |
 
-The 94 lessons are original concise study notes, not a verified complete transcription of every lesson in the official annual progression. Every subject has at least three entries, but coverage depth differs substantially by subject.
+The active fourth-year middle-school curriculum is restricted to nine subjects: Arabic, mathematics, French, English, natural and life sciences, physical sciences and technology, history and geography, Islamic education, and civic education. Amazigh, IT, arts, and music remain in the database but are inactive in this platform's curriculum, preserving their existing lesson records.
+
+The lesson entries are concise study notes, not a verified complete transcription of every lesson in the official annual progression. Coverage depth differs by subject.
+
+## Public data loading incident — fixed
+- Root cause: public RLS policies called SECURITY DEFINER helper functions, but EXECUTE had been revoked from the Supabase anon role. Anonymous reads of subjects failed, causing the frontend's initial data load to abort and leave the lesson/exam placeholders visible.
+- Applied migration `20261207171000_fix_public_read_helpers_and_limit_curriculum_to_nine_subjects` to grant anon execution only on the identity-scoped helpers `is_super_admin()`, `current_profile_role()`, and `current_institution_id()`. Anonymous callers receive false/null for identity checks; authenticated role grants remain in place.
+- Deactivated four non-core subject rows without deleting their records.
+- Updated `loadPublic()` to validate all four public queries, filter lessons/exams to active subjects, and show actionable error text instead of an endless loading placeholder.
+- Verified the database under the Supabase `anon` role: 9 active subjects, 73 publicly readable published lessons, 0 published exams.
+- GitHub Actions inline JavaScript syntax validation passed for the frontend repair commit.
+- Vercel production deployment for the frontend repair is READY.
 
 ## Auth and storage
 - username-login: ACTIVE, version 6
@@ -41,14 +52,15 @@ The 94 lessons are original concise study notes, not a verified complete transcr
 - Enabled role-specific admin access: super_admin manages platform institutions and users; institution_admin manages scoped users and content; teacher can manage class groups and add lessons.
 - Updated auth Edge Function CORS allowlist for both Vercel hostnames.
 - Version-controlled both Edge Function sources and Supabase config in the repository.
-- GitHub Actions JavaScript syntax check: SUCCESS on the latest successful run observed before the last documentation-only commits.
+- GitHub Actions JavaScript syntax validation: SUCCESS for the public-loader repair commit.
 - Vercel production deployment: READY.
+- Vercel runtime error query for the recent 30-minute window returned no errors. This is not a substitute for a real interactive browser test.
 
 ## Not yet verified / incomplete
 1. Exam archive is not populated: no exam paper images, correction scans, or storage objects exist yet.
 2. No teacher or student accounts exist, so role-based end-to-end login tests have not been completed.
 3. No class groups or messages exist, so live chat cannot yet be demonstrated with real participants.
-4. A live browser/console test was not available through the connected deployment API; READY confirms deployment state, not absence of all client-side runtime errors.
-5. The branded alias needs to be attached to the Git-connected Vercel project to follow future pushes automatically.
+4. A live interactive browser/console test was not available through the connected deployment API.
+5. The branded alias alnajaah.vercel.app is separate from the Git-connected Vercel project; use https://alnajaah-git.vercel.app.
 
-Do not announce this platform as a complete exam archive until the exam image and correction files are uploaded and verified, and teacher/student and chat flows have been exercised with real accounts.
+Do not announce this platform as a complete exam archive until exam images and correction files are uploaded and verified, and teacher/student and chat flows have been exercised with real accounts.
