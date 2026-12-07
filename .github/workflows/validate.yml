@@ -1,4 +1,4 @@
-name: Validate Alnajaah frontend
+name: Validate and build Alnajaah
 
 on:
   push:
@@ -6,48 +6,37 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
-  syntax:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Validate inline JavaScript
+          cache: npm
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check JavaScript syntax
+        run: node --check src/main.js
+      - name: Run automated smoke tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+      - name: Verify built app shell
         run: |
-          node <<'NODE'
-          const fs = require('node:fs');
-          const vm = require('node:vm');
-          const html = fs.readFileSync('index.html', 'utf8');
-          const scripts = [];
-          for (const chunk of html.split('<script').slice(1)) {
-            const openEnd = chunk.indexOf('>');
-            const closeAt = chunk.indexOf('</script>');
-            if (openEnd < 0 || closeAt < 0) continue;
-            const tag = chunk.slice(0, openEnd);
-            if (tag.includes('src=')) continue;
-            const source = chunk.slice(openEnd + 1, closeAt);
-            if (source.trim()) scripts.push(source);
-          }
-          if (!scripts.length) throw new Error('No inline application script found');
-          scripts.forEach((source, index) => new vm.Script(source, { filename: 'inline-script-' + (index + 1) + '.js' }));
-          console.log('Validated ' + scripts.length + ' inline script(s).');
-          NODE
-      - name: Check required deployment files
-        run: |
-          test -s index.html
-          test -s vercel.json
-          grep -q 'znmlvcgtjnafnzditbhn.supabase.co' index.html
-          grep -q 'username-login' index.html
-          grep -q 'username-register' index.html
+          test -s dist/index.html
+          test -s dist/manifest.webmanifest
+          test -s dist/sw.js
       - name: Package source for independent review
-        run: |
-          zip -r alnajaah-source-review.zip . -x '.git/*' '.vercel/*' 'node_modules/*' '.env*'
+        run: zip -r alnajaah-source-review.zip . -x '.git/*' '.vercel/*' 'node_modules/*' 'dist/*' '.env*'
       - name: Upload source archive
         uses: actions/upload-artifact@v4
         with:
           name: alnajaah-source-review
           path: alnajaah-source-review.zip
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
