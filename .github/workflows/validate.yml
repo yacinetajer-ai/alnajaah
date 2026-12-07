@@ -41,3 +41,13 @@ jobs:
           grep -q 'znmlvcgtjnafnzditbhn.supabase.co' index.html
           grep -q 'username-login' index.html
           grep -q 'username-register' index.html
+      - name: Package source for independent review
+        run: |
+          zip -r alnajaah-source-review.zip . -x '.git/*' '.vercel/*' 'node_modules/*' '.env*'
+      - name: Upload source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: alnajaah-source-review
+          path: alnajaah-source-review.zip
+          if-no-files-found: error
+          retention-days: 14
