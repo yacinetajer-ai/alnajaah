@@ -11,35 +11,17 @@ function showAuth(){ $('authModal').classList.remove('hidden');$('authModal').cl
 function closeAuth(){ $('authModal').classList.add('hidden');$('authModal').classList.remove('flex') }
 function setAuthMode(m){authMode=m;$('signupOnly').classList.toggle('hidden',m!=='signup');$('tabLogin').className='btn flex-1 '+(m==='login'?'primary':'bg-slate-100');$('tabSignup').className='btn flex-1 '+(m==='signup'?'primary':'bg-slate-100');$('authSubmit').textContent=m==='login'?'تسجيل الدخول':'إنشاء الحساب'}
 function renderLessonResults(){
- const q=($('lessonSearch')?.value||'').trim().toLowerCase();
- const sid=$('lessonFilterSubject')?.value||'';
- const unit=$('lessonFilterUnit')?.value||'';
- const term=$('lessonFilterTerm')?.value||'';
+ const q=($('lessonSearch')?.value||'').trim().toLowerCase(),sid=$('lessonFilterSubject')?.value||'',unit=$('lessonFilterUnit')?.value||'',term=$('lessonFilterTerm')?.value||'';
  const rows=publicLessons.filter(x=>(!sid||x.subject_id===sid)&&(!unit||x.unit===unit)&&(!term||(x.term||'غير محدد')===term)&&(!q||[x.title,x.unit,x.content,x.detailed_content,subjectName(x.subject_id)].join(' ').toLowerCase().includes(q)));
  const terms=['الفصل الأول','الفصل الثاني','الفصل الثالث','غير محدد'];
  const html=terms.map(t=>{
-  const termRows=rows.filter(x=>(x.term||'غير محدد')===t);
-  if(!termRows.length)return '';
-  const groups=subjects.filter(s=>termRows.some(x=>x.subject_id===s.id)).map(s=>{
-   const group=termRows.filter(x=>x.subject_id===s.id).sort((a,b)=>(Number(a.lesson_order)||0)-(Number(b.lesson_order)||0)||String(a.title||'').localeCompare(String(b.title||''),'ar'));
-   const cards=group.map(x=>{
-    const summary=x.content||('يتناول هذا الدرس موضوع '+x.title+' ضمن مادة '+subjectName(x.subject_id)+'.');
-    const complete=String(x.detailed_content||'').trim().length>=120&&Array.isArray(x.examples)&&x.examples.length>0&&Array.isArray(x.exercises)&&x.exercises.length>0;
-    return `<article class="card p-5 flex flex-col">
-      <span class="badge self-start">${esc(t)}</span>
-      <h3 class="font-black text-lg mt-3">${esc(x.title)}</h3>
-      ${x.unit?`<p class="text-xs muted mt-1">${esc(x.unit)}</p>`:''}
-      <p class="text-sm text-slate-600 mt-3 leading-7 line-clamp-3">${esc(summary)}</p>
-      <p class="text-xs mt-2 ${complete?'text-emerald-700':'text-amber-700'}">${complete?'شرح وأمثلة وتمرينات متاحة':'يجري استكمال الشرح التطبيقي'}</p>
-      <div class="mt-auto pt-4 flex flex-wrap gap-2">
-       <button type="button" class="btn soft text-xs" data-open-lesson="${x.id}">اقرأ الدرس كاملا</button>
-       <button type="button" class="btn soft text-xs" data-copy-lesson="${x.id}">نسخ رابط الدرس</button>
-      </div>
-    </article>`;
-   }).join('');
-   return `<div class="col-span-full"><div class="flex items-center gap-2 mt-4 mb-3"><h4 class="font-bold text-base">${esc(s.name)}</h4><span class="badge">${group.length} درس</span></div><div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4">${cards}</div></div>`;
+  const group=rows.filter(x=>(x.term||'غير محدد')===t).sort((a,b)=>(subjects.findIndex(s=>s.id===a.subject_id)-subjects.findIndex(s=>s.id===b.subject_id))||(Number(a.lesson_order)||0)-(Number(b.lesson_order)||0)||String(a.title||'').localeCompare(String(b.title||''),'ar'));
+  if(!group.length)return '';
+  const cards=group.map(x=>{
+   const complete=String(x.detailed_content||'').trim().length>=120&&Array.isArray(x.examples)&&x.examples.length>0&&Array.isArray(x.exercises)&&x.exercises.length>0;
+   return '<article class="card p-5 flex flex-col"><span class="badge self-start">'+esc(subjectName(x.subject_id))+'</span><h3 class="font-black text-lg mt-3">'+esc(x.title)+'</h3>'+(x.unit?'<p class="text-xs muted mt-1">'+esc(x.unit)+'</p>':'')+'<p class="text-sm text-slate-600 mt-3 leading-7 line-clamp-3">'+esc(x.content||'')+'</p><p class="text-xs mt-2 '+(complete?'text-emerald-700':'text-amber-700')+'">'+(complete?'شرح وأمثلة وتمرينات متاحة':'يجري استكمال الشرح التطبيقي')+'</p><div class="mt-auto pt-4 flex flex-wrap gap-2"><button type="button" class="btn soft text-xs" data-open-lesson="'+x.id+'">اقرأ الدرس كاملا</button><button type="button" class="btn soft text-xs" data-copy-lesson="'+x.id+'">نسخ رابط الدرس</button></div></article>';
   }).join('');
-  return `<section class="col-span-full"><div class="flex items-center gap-3 my-3"><h3 class="font-black text-xl">${esc(t)}</h3><span class="badge">${termRows.length} درس</span></div><div class="grid gap-2">${groups}</div></section>`;
+  return '<section class="col-span-full"><div class="flex items-center gap-3 my-3"><h3 class="font-black text-xl">'+esc(t)+'</h3><span class="badge">'+group.length+' درس</span></div><div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4">'+cards+'</div></section>';
  }).join('');
  $('lessonList').innerHTML=html||'<div class="card p-6">لا توجد نتائج مطابقة.</div>';
 }
