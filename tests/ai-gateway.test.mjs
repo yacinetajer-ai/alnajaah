@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const root = new URL('../', import.meta.url);
+const read = (path) => readFile(new URL(path, root), 'utf8');
+
+test('AI provider management is restricted to the super-admin panel', async () => {
+  const html = await read('index.html');
+  const app = await read('src/main.js');
+  for (const token of ['aiAdminPanel', 'aiProviderForm', 'aiProviderList', 'cloudflare_workers_ai', 'google_gemini', 'anthropic']) {
+    assert.ok(html.includes(token), token);
+  }
+  assert.match(html, /name="api_key" type="password"/);
+  assert.match(app, /ai-gateway/);
+  assert.match(app, /loadAiProviders/);
+  assert.match(app, /profile\?\.role==='super_admin'/);
+});
+
+test('AI gateway validates identity, encrypts keys and routes around exhausted quotas', async () => {
+  const gateway = await read('supabase/functions/ai-gateway/index.ts');
+  const migration = await read('supabase/migrations/20261210200319_ai_model_registry_and_vault_secrets.sql');
+  assert.match(gateway, /auth\.getUser\(token\)/);
+  assert.match(gateway, /profile\.role !== "super_admin"/);
+  assert.match(gateway, /ai_create_provider_secret/);
+  assert.match(gateway, /ai_read_provider_secret/);
+  assert.match(gateway, /ai_consume_provider_quota/);
+  assert.match(gateway, /for\(const p of providers/);
+  assert.match(migration, /enable row level security/i);
+  assert.match(migration, /revoke all on public\.ai_provider_configs from anon, authenticated/i);
+  assert.match(migration, /grant execute on function public\.ai_read_provider_secret\(uuid\) to service_role/i);
+});
