@@ -7,7 +7,8 @@ export default defineConfig({
   expect: { timeout: 15000 },
   use: {
     baseURL: 'http://127.0.0.1:4173',
-    headless: true,\n    serviceWorkers: 'block',
+    headless: true,
+    serviceWorkers: 'block',
     trace: 'retain-on-failure',
     ...(process.env.PLAYWRIGHT_USE_SYSTEM_CHROME === '1' ? { channel: 'chrome', launchOptions: { args: ['--no-sandbox'] } } : {})
   },
