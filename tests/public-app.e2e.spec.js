@@ -40,13 +40,13 @@ async function mockPublicSupabase(page) {
   });
 }
 
-test('public homepage renders the nine active subjects and lesson cards', async ({ page }) => {
+test('public homepage renders active subjects, lesson cards and the AI tutor', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await mockPublicSupabase(page);
   await page.goto('/');
   await expect(page.locator('h1')).toContainText('طريقك إلى');
-  await expect(page.locator('#subjectCount')).toHaveText('9');
+  await expect(page.locator('#subjectCount')).toHaveText('13');
   await expect(page.locator('#lessonCount')).toHaveText('79');
   console.log('LESSON LIST DIAGNOSTIC', await page.locator('#lessonList').innerText());
   await expect(page.locator('#lessonList article')).toHaveCount(79);
@@ -71,7 +71,25 @@ test('lesson details, deep links, الفصل grouping and search work', async ({
   await expect(page.locator('#lessonList article')).toHaveCount(1);
 });
 
-test('PWA resources are served', async ({ page }) => {
+
+test('individual exam archive lists every subject separately from 2007 through 2026', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await mockPublicSupabase(page);
+  await page.goto('/');
+  await expect(page.locator('#examArchiveList article')).toHaveCount(200);
+  await page.locator('#examFilterYear').selectOption('2007');
+  await expect(page.locator('#examArchiveList article')).toHaveCount(10);
+  await expect(page.locator('#examArchiveList a').first()).toHaveAttribute('href', /etudpdf\.com/);
+  await page.locator('#examFilterYear').selectOption('2024');
+  await expect(page.locator('#examArchiveList article')).toHaveCount(10);
+  await expect(page.locator('#examArchiveList a').first()).toHaveAttribute('href', /bem-2024/);
+  await expect(page.locator('#aiTutor')).toBeVisible();
+  await expect(page.locator('#aiPersonalPanel')).toBeHidden();
+  await expect(page.locator('#accountActionBtn')).toBeHidden();
+  expect(pageErrors).toEqual([]);
+});
+\ntest('PWA resources are served', async ({ page }) => {
   const manifest = await page.request.get('/manifest.webmanifest');
   const worker = await page.request.get('/sw.js');
   expect(manifest.ok()).toBeTruthy();
