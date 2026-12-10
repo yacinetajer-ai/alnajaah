@@ -83,7 +83,7 @@ Deno.serve(async (req: Request) => {
     if (["list","save","toggle","test","set_permission"].includes(op) && !isRoot) throw new Error("هذه الوظيفة متاحة للمدير الأعلى فقط.");
     if (op === "personal_status") return json({ permitted: !!profile.can_use_personal_ai_key, has_key: !!(await admin.from("ai_user_provider_keys").select("id").eq("user_id",user.id).maybeSingle()).data },200,headers);
     if (op === "set_permission") {
-      const { error } = await admin.rpc("admin_set_ai_key_permission",{p_user_id:input.user_id,p_allowed:!!input.allowed});
+      const { error } = await admin.from("profiles").update({can_use_personal_ai_key:!!input.allowed,updated_at:new Date().toISOString()}).eq("id",input.user_id);
       if (error) throw error;
       return json({ok:true},200,headers);
     }
