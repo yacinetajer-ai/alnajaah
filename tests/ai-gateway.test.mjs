@@ -15,13 +15,21 @@ test('AI provider management is restricted to the super-admin panel', async () =
   assert.match(app, /ai-gateway/);
   assert.match(app, /loadAiProviders/);
   assert.match(app, /profile\?\.role==='super_admin'/);
+  assert.match(app, /const SUPABASE_URL=/);
+  assert.doesNotMatch(app, /const URL=/);
+  assert.match(app, /new URL\(location\.href\)/);
+  assert.match(app, /aiChatForm/);
+  assert.match(app, /data-ai-permission/);
 });
 
 test('AI gateway validates identity, encrypts keys and routes around exhausted quotas', async () => {
   const gateway = await read('supabase/functions/ai-gateway/index.ts');
   const migration = await read('supabase/migrations/20261210200319_ai_model_registry_and_vault_secrets.sql');
   assert.match(gateway, /auth\.getUser\(token\)/);
-  assert.match(gateway, /profile\.role !== "super_admin"/);
+  assert.match(gateway, /const isRoot = profile\.role === "super_admin"/);
+  assert.match(gateway, /!isRoot/);
+  assert.match(gateway, /personal_save/);
+  assert.match(gateway, /profile\.can_use_personal_ai_key/);
   assert.match(gateway, /ai_create_provider_secret/);
   assert.match(gateway, /ai_read_provider_secret/);
   assert.match(gateway, /ai_consume_provider_quota/);
