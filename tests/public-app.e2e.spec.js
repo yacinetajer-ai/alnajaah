@@ -57,8 +57,8 @@ test('lesson details, deep links, الفصل grouping and search work', async ({
   await mockPublicSupabase(page);
   await page.goto('/');
   await expect(page.locator('#lessonCount')).toHaveText('79');
-  const lessonButton = page.locator('[data-open-lesson]').filter({ hasText: 'التوكيد' }).first();
-  await lessonButton.click();
+  const lessonCard = page.locator('#lessonList article').filter({ hasText: 'التوكيد' }).first();
+  await lessonCard.locator('[data-open-lesson]').click();
   console.log('DETAIL MODAL DIAGNOSTIC', await page.locator('#lessonList').innerText());
   await expect(page.locator('#lessonDetailModal')).toBeVisible();
   await expect(page.locator('#lessonDetailBody')).toContainText('التوكيد اللفظي');
