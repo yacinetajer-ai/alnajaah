@@ -1,0 +1,1 @@
+alter table public.ai_user_provider_keys add column if not exists account_id text;
