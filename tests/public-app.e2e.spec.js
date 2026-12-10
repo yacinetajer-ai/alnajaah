@@ -98,3 +98,42 @@ test('PWA resources are served', async ({ page }) => {
   expect(worker.ok()).toBeTruthy();
   expect((await manifest.json()).dir).toBe('rtl');
 });
+
+
+test('username login completes, account refresh does not deadlock, and logout restores guest state', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await mockPublicSupabase(page);
+  const user = { id: '11111111-1111-4111-8111-111111111111', aud: 'authenticated', role: 'authenticated', email: 'student@example.test', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: { username: 'student-test' }, created_at: new Date().toISOString() };
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const accessToken = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, aud: 'authenticated', role: 'authenticated', exp })}.test-signature`;
+  await page.route('**/functions/v1/username-login', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ role: 'student', session: { access_token: accessToken, refresh_token: 'test-refresh-token', token_type: 'bearer', expires_in: 3600, expires_at: exp, user } }) }));
+  await page.route('**/rest/v1/profiles**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: user.id, username: 'student-test', full_name: 'طالب الاختبار', role: 'student', can_use_personal_ai_key: false }) }));
+  await page.route('**/auth/v1/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user }) }));
+  await page.goto('/');
+  await page.locator('#accountBtn').click();
+  await page.locator('#username').fill('student-test');
+  await page.locator('#password').fill('correct-test-password');
+  await page.locator('#authSubmit').click();
+  await expect(page.locator('#authModal')).toBeHidden({ timeout: 12000 });
+  await expect(page.locator('#accountBtn')).toContainText('طالب الاختبار', { timeout: 12000 });
+  await expect(page.locator('#accountActionBtn')).toBeVisible();
+  await page.locator('#accountActionBtn').click();
+  await expect(page.locator('#accountBtn')).toHaveText('دخول / حساب جديد', { timeout: 12000 });
+  await expect(page.locator('#accountActionBtn')).toBeHidden();
+  expect(pageErrors).toEqual([]);
+});
+
+test('failed username login displays an error and re-enables the submit button', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.route('**/functions/v1/username-login', route => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'اسم المستخدم أو كلمة المرور غير صحيحة.' }) }));
+  await page.goto('/');
+  await page.locator('#accountBtn').click();
+  await page.locator('#username').fill('unknown-user');
+  await page.locator('#password').fill('incorrect-test-password');
+  await page.locator('#authSubmit').click();
+  await expect(page.locator('#authMessage')).toContainText('غير صحيحة.');
+  await expect(page.locator('#authSubmit')).toBeEnabled();
+  await expect(page.locator('#authModal')).toBeVisible();
+});
