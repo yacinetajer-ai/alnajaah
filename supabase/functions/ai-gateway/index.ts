@@ -91,13 +91,14 @@ Deno.serve(async (req: Request) => {
       if (!profile.can_use_personal_ai_key) throw new Error("لم يمنحك المسؤول الأعلى صلاحية استخدام مفتاحك الخاص.");
       const type=String(input.provider_type||""), model=String(input.model_id||"").trim(), key=String(input.api_key||"").trim();
       if (!["openai_compatible","google_gemini","anthropic","cloudflare_workers_ai"].includes(type) || !model || model.length>200 || !key) throw new Error("أكمل بيانات المزود والنموذج ومفتاح API.");
-      const base=cleanBase(type,input.base_url);
+      const base=cleanBase(type,input.base_url), account=String(input.account_id||"").trim()||null;
+      if(type==="cloudflare_workers_ai"&&!account)throw new Error("يلزم إدخال Cloudflare Account ID.");
       const {data:old,error:lookup}=await admin.from("ai_user_provider_keys").select("id,secret_id").eq("user_id",user.id).maybeSingle();
       if (lookup) throw lookup;
       let secretId:string;
       if(old?.secret_id){const {error}=await admin.rpc("ai_update_provider_secret",{p_secret_id:old.secret_id,p_secret:key,p_name:"ai-user-"+user.id});if(error)throw error;secretId=old.secret_id;}
       else {const {data,error}=await admin.rpc("ai_create_provider_secret",{p_secret:key,p_name:"ai-user-"+user.id});if(error)throw error;secretId=data;}
-      const payload={user_id:user.id,provider_type:type,model_id:model,base_url:base,secret_id:secretId,is_enabled:true,updated_at:new Date().toISOString()};
+      const payload={user_id:user.id,provider_type:type,model_id:model,base_url:base,account_id:account,secret_id:secretId,is_enabled:true,updated_at:new Date().toISOString()};
       const saved=await admin.from("ai_user_provider_keys").upsert(payload,{onConflict:"user_id"}).select("id").single();
       if(saved.error)throw saved.error;
       return json({ok:true},200,headers);
@@ -176,7 +177,7 @@ Deno.serve(async (req: Request) => {
         const {data:personal,error:personalError}=await admin.from("ai_user_provider_keys").select("*").eq("user_id",user.id).eq("is_enabled",true).maybeSingle();
         if(personalError)failures.push("تعذر قراءة إعدادات مفتاحك الشخصي.");
         else if(personal){
-          try{const key=await providerSecret(personal.secret_id);const p={...personal,account_id:input.account_id||null};const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false);return json({ok:true,content:result.content,model:p.model_id,provider:"مفتاحك الخاص",usage:result.usage,personal:true},200,headers);}
+          try{const key=await providerSecret(personal.secret_id);const p={...personal};const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false);return json({ok:true,content:result.content,model:p.model_id,provider:"مفتاحك الخاص",usage:result.usage,personal:true},200,headers);}
           catch(err){failures.push("تعذر استخدام مفتاحك الخاص: "+String((err as Error).message||"فشل الاتصال").slice(0,140));}
         }
       }
