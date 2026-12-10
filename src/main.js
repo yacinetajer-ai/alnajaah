@@ -40,7 +40,7 @@ renderLessonResults();await renderExamResults();renderExamArchive();$('newsList'
 
 function assetLink(path,label){return '<button class="btn soft text-xs" data-asset="'+esc(path)+'">'+esc(label)+'</button>'}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-asset]');if(!b)return;const p=b.dataset.asset;if(/^https?:\/\//i.test(p)){window.open(p,'_blank','noopener');return}const r=await db.storage.from('learning-assets').createSignedUrl(p,3600);if(r.error)return toast(r.error.message);window.open(r.data.signedUrl,'_blank','noopener')});
-async function refreshAccount(){profile=null;canUsePersonalAI=false;if(user){const p=await db.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=p.data||null;try{const status=await aiGateway({operation:'personal_status'});canUsePersonalAI=!!status.permitted}catch(_){canUsePersonalAI=false}}
+async function refreshAccount(){profile=null;canUsePersonalAI=false;if(user){const p=await db.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=p.data||null;canUsePersonalAI=!!profile?.can_use_personal_ai_key}
 const roleLabels={super_admin:'مسؤول أعلى',institution_admin:'مدير',teacher:'أستاذ',student:'تلميذ'};
 $('accountBtn').textContent=!user?'دخول / حساب جديد':(profile?.full_name||profile?.username||'حساب')+' · '+(roleLabels[profile?.role]||'مستخدم');
 $('accountActionBtn').classList.toggle('hidden',!user);$('accountBtn').classList.toggle('primary',!user);
