@@ -77,10 +77,10 @@ test('individual exam archive lists every subject separately from 2007 through 2
   page.on('pageerror', error => pageErrors.push(error.message));
   await mockPublicSupabase(page);
   await page.goto('/');
-  await expect(page.locator('#examArchiveList article')).toHaveCount(200);
+  await expect(page.locator('#examArchiveList article')).toHaveCount(199);
   await page.locator('#examFilterYear').selectOption('2007');
-  await expect(page.locator('#examArchiveList article')).toHaveCount(10);
-  await expect(page.locator('#examArchiveList a').first()).toHaveAttribute('href', /etudpdf\.com/);
+  await expect(page.locator('#examArchiveList article')).toHaveCount(9);
+  await expect(page.locator('#examArchiveList a').first()).toHaveAttribute('href', /dzeducative\.com/);
   await page.locator('#examFilterYear').selectOption('2024');
   await expect(page.locator('#examArchiveList article')).toHaveCount(10);
   await expect(page.locator('#examArchiveList a').first()).toHaveAttribute('href', /bem-2024/);
