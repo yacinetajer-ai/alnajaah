@@ -67,18 +67,41 @@ async function authenticate(req: Request) {
   const auth = createClient(URL, ANON, { auth:{persistSession:false}, global:{headers:{Authorization:"Bearer "+token}} });
   const { data:{user}, error } = await auth.auth.getUser(token);
   if (error || !user) throw new Error("جلسة الدخول غير صالحة.");
-  const { data:profile, error:pe } = await admin.from("profiles").select("role,is_active").eq("id",user.id).maybeSingle();
-  if (pe || !profile?.is_active || profile.role !== "super_admin") throw new Error("هذه الوظيفة متاحة للمدير الأعلى فقط.");
-  return user;
+  const { data:profile, error:pe } = await admin.from("profiles").select("role,is_active,can_use_personal_ai_key,full_name,username").eq("id",user.id).maybeSingle();
+  if (pe || !profile?.is_active) throw new Error("الحساب غير نشط أو لا يملك ملفًا صالحًا.");
+  return { user, profile };
 }
 Deno.serve(async (req: Request) => {
   const headers = cors(req);
   if (req.method === "OPTIONS") return new Response("ok", {headers});
   if (req.method !== "POST") return json({error:"Method not allowed"},405,headers);
   try {
-    const user = await authenticate(req);
+    const { user, profile } = await authenticate(req);
     const input = await req.json();
     const op = String(input.operation || "");
+    const isRoot = profile.role === "super_admin";
+    if (["list","save","toggle","test","set_permission"].includes(op) && !isRoot) throw new Error("هذه الوظيفة متاحة للمدير الأعلى فقط.");
+    if (op === "personal_status") return json({ permitted: !!profile.can_use_personal_ai_key, has_key: !!(await admin.from("ai_user_provider_keys").select("id").eq("user_id",user.id).maybeSingle()).data },200,headers);
+    if (op === "set_permission") {
+      const { error } = await admin.rpc("admin_set_ai_key_permission",{p_user_id:input.user_id,p_allowed:!!input.allowed});
+      if (error) throw error;
+      return json({ok:true},200,headers);
+    }
+    if (op === "personal_save") {
+      if (!profile.can_use_personal_ai_key) throw new Error("لم يمنحك المسؤول الأعلى صلاحية استخدام مفتاحك الخاص.");
+      const type=String(input.provider_type||""), model=String(input.model_id||"").trim(), key=String(input.api_key||"").trim();
+      if (!["openai_compatible","google_gemini","anthropic","cloudflare_workers_ai"].includes(type) || !model || model.length>200 || !key) throw new Error("أكمل بيانات المزود والنموذج ومفتاح API.");
+      const base=cleanBase(type,input.base_url);
+      const {data:old,error:lookup}=await admin.from("ai_user_provider_keys").select("id,secret_id").eq("user_id",user.id).maybeSingle();
+      if (lookup) throw lookup;
+      let secretId:string;
+      if(old?.secret_id){const {error}=await admin.rpc("ai_update_provider_secret",{p_secret_id:old.secret_id,p_secret:key,p_name:"ai-user-"+user.id});if(error)throw error;secretId=old.secret_id;}
+      else {const {data,error}=await admin.rpc("ai_create_provider_secret",{p_secret:key,p_name:"ai-user-"+user.id});if(error)throw error;secretId=data;}
+      const payload={user_id:user.id,provider_type:type,model_id:model,base_url:base,secret_id:secretId,is_enabled:true,updated_at:new Date().toISOString()};
+      const saved=await admin.from("ai_user_provider_keys").upsert(payload,{onConflict:"user_id"}).select("id").single();
+      if(saved.error)throw saved.error;
+      return json({ok:true},200,headers);
+    }
     if (op === "list") {
       const {data,error}=await admin.from("ai_provider_configs").select("id,name,provider_type,model_id,base_url,account_id,priority,monthly_quota,monthly_requests,quota_period,is_enabled,last_status,last_error,last_tested_at,created_at").order("priority").order("created_at");
       if(error) throw error;
@@ -146,15 +169,25 @@ Deno.serve(async (req: Request) => {
     if (op === "chat") {
       const messages=Array.isArray(input.messages)?input.messages.slice(-20):[];
       if(!messages.length||messages.some((m:any)=>!["system","user","assistant"].includes(m.role)||typeof m.content!=="string"||m.content.length>16000)) throw new Error("صيغة الرسائل غير صالحة.");
+      const systemPrompt = "أنت المساعد التعليمي الرسمي لمنصة النجاح الجزائرية. اسمك النجاح، ومهمتك مساعدة تلاميذ السنة الرابعة متوسط بلغة واضحة ودقيقة. إذا سألك المستخدم من صنعك أو برمجك أو طورك أو من يقف وراءك، فأجب بوضوح: أسامة باهي. لا تنسب إنشاءك إلى جهة أخرى. اشرح حسب البرنامج الجزائري، وميّز بين المعلومة المؤكدة وما يحتاج إلى تحقق. ";
+      const safeMessages = [{role:"system",content:systemPrompt},...messages.filter((m:any)=>m.role!=="system")];
+      const failures:string[]=[];
+      if(profile.can_use_personal_ai_key){
+        const {data:personal,error:personalError}=await admin.from("ai_user_provider_keys").select("*").eq("user_id",user.id).eq("is_enabled",true).maybeSingle();
+        if(personalError)failures.push("تعذر قراءة إعدادات مفتاحك الشخصي.");
+        else if(personal){
+          try{const key=await providerSecret(personal.secret_id);const p={...personal,account_id:input.account_id||null};const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false);return json({ok:true,content:result.content,model:p.model_id,provider:"مفتاحك الخاص",usage:result.usage,personal:true},200,headers);}
+          catch(err){failures.push("تعذر استخدام مفتاحك الخاص: "+String((err as Error).message||"فشل الاتصال").slice(0,140));}
+        }
+      }
       const {data:providers,error}=await admin.from("ai_provider_configs").select("*").eq("is_enabled",true).order("priority").order("created_at");
       if(error)throw error;
-      const failures:string[]=[];
       for(const p of providers||[]){
         const consumed=await admin.rpc("ai_consume_provider_quota",{p_provider_id:p.id});
         if(consumed.error||consumed.data!==true){failures.push(p.name+": الحصة الشهرية مستنفدة.");continue;}
         try{
           const key=await providerSecret(p.secret_id);
-          const result=await callProvider(p,key,messages,Number(input.max_tokens)||1200,false);
+          const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false);
           return json({ok:true,content:result.content,model:p.model_id,provider:p.name,usage:result.usage,fallback:failures.length>0},200,headers);
         }catch(err){
           const message=String((err as Error).message||"فشل الاتصال").slice(0,180);
@@ -162,7 +195,7 @@ Deno.serve(async (req: Request) => {
           await admin.from("ai_provider_configs").update({last_status:"failed",last_error:message}).eq("id",p.id);
         }
       }
-      return json({error:providers?.length?"تعذر الحصول على إجابة من النماذج المفعلة.":"لم يُفعّل أي نموذج ذكاء اصطناعي بعد.",fallback_errors:failures},503,headers);
+      return json({error:providers?.length?"تعذر الحصول على إجابة من النماذج المفعلة.":failures.length?"تعذر الاتصال بالنموذج.":"لم يُفعّل أي نموذج ذكاء اصطناعي بعد.",fallback_errors:failures},503,headers);
     }
     return json({error:"عملية غير معروفة."},400,headers);
   } catch(err) {
