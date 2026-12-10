@@ -83,12 +83,15 @@ Deno.serve(async (req: Request) => {
     if (["list","save","toggle","test","set_permission"].includes(op) && !isRoot) throw new Error("هذه الوظيفة متاحة للمدير الأعلى فقط.");
     if (op === "personal_status") return json({ permitted: !!profile.can_use_personal_ai_key, has_key: !!(await admin.from("ai_user_provider_keys").select("id").eq("user_id",user.id).maybeSingle()).data },200,headers);
     if (op === "set_permission") {
+      const {data:target,error:targetError}=await admin.from("profiles").select("role").eq("id",input.user_id).single();
+      if(targetError||!target)throw new Error("الحساب المطلوب غير موجود.");
+      if(input.allowed&&target.role!=="student")throw new Error("يمكن منح المفتاح الشخصي لحسابات التلاميذ فقط.");
       const { error } = await admin.from("profiles").update({can_use_personal_ai_key:!!input.allowed,updated_at:new Date().toISOString()}).eq("id",input.user_id);
       if (error) throw error;
       return json({ok:true},200,headers);
     }
     if (op === "personal_save") {
-      if (!profile.can_use_personal_ai_key) throw new Error("لم يمنحك المسؤول الأعلى صلاحية استخدام مفتاحك الخاص.");
+      if (profile.role !== "student" || !profile.can_use_personal_ai_key) throw new Error("هذه الميزة متاحة للتلاميذ الذين منحهم المسؤول الأعلى الإذن فقط.");
       const type=String(input.provider_type||""), model=String(input.model_id||"").trim(), key=String(input.api_key||"").trim();
       if (!["openai_compatible","google_gemini","anthropic","cloudflare_workers_ai"].includes(type) || !model || model.length>200 || !key) throw new Error("أكمل بيانات المزود والنموذج ومفتاح API.");
       const base=cleanBase(type,input.base_url), account=String(input.account_id||"").trim()||null;
@@ -173,7 +176,7 @@ Deno.serve(async (req: Request) => {
       const systemPrompt = "أنت المساعد التعليمي الرسمي لمنصة النجاح الجزائرية. اسمك النجاح، ومهمتك مساعدة تلاميذ السنة الرابعة متوسط بلغة واضحة ودقيقة. إذا سألك المستخدم من صنعك أو برمجك أو طورك أو من يقف وراءك، فأجب بوضوح: أسامة باهي. لا تنسب إنشاءك إلى جهة أخرى. اشرح حسب البرنامج الجزائري، وميّز بين المعلومة المؤكدة وما يحتاج إلى تحقق. ";
       const safeMessages = [{role:"system",content:systemPrompt},...messages.filter((m:any)=>m.role!=="system")];
       const failures:string[]=[];
-      if(profile.can_use_personal_ai_key){
+      if(profile.role==="student" && profile.can_use_personal_ai_key){
         const {data:personal,error:personalError}=await admin.from("ai_user_provider_keys").select("*").eq("user_id",user.id).eq("is_enabled",true).maybeSingle();
         if(personalError)failures.push("تعذر قراءة إعدادات مفتاحك الشخصي.");
         else if(personal){
