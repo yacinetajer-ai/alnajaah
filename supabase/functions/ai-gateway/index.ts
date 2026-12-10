@@ -120,6 +120,11 @@ Deno.serve(async (req: Request) => {
       }
     }
     if (op === "toggle") {
+      if (input.enabled) {
+        const {data:current,error:lookupError}=await admin.from("ai_provider_configs").select("id,last_status,secret_id").eq("id",input.id).single();
+        if (lookupError || !current) throw new Error("النموذج غير موجود.");
+        if (current.last_status !== "healthy" || !current.secret_id) throw new Error("اختبر اتصال النموذج بنجاح قبل تفعيله.");
+      }
       const {data,error}=await admin.from("ai_provider_configs").update({is_enabled:!!input.enabled,updated_at:new Date().toISOString()}).eq("id",input.id).select("id").single();
       if(error)throw error;
       return json({ok:true,id:data.id},200,headers);
