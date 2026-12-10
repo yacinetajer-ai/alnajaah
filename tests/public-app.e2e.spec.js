@@ -89,7 +89,8 @@ test('individual exam archive lists every subject separately from 2007 through 2
   await expect(page.locator('#accountActionBtn')).toBeHidden();
   expect(pageErrors).toEqual([]);
 });
-\ntest('PWA resources are served', async ({ page }) => {
+
+test('PWA resources are served', async ({ page }) => {
   const manifest = await page.request.get('/manifest.webmanifest');
   const worker = await page.request.get('/sw.js');
   expect(manifest.ok()).toBeTruthy();
