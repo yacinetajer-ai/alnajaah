@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
       const quota=input.monthly_quota===""||input.monthly_quota==null?null:Number(input.monthly_quota);
       if(quota!==null&&(!Number.isInteger(quota)||quota<1)) throw new Error("الحصة الشهرية يجب أن تكون عددًا صحيحًا موجبًا.");
       const key=String(input.api_key||"").trim();
-      const payload:any={name,provider_type:type,model_id:model,base_url:base,account_id:account,priority:Math.max(1,Math.min(10000,Number(input.priority)||100)),monthly_quota:quota,is_enabled:false,updated_at:new Date().toISOString()};
+      const payload:any={name,provider_type:type,model_id:model,base_url:base,account_id:account,priority:Math.max(1,Math.min(10000,Number(input.priority)||100)),monthly_quota:quota,updated_at:new Date().toISOString()};
       let secretId=input.id?null:null;
       if(input.id){
         const {data:old,error:oe}=await admin.from("ai_provider_configs").select("id,secret_id").eq("id",input.id).single();
