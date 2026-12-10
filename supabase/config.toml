@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.username-register]
 verify_jwt = false
+
+[functions.ai-gateway]
+verify_jwt = false
