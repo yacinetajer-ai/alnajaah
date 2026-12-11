@@ -25,3 +25,11 @@ test('PWA manifest is Arabic RTL and installable', () => {
   assert.equal(manifest.dir, 'rtl');
   assert.equal(manifest.display, 'standalone');
 });
+
+test('AI tutor is placed after the landing introduction and supports lesson and file context', async () => {
+ const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+ const app=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.ok(html.indexOf('<section class=\"hero text-white\"')<html.indexOf('<section id=\"aiTutor\"'));
+ assert.match(html,/id=\"aiLessonSelect\"/);assert.match(html,/id=\"aiAttachment\"/);
+ assert.match(app,/extractPdfText/);assert.match(app,/image_url/);assert.match(app,/aiLessonSelect/);
+});

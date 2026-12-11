@@ -13,7 +13,10 @@ const presets=[
 ['gl','Groq Llama 3.3 70B','openai_compatible','llama-3.3-70b-versatile','https://api.groq.com/openai/v1','نموذج متعدد الاستخدامات'],
 ['on','OpenRouter Nemotron 3 Ultra Free','openai_compatible','nvidia/nemotron-3-ultra:free','https://openrouter.ai/api/v1','مجاني وفق حدود المزود'],
 ['od','OpenRouter DeepSeek V4.1 Flash','openai_compatible','deepseek/deepseek-v4.1-flash-1017','https://openrouter.ai/api/v1','استدلال سريع'],
-['oq','OpenRouter Qwen 3.8 27B','openai_compatible','qwen/qwen3.8-27b','https://openrouter.ai/api/v1','متعدد اللغات']
+['oq','OpenRouter Qwen 3.8 27B','openai_compatible','qwen/qwen3.8-27b','https://openrouter.ai/api/v1','متعدد اللغات'],
+['nv35','NVIDIA Nemotron 3.5 Lightning','nvidia','nvidia/nemotron-3.5-lightning-30b-a3b','https://integrate.api.nvidia.com/v1','نموذج NVIDIA سريع للاستدلال'],
+['nvnano','NVIDIA Nemotron 3 Nano','nvidia','nvidia/nemotron-3-nano-30b-a3b','https://integrate.api.nvidia.com/v1','نموذج NVIDIA للاستدلال والكفاءة'],
+['nvomni','NVIDIA Nemotron 3 Nano Omni Vision','nvidia','nvidia/nemotron-3-nano-omni-30b-a3b-reasoning','https://integrate.api.nvidia.com/v1','يدعم الصور والنصوص']
 ];
 let registered=[];const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function render(){const box=$('aiBuiltInPresets');if(!box)return;box.innerHTML=presets.map(p=>{const exists=registered.some(x=>x.provider_type===p[2]&&x.model_id===p[3]&&(x.base_url||'')===p[4]);const form=exists?'<span class="badge bg-emerald-100 text-emerald-800">مضاف بالفعل</span>':`<form data-ai-preset="${p[0]}" class="mt-auto flex flex-col gap-2"><input name="api_key" type="password" class="field text-sm" required autocomplete="new-password" placeholder="مفتاح API فقط"><button class="btn primary text-sm" type="submit">إضافة النموذج</button></form>`;return `<article class="border rounded-xl p-3 flex flex-col gap-2"><div><b class="block text-sm">${esc(p[1])}</b><small class="muted">${esc(p[5])}</small><div class="text-[11px] muted mt-1" dir="ltr">${esc(p[3])}</div></div>${form}</article>`}).join('')}

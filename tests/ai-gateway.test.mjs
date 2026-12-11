@@ -26,6 +26,9 @@ test('AI gateway validates identity, encrypts keys and routes around exhausted q
   const gateway = await read('supabase/functions/ai-gateway/index.ts');
   const migration = await read('supabase/migrations/20261210200319_ai_model_registry_and_vault_secrets.sql');
   assert.match(gateway, /auth\.getUser\(token\)/);
+  assert.match(gateway, /const SUPABASE_URL = Deno\.env\.get/);
+  assert.doesNotMatch(gateway, /const URL = Deno\.env/);
+  assert.ok(gateway.includes('nvidia: "https://integrate.api.nvidia.com/v1"'));
   assert.match(gateway, /const isRoot = profile\.role === "super_admin"/);
   assert.match(gateway, /!isRoot/);
   assert.match(gateway, /personal_save/);

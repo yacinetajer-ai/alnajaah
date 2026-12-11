@@ -1,8 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-const URL = Deno.env.get("SUPABASE_URL")!;
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const admin = createClient(URL, SERVICE, { auth: { persistSession: false } });
+const admin = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: false } });
 const cors = (req: Request) => {
   const origin = req.headers.get("origin") || "";
   const allowed = new Set(["https://alnajaah-git.vercel.app", "https://alnajaah.vercel.app"]);
@@ -13,7 +13,8 @@ const defaults: Record<string,string> = {
   openai_compatible: "https://api.openai.com/v1",
   google_gemini: "https://generativelanguage.googleapis.com",
   anthropic: "https://api.anthropic.com",
-  cloudflare_workers_ai: "https://api.cloudflare.com/client/v4"
+  cloudflare_workers_ai: "https://api.cloudflare.com/client/v4",
+  nvidia: "https://integrate.api.nvidia.com/v1"
 };
 function cleanBase(type: string, value: unknown) {
   const raw = String(value || defaults[type] || "").trim().replace(/\/+$/, "");
@@ -32,17 +33,17 @@ async function callProvider(p: any, key: string, messages: any[], maxTokens = 80
   const prompt = test ? [{ role: "user", content: "Reply with exactly: OK" }] : messages;
   const base = p.base_url || defaults[p.provider_type];
   let url = "", headers: Record<string,string> = { "Content-Type": "application/json" }, body: any = {};
-  if (p.provider_type === "openai_compatible") {
+  if (p.provider_type === "openai_compatible" || p.provider_type === "nvidia") {
     url = base + "/chat/completions"; headers.Authorization = "Bearer " + key;
     body = { model: p.model_id, messages: prompt, max_tokens: maxTokens, temperature: 0.2 };
   } else if (p.provider_type === "anthropic") {
     url = base + "/v1/messages"; headers["x-api-key"] = key; headers["anthropic-version"] = "2023-06-01";
     const system = prompt.filter((m:any)=>m.role==="system").map((m:any)=>m.content).join("\n");
-    body = { model: p.model_id, max_tokens: maxTokens, ...(system ? {system} : {}), messages: prompt.filter((m:any)=>m.role!=="system").map((m:any)=>({role:m.role==="assistant"?"assistant":"user",content:String(m.content)})) };
+    body = { model: p.model_id, max_tokens: maxTokens, ...(system ? {system} : {}), messages: prompt.filter((m:any)=>m.role!=="system").map((m:any)=>({role:m.role==="assistant"?"assistant":"user",content:Array.isArray(m.content)?m.content.map((part:any)=>part.type==="image_url"?{type:"image_url",image_url:{url:part.image_url.url}}:{type:"text",text:String(part.text||"")}):String(m.content)})) };
   } else if (p.provider_type === "google_gemini") {
     url = base + "/v1beta/models/" + encodeURIComponent(p.model_id) + ":generateContent?key=" + encodeURIComponent(key);
     const system = prompt.filter((m:any)=>m.role==="system").map((m:any)=>m.content).join("\n");
-    body = { ...(system ? {systemInstruction:{parts:[{text:system}]}} : {}), contents: prompt.filter((m:any)=>m.role!=="system").map((m:any)=>({role:m.role==="assistant"?"model":"user",parts:[{text:String(m.content)}]})), generationConfig:{maxOutputTokens:maxTokens,temperature:0.2} };
+    body = { ...(system ? {systemInstruction:{parts:[{text:system}]}} : {}), contents: prompt.filter((m:any)=>m.role!=="system").map((m:any)=>({role:m.role==="assistant"?"model":"user",parts:Array.isArray(m.content)?m.content.map((part:any)=>part.type==="image_url"?{inline_data:{mime_type:String(part.image_url.url).match(/^data:([^;]+)/)?.[1]||"image/jpeg",data:String(part.image_url.url).split(",")[1]||""}}:{text:String(part.text||"")}):[{text:String(m.content)}]})), generationConfig:{maxOutputTokens:maxTokens,temperature:0.2} };
   } else if (p.provider_type === "cloudflare_workers_ai") {
     if (!p.account_id) throw new Error("يلزم إدخال Cloudflare Account ID.");
     url = base + "/accounts/" + encodeURIComponent(p.account_id) + "/ai/run/" + p.model_id;
@@ -54,7 +55,7 @@ async function callProvider(p: any, key: string, messages: any[], maxTokens = 80
   if (!response.ok) throw new Error("استجابة المزود HTTP " + response.status + (response.status === 429 ? " (تجاوز الحصة أو حد السرعة)" : ""));
   let data:any; try { data=JSON.parse(raw); } catch { throw new Error("استجابة غير مفهومة من المزود."); }
   let content = "";
-  if (p.provider_type === "openai_compatible") content = data.choices?.[0]?.message?.content || "";
+  if (p.provider_type === "openai_compatible" || p.provider_type === "nvidia") content = data.choices?.[0]?.message?.content || "";
   else if (p.provider_type === "anthropic") content = (data.content || []).filter((x:any)=>x.type==="text").map((x:any)=>x.text).join("\n");
   else if (p.provider_type === "google_gemini") content = data.candidates?.[0]?.content?.parts?.map((x:any)=>x.text || "").join("") || "";
   else content = data.result?.response || data.result?.output_text || data.response || "";
@@ -64,7 +65,7 @@ async function callProvider(p: any, key: string, messages: any[], maxTokens = 80
 async function authenticate(req: Request) {
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i,"");
   if (!token) throw new Error("يلزم تسجيل الدخول.");
-  const auth = createClient(URL, ANON, { auth:{persistSession:false}, global:{headers:{Authorization:"Bearer "+token}} });
+  const auth = createClient(SUPABASE_URL, ANON, { auth:{persistSession:false}, global:{headers:{Authorization:"Bearer "+token}} });
   const { data:{user}, error } = await auth.auth.getUser(token);
   if (error || !user) throw new Error("جلسة الدخول غير صالحة.");
   const { data:profile, error:pe } = await admin.from("profiles").select("role,is_active,can_use_personal_ai_key,full_name,username").eq("id",user.id).maybeSingle();
@@ -93,7 +94,7 @@ Deno.serve(async (req: Request) => {
     if (op === "personal_save") {
       if (profile.role !== "student" || !profile.can_use_personal_ai_key) throw new Error("هذه الميزة متاحة للتلاميذ الذين منحهم المسؤول الأعلى الإذن فقط.");
       const type=String(input.provider_type||""), model=String(input.model_id||"").trim(), key=String(input.api_key||"").trim();
-      if (!["openai_compatible","google_gemini","anthropic","cloudflare_workers_ai"].includes(type) || !model || model.length>200 || !key) throw new Error("أكمل بيانات المزود والنموذج ومفتاح API.");
+      if (!["openai_compatible","google_gemini","anthropic","cloudflare_workers_ai","nvidia"].includes(type) || !model || model.length>200 || !key) throw new Error("أكمل بيانات المزود والنموذج ومفتاح API.");
       const base=cleanBase(type,input.base_url), account=String(input.account_id||"").trim()||null;
       if(type==="cloudflare_workers_ai"&&!account)throw new Error("يلزم إدخال Cloudflare Account ID.");
       const {data:old,error:lookup}=await admin.from("ai_user_provider_keys").select("id,secret_id").eq("user_id",user.id).maybeSingle();
@@ -113,7 +114,7 @@ Deno.serve(async (req: Request) => {
     }
     if (op === "save") {
       const type=String(input.provider_type||"");
-      if (!["openai_compatible","google_gemini","anthropic","cloudflare_workers_ai"].includes(type)) throw new Error("نوع المزود غير مدعوم.");
+      if (!["openai_compatible","google_gemini","anthropic","cloudflare_workers_ai","nvidia"].includes(type)) throw new Error("نوع المزود غير مدعوم.");
       const name=String(input.name||"").trim(), model=String(input.model_id||"").trim();
       if(name.length<2||name.length>80||!model||model.length>200) throw new Error("يرجى إدخال اسم النموذج ومعرّفه بصورة صحيحة.");
       const base=cleanBase(type,input.base_url), account=String(input.account_id||"").trim()||null;
@@ -172,8 +173,8 @@ Deno.serve(async (req: Request) => {
     }
     if (op === "chat") {
       const messages=Array.isArray(input.messages)?input.messages.slice(-20):[];
-      if(!messages.length||messages.some((m:any)=>!["system","user","assistant"].includes(m.role)||typeof m.content!=="string"||m.content.length>16000)) throw new Error("صيغة الرسائل غير صالحة.");
-      const systemPrompt = "أنت المساعد التعليمي الرسمي لمنصة النجاح الجزائرية. اسمك النجاح، ومهمتك مساعدة تلاميذ السنة الرابعة متوسط بلغة واضحة ودقيقة. إذا سألك المستخدم من صنعك أو برمجك أو طورك أو من يقف وراءك، فأجب بوضوح: أسامة باهي. لا تنسب إنشاءك إلى جهة أخرى. اشرح حسب البرنامج الجزائري، وميّز بين المعلومة المؤكدة وما يحتاج إلى تحقق. ";
+      if(!messages.length||messages.some((m:any)=>!["system","user","assistant"].includes(m.role)||!(typeof m.content==="string"||(Array.isArray(m.content)&&m.content.length<=6))||JSON.stringify(m.content).length>1500000)) throw new Error("صيغة الرسائل غير صالحة.");
+      const systemPrompt = "أنت النجاح، المساعد التعليمي الرسمي لمنصة النجاح الجزائرية لتلاميذ السنة الرابعة متوسط. إذا سئلت من صنعك أو برمجك فأجب: أسامة باهي. اشرح بتفصيل تربوي منظم متعدد الفقرات والعناوين، ثم مثال تطبيقي محلول خطوة بخطوة، ثم تمرينين للتدرب. في التاريخ اذكر التعريف والسياق والأسباب والمراحل والنتائج عند الحاجة. في الرياضيات والعلوم وضح القاعدة والتعويض والحساب والوحدات. أضف مخططًا ذهنيًا نصيًا بأسهم وفروع عند فائدته. التزم بالبرنامج الجزائري، ولا تخترع معلومات. اقرأ الصور المرفقة بدقة، واطلب صورة أوضح إذا كانت غير مقروءة. ";
       const safeMessages = [{role:"system",content:systemPrompt},...messages.filter((m:any)=>m.role!=="system")];
       const failures:string[]=[];
       if(profile.role==="student" && profile.can_use_personal_ai_key){
