@@ -26,6 +26,7 @@ jobs:
           npm run build
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          rm -rf .release-patch
           git add -A
           git commit -m 'Apply verified Alnajaah release changes'
           git push origin main
