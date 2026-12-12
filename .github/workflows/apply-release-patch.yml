@@ -19,8 +19,8 @@ jobs:
         run: |
           mkdir -p /tmp/release-patch
           cat .release-patch/part-*.b64 | base64 -d | gzip -d > /tmp/release.patch
-          git apply --check /tmp/release.patch
-          git apply /tmp/release.patch
+          git fetch --unshallow origin || true
+          git apply --3way /tmp/release.patch
           npm ci
           npm test
           npm run build
