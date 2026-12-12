@@ -33,3 +33,22 @@ test('AI tutor is placed after the landing introduction and supports lesson and 
  assert.match(html,/id=\"aiLessonSelect\"/);assert.match(html,/id=\"aiAttachment\"/);
  assert.match(app,/extractPdfText/);assert.match(app,/image_url/);assert.match(app,/aiLessonSelect/);
 });
+
+test('personal AI key permission is per student and model choice is explicit on every chat', async () => {
+ assert.match(html,/id="aiMode"[\s\S]*value="platform"[\s\S]*value="personal"/);
+ assert.match(app,/canUsePersonalAI\?\$\('aiMode'\)\.value:'platform'/);
+ assert.match(app,/ai_mode:aiMode/);
+ assert.match(app,/data-ai-permission="'\+x\.id/);
+});
+
+test('class sections can be deleted only through the section manager control', async () => {
+ assert.match(html,/id="deleteGroup"/);
+ assert.match(app,/db\.from\('class_groups'\)\.delete\(\)/);
+ assert.match(app,/confirm\('هل تريد حذف القسم/);
+});
+
+test('AI chat messages expose copy controls, user edit/resend, and assistant regeneration without answer editing', () => {
+ assert.match(app,/data-copy-ai/);assert.match(app,/data-edit-ai/);assert.match(app,/data-retry-ai/);assert.match(app,/async function retryAi/);assert.match(app,/navigator\.clipboard\.writeText/);
+ assert.match(app,/aiConversation\.slice\(0,index\+1\)/);
+ assert.match(html,/ai-message-actions/);assert.match(html,/ai-icon-btn/);
+});

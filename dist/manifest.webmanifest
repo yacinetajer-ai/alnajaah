@@ -1,0 +1,15 @@
+{
+  "name": "منصة النجاح التعليمية",
+  "short_name": "النجاح",
+  "description": "منصة دروس وتمارين وامتحانات السنة الرابعة متوسط في الجزائر",
+  "lang": "ar-DZ",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f8f6",
+  "theme_color": "#0b514b",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
