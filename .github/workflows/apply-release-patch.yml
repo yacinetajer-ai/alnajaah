@@ -20,7 +20,16 @@ jobs:
           mkdir -p /tmp/release-patch
           cat .release-patch/part-*.b64 | base64 -d | gzip -d > /tmp/release.patch
           git fetch --unshallow origin || true
-          git apply --3way /tmp/release.patch
+          git apply --3way /tmp/release.patch || true
+          conflicted="$(git diff --name-only --diff-filter=U)"
+          if [ -n "$conflicted" ]; then
+            git checkout --theirs -- $conflicted
+            git add $conflicted
+          fi
+          if git ls-files -u | grep -q .; then
+            echo "Unresolved merge entries remain"
+            exit 1
+          fi
           npm ci
           npm test
           npm run build
