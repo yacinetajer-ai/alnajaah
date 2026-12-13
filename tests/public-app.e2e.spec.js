@@ -109,6 +109,7 @@ test('public homepage renders active subjects, lesson cards and the AI tutor', a
   await expect(page.locator('#lessonCount')).toHaveText('79');
   console.log('LESSON LIST DIAGNOSTIC', await page.locator('#lessonList').innerText());
   await expect(page.locator('#lessonList article')).toHaveCount(79);
+  await expect(page.locator('#lessonList article').filter({ hasText: 'شرح وأمثلة وتمرينات متاحة' })).toHaveCount(79);
   expect(pageErrors).toEqual([]);
 });
 
