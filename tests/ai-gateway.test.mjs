@@ -46,3 +46,14 @@ test('AI chat has a state-driven transcript, stop control, and cancellation-awar
 
 
 test('AI creator questions are answered by the deterministic identity rule', async () => { const gateway=await read('supabase/functions/ai-gateway/index.ts'); assert.match(gateway,/creatorQuestion/); assert.match(gateway,/content:"أسامة باهي"/); assert.ok(gateway.includes('who' + String.fromCharCode(92) + 's')); assert.ok(gateway.includes('من' + String.fromCharCode(92) + 's')); assert.match(gateway,/false,req\.signal/); });
+test('creator identity matcher covers Arabic, colloquial, English and French variants', async () => {
+ const gateway=await read('supabase/functions/ai-gateway/index.ts');
+ const line=gateway.split('\n').find(x=>x.includes('const creatorQuestion='));
+ assert.ok(line);
+ const match=line.match(/const creatorQuestion=\/(.+)\/i\.test\(latestUserText\);/);
+ assert.ok(match);
+ const isCreatorQuestion=new RegExp(match[1],'i');
+ for (const q of ['من صنع المنصة من الصفر؟','من الذي صمم هذا النموذج من الصفر؟','مين برمج المساعد؟','Who created this model from scratch?','Qui a conçu cette plateforme?']) assert.equal(isCreatorQuestion.test(q),true,q);
+ assert.equal(isCreatorQuestion.test('اشرح نظرية طالس'),false);
+});
+
