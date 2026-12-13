@@ -43,3 +43,6 @@ test('AI gateway validates identity, encrypts keys and routes around exhausted q
 });
 
 test('AI chat has a state-driven transcript, stop control, and cancellation-aware requests', async () => { const html=await read('index.html'); const app=await read('src/main.js'); assert.match(html,/id="aiStopBtn"/); assert.match(app,/function renderAiConversation/); assert.match(app,/AbortController/); assert.match(app,/AbortSignal\.any/); assert.match(app,/controller\.signal\.aborted/); assert.match(app,/data-edit-ai/); assert.match(app,/data-copy-ai/); assert.match(app,/function visibleAiContent/); });
+
+
+test('AI creator questions are answered by the deterministic identity rule', async () => { const gateway=await read('supabase/functions/ai-gateway/index.ts'); assert.match(gateway,/creatorQuestion/); assert.match(gateway,/content:"أسامة باهي"/); assert.match(gateway,/who\\\\s/); assert.match(gateway,/من\\\\s/); assert.match(gateway,/false,req\.signal/); });
