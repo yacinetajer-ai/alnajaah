@@ -164,6 +164,7 @@ test('AI tutor displays the submitted question and returned answer, and exposes 
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, content: 'هذه إجابة اختبارية ظاهرة في المحادثة.' }) });
   });
   await page.goto('/');
+  await expect(page.locator('#accountBtn')).toContainText('تلميذ تجريبي');
   await page.locator('#aiQuestion').fill('اشرح لي قاعدة في الرياضيات');
   await page.locator('#aiSendBtn').click();
   await expect(page.locator('#aiMessages .ai-message-wrap')).toHaveCount(2);
@@ -199,6 +200,7 @@ test('AI tutor stop button cancels a pending response and leaves the question vi
     try { await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, content: 'late response' }) }); } catch {}
   });
   await page.goto('/');
+  await expect(page.locator('#accountBtn')).toContainText('تلميذ تجريبي');
   await page.locator('#aiQuestion').fill('أوقف الإجابة بعد إرسال السؤال');
   await page.locator('#aiSendBtn').click();
   await expect(page.locator('#aiStopBtn')).toBeVisible();
