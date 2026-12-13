@@ -1,6 +1,7 @@
 import {createClient} from '@supabase/supabase-js';
 const URL='https://znmlvcgtjnafnzditbhn.supabase.co',KEY='sb_publishable_p8QetbIsUsedUl8QYJjjaA_u0JeBjK-',db=createClient(URL,KEY),endpoint=URL+'/functions/v1/ai-gateway';
 const presets=[
+['zai53','Z.AI GLM-5.3','openai_compatible','glm-5.3','https://api.z.ai/api/paas/v4','نموذج GLM للتفكير والشرح متعدد اللغات'],
 ['o55','OpenAI GPT-5.5','openai_compatible','gpt-5.5','https://api.openai.com/v1','شرح وتحليل عام'],
 ['o54m','OpenAI GPT-5.4 mini','openai_compatible','gpt-5.4-mini','https://api.openai.com/v1','استجابة أسرع للاستخدام اليومي'],
 ['g38','Google Gemini 3.8 Flash','google_gemini','gemini-3.8-flash','https://generativelanguage.googleapis.com','سريع ومتعدد اللغات'],
