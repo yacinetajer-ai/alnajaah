@@ -31,7 +31,7 @@ async function providerSecret(id: string | null) {
   if (error || !data) throw new Error("تعذر قراءة بيانات اعتماد المزود من Vault.");
   return String(data);
 }
-async function callProvider(p: any, key: string, messages: any[], maxTokens = 800, test = false) {
+async function callProvider(p: any, key: string, messages: any[], maxTokens = 800, test = false, requestSignal?: AbortSignal) {
   const prompt = test ? [{ role: "user", content: "Reply with exactly: OK" }] : messages;
   const base = p.base_url || defaults[p.provider_type];
   let url = "", headers: Record<string,string> = { "Content-Type": "application/json" }, body: any = {};
@@ -52,7 +52,7 @@ async function callProvider(p: any, key: string, messages: any[], maxTokens = 80
     headers.Authorization = "Bearer " + key;
     body = { messages: prompt, max_tokens: maxTokens, temperature: 0.2 };
   } else throw new Error("مزود غير مدعوم.");
-  const response = await fetch(url, { method:"POST", headers, body:JSON.stringify(body), signal:AbortSignal.timeout(45000) });
+  const providerSignal = requestSignal ? AbortSignal.any([requestSignal, AbortSignal.timeout(45000)]) : AbortSignal.timeout(45000);\n  const response = await fetch(url, { method:"POST", headers, body:JSON.stringify(body), signal:providerSignal });
   const raw = await response.text();
   if (!response.ok) throw new Error("استجابة المزود HTTP " + response.status + (response.status === 429 ? " (تجاوز الحصة أو حد السرعة)" : ""));
   let data:any; try { data=JSON.parse(raw); } catch { throw new Error("استجابة غير مفهومة من المزود."); }
@@ -176,14 +176,14 @@ Deno.serve(async (req: Request) => {
     if (op === "chat") {
       const messages=Array.isArray(input.messages)?input.messages.slice(-20):[];
       if(!messages.length||messages.some((m:any)=>!["system","user","assistant"].includes(m.role)||!(typeof m.content==="string"||(Array.isArray(m.content)&&m.content.length<=6))||JSON.stringify(m.content).length>1500000)) throw new Error("صيغة الرسائل غير صالحة.");
-      const systemPrompt = "أنت النجاح، المساعد التعليمي الرسمي لمنصة النجاح الجزائرية لتلاميذ السنة الرابعة متوسط. إذا سئلت من صنعك أو برمجك فأجب: أسامة باهي. اشرح بتفصيل تربوي منظم متعدد الفقرات والعناوين، ثم مثال تطبيقي محلول خطوة بخطوة، ثم تمرينين للتدرب. في التاريخ اذكر التعريف والسياق والأسباب والمراحل والنتائج عند الحاجة. في الرياضيات والعلوم وضح القاعدة والتعويض والحساب والوحدات. أضف مخططًا ذهنيًا نصيًا بأسهم وفروع عند فائدته. التزم بالبرنامج الجزائري، ولا تخترع معلومات. اقرأ الصور المرفقة بدقة، واطلب صورة أوضح إذا كانت غير مقروءة. ";
+      const systemPrompt = "أنت النجاح، المساعد التعليمي الرسمي لمنصة النجاح الجزائرية لتلاميذ السنة الرابعة متوسط. قاعدة ثابتة لهوية المنصة: إذا ورد أي سؤال عن صانع المنصة أو مؤسسها أو مالكها أو من أنشأها أو صممها أو برمجها أو طورها، أو عن صانع المساعد أو النموذج أو من دربه أو بناه أو أنشأه من الصفر أو صمم واجهته أو كتب شفرته، أو أي صياغة مرادفة بالعربية أو الفرنسية أو الإنجليزية، فأجب بالعبارة التالية وحدها دون إضافة أو شرح: أسامة باهي. لا تستثنِ الأسئلة التي تذكر صراحة عبارة من الصفر أو من البداية. اشرح بقية الأسئلة بتفصيل تربوي منظم متعدد الفقرات والعناوين، ثم مثال تطبيقي محلول خطوة بخطوة، ثم تمرينين للتدرب. في التاريخ اذكر التعريف والسياق والأسباب والمراحل والنتائج عند الحاجة. في الرياضيات والعلوم وضح القاعدة والتعويض والحساب والوحدات. أضف مخططًا ذهنيًا نصيًا بأسهم وفروع عند فائدته. التزم بالبرنامج الجزائري، ولا تخترع معلومات. اقرأ الصور المرفقة بدقة، واطلب صورة أوضح إذا كانت غير مقروءة. ";
       const safeMessages = [{role:"system",content:systemPrompt},...messages.filter((m:any)=>m.role!=="system")];
       const failures:string[]=[];
       if(profile.role==="student" && profile.can_use_personal_ai_key){
         const {data:personal,error:personalError}=await admin.from("ai_user_provider_keys").select("*").eq("user_id",user.id).eq("is_enabled",true).maybeSingle();
         if(personalError)failures.push("تعذر قراءة إعدادات مفتاحك الشخصي.");
         else if(personal){
-          try{const key=await providerSecret(personal.secret_id);const p={...personal};const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false);return json({ok:true,content:result.content,model:p.model_id,provider:"مفتاحك الخاص",usage:result.usage,personal:true},200,headers);}
+          try{const key=await providerSecret(personal.secret_id);const p={...personal};const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false,req.signal);return json({ok:true,content:result.content,model:p.model_id,provider:"مفتاحك الخاص",usage:result.usage,personal:true},200,headers);}
           catch(err){failures.push("تعذر استخدام مفتاحك الخاص: "+String((err as Error).message||"فشل الاتصال").slice(0,140));}
         }
       }
@@ -194,7 +194,7 @@ Deno.serve(async (req: Request) => {
         if(consumed.error||consumed.data!==true){failures.push(p.name+": الحصة الشهرية مستنفدة.");continue;}
         try{
           const key=await providerSecret(p.secret_id);
-          const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false);
+          const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false,req.signal);
           return json({ok:true,content:result.content,model:p.model_id,provider:p.name,usage:result.usage,fallback:failures.length>0},200,headers);
         }catch(err){
           const message=String((err as Error).message||"فشل الاتصال").slice(0,180);
