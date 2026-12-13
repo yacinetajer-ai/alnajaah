@@ -159,7 +159,7 @@ test('failed username login displays an error and re-enables the submit button',
 
 test('AI tutor displays the submitted question and returned answer, and exposes copy/edit actions', async ({ page }) => {
   await loginAiTestStudent(page, '33333333-3333-4333-8333-333333333333');
-  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__copiedText = value; } } }));
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__copiedText = value; } } }));
   await page.route('**/functions/v1/ai-gateway', async route => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, content: 'هذه إجابة اختبارية ظاهرة في المحادثة.' }) });
   });
