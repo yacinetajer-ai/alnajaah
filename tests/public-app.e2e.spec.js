@@ -167,8 +167,8 @@ test('AI tutor displays the submitted question and returned answer, and exposes 
   await page.locator('#aiChatForm').evaluate(form => form.addEventListener('submit', () => { window.__aiSubmitSeen = true; }));
   await page.locator('#aiQuestion').fill('اشرح لي قاعدة في الرياضيات');
   await page.locator('#aiSendBtn').click();
-  console.log('AI CHAT DEBUG', await page.evaluate(() => ({ submitSeen: window.__aiSubmitSeen, question: document.querySelector('#aiQuestion')?.value, messages: document.querySelector('#aiMessages')?.innerHTML, authModal: document.querySelector('#authModal')?.className, stop: document.querySelector('#aiStopBtn')?.className, sendDisabled: document.querySelector('#aiSendBtn')?.disabled })), pageErrors);
   await expect(page.locator('#aiMessages .ai-message-wrap')).toHaveCount(2);
+  expect(pageErrors).toEqual([]);
   await expect(page.locator('#aiMessages')).toContainText('اشرح لي قاعدة في الرياضيات');
   await expect(page.locator('#aiMessages')).toContainText('هذه إجابة اختبارية ظاهرة في المحادثة.');
   await page.locator('#aiMessages .ai-message-wrap[data-role="user"] [data-copy-ai]').click();
@@ -192,8 +192,8 @@ test('AI tutor stop button cancels a pending response and leaves the question vi
   await page.locator('#aiChatForm').evaluate(form => form.addEventListener('submit', () => { window.__aiSubmitSeen = true; }));
   await page.locator('#aiQuestion').fill('أوقف الإجابة بعد إرسال السؤال');
   await page.locator('#aiSendBtn').click();
-  console.log('AI STOP DEBUG', await page.evaluate(() => ({ submitSeen: window.__aiSubmitSeen, question: document.querySelector('#aiQuestion')?.value, messages: document.querySelector('#aiMessages')?.innerHTML, authModal: document.querySelector('#authModal')?.className, stop: document.querySelector('#aiStopBtn')?.className, sendDisabled: document.querySelector('#aiSendBtn')?.disabled })), pageErrors);
   await expect(page.locator('#aiStopBtn')).toBeVisible();
+  expect(pageErrors).toEqual([]);
   await page.locator('#aiStopBtn').click();
   await expect(page.locator('#aiMessages')).toContainText('تم إيقاف الرد.');
   await expect(page.locator('#aiMessages')).toContainText('أوقف الإجابة بعد إرسال السؤال');
