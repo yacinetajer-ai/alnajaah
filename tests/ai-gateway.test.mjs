@@ -41,3 +41,5 @@ test('AI gateway validates identity, encrypts keys and routes around exhausted q
   assert.match(migration, /revoke all on public\.ai_provider_configs from anon, authenticated/i);
   assert.match(migration, /grant execute on function public\.ai_read_provider_secret\(uuid\) to service_role/i);
 });
+
+test('AI chat has a state-driven transcript, stop control, and cancellation-aware requests', async () => { const html=await read('index.html'); const app=await read('src/main.js'); assert.match(html,/id="aiStopBtn"/); assert.match(app,/function renderAiConversation/); assert.match(app,/AbortController/); assert.match(app,/AbortSignal\.any/); assert.match(app,/controller\.signal\.aborted/); assert.match(app,/data-edit-ai/); assert.match(app,/data-copy-ai/); assert.match(app,/function visibleAiContent/); });
