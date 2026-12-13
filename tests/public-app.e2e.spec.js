@@ -51,7 +51,7 @@ async function loginAiTestStudent(page, userId) {
   const aiConversations = [], aiMessages = [];
   await page.route('**/rest/v1/ai_conversations**', async route => {
     const request = route.request(), method = request.method(), url = new URL(request.url());
-    if (method === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(aiConversations.filter(x => url.searchParams.get('user_id') ? x.user_id === url.searchParams.get('user_id').replace('eq.','') : true).sort((a,b) => b.updated_at.localeCompare(a.updated_at))) });
+    if (method === 'GET') { const rows = aiConversations.filter(x => url.searchParams.get('user_id') ? x.user_id === url.searchParams.get('user_id').replace('eq.','') : true).filter(x => url.searchParams.get('id') ? x.id === url.searchParams.get('id').replace('eq.','') : true).sort((a,b) => b.updated_at.localeCompare(a.updated_at)); const single = (request.headers()['accept'] || '').includes('application/vnd.pgrst.object+json'); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(single ? rows[0] || {} : rows) }); }
     if (method === 'POST') {
       const body = request.postDataJSON(), row = { id: 'conversation-' + (aiConversations.length + 1), user_id: body.user_id, title: body.title, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
       aiConversations.push(row);
