@@ -54,6 +54,7 @@ test('creator identity matcher covers Arabic, colloquial, English and French var
  assert.ok(match);
  const isCreatorQuestion=new RegExp(match[1],'i');
  for (const q of ['من صنع المنصة من الصفر؟','من الذي صمم هذا النموذج من الصفر؟','مين برمج المساعد؟','Who created this model from scratch?','Qui a conçu cette plateforme?']) assert.equal(isCreatorQuestion.test(q),true,q);
+ assert.equal(isCreatorQuestion.test('أريد تعلم الرياضيات من الصفر'),false);
  assert.equal(isCreatorQuestion.test('اشرح نظرية طالس'),false);
 });
 
