@@ -52,7 +52,8 @@ async function callProvider(p: any, key: string, messages: any[], maxTokens = 80
     headers.Authorization = "Bearer " + key;
     body = { messages: prompt, max_tokens: maxTokens, temperature: 0.2 };
   } else throw new Error("مزود غير مدعوم.");
-  const providerSignal = requestSignal ? AbortSignal.any([requestSignal, AbortSignal.timeout(45000)]) : AbortSignal.timeout(45000);\n  const response = await fetch(url, { method:"POST", headers, body:JSON.stringify(body), signal:providerSignal });
+  const providerSignal = requestSignal ? AbortSignal.any([requestSignal, AbortSignal.timeout(45000)]) : AbortSignal.timeout(45000);
+  const response = await fetch(url, { method:"POST", headers, body:JSON.stringify(body), signal:providerSignal });
   const raw = await response.text();
   if (!response.ok) throw new Error("استجابة المزود HTTP " + response.status + (response.status === 429 ? " (تجاوز الحصة أو حد السرعة)" : ""));
   let data:any; try { data=JSON.parse(raw); } catch { throw new Error("استجابة غير مفهومة من المزود."); }
