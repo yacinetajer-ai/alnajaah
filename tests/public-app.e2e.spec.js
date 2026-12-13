@@ -137,3 +137,73 @@ test('failed username login displays an error and re-enables the submit button',
   await expect(page.locator('#authSubmit')).toBeEnabled();
   await expect(page.locator('#authModal')).toBeVisible();
 });
+
+
+test('AI tutor displays the submitted question and returned answer, and exposes copy/edit actions', async ({ page }) => {
+  const userId = '11111111-1111-4111-8111-111111111111';
+  const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  const token = encode({ alg: 'HS256', typ: 'JWT' }) + '.' + encode({ sub: userId, role: 'authenticated', aud: 'authenticated', iat: now, exp: now + 3600 }) + '.test-signature';
+  await page.addInitScript(({ token, userId, now }) => {
+    localStorage.setItem('sb-znmlvcgtjnafnzditbhn-auth-token', JSON.stringify({
+      access_token: token, refresh_token: 'test-refresh', token_type: 'bearer',
+      expires_in: 3600, expires_at: now + 3600,
+      user: { id: userId, aud: 'authenticated', role: 'authenticated', email: 'student@example.test' }
+    }));
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__copiedText = value; } } });
+  }, { token, userId, now });
+  await page.route('**/rest/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    let body = [];
+    if (path.endsWith('/subjects')) body = subjects;
+    else if (path.endsWith('/lessons')) body = lessons;
+    else if (path.endsWith('/profiles')) body = [{ id: userId, role: 'student', full_name: 'تلميذ تجريبي', username: 'student-test', is_active: true, can_use_personal_ai_key: false }];
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }, body: JSON.stringify(body) });
+  });
+  await page.route('**/functions/v1/ai-gateway', async route => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, content: 'هذه إجابة اختبارية ظاهرة في المحادثة.' }) });
+  });
+  await page.goto('/');
+  await page.locator('#aiQuestion').fill('اشرح لي قاعدة في الرياضيات');
+  await page.locator('#aiSendBtn').click();
+  await expect(page.locator('#aiMessages .ai-message-wrap')).toHaveCount(2);
+  await expect(page.locator('#aiMessages')).toContainText('اشرح لي قاعدة في الرياضيات');
+  await expect(page.locator('#aiMessages')).toContainText('هذه إجابة اختبارية ظاهرة في المحادثة.');
+  await page.locator('#aiMessages .ai-message-wrap[data-role="user"] [data-copy-ai]').click();
+  await expect.poll(() => page.evaluate(() => window.__copiedText)).toBe('اشرح لي قاعدة في الرياضيات');
+  await page.locator('#aiMessages .ai-message-wrap[data-role="assistant"] [data-copy-ai]').click();
+  await expect.poll(() => page.evaluate(() => window.__copiedText)).toBe('هذه إجابة اختبارية ظاهرة في المحادثة.');
+  await page.locator('#aiMessages .ai-message-wrap[data-role="user"] [data-edit-ai]').click();
+  await page.locator('#aiMessages .ai-edit-area').fill('سؤال معدل للاختبار');
+  await page.getByRole('button', { name: 'إرسال التعديل' }).click();
+  await expect(page.locator('#aiMessages')).toContainText('سؤال معدل للاختبار');
+  await expect(page.locator('#aiMessages')).toContainText('هذه إجابة اختبارية ظاهرة في المحادثة.');
+});
+
+test('AI tutor stop button cancels a pending response and leaves the question visible', async ({ page }) => {
+  const userId = '22222222-2222-4222-8222-222222222222';
+  const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  const token = encode({ alg: 'HS256', typ: 'JWT' }) + '.' + encode({ sub: userId, role: 'authenticated', aud: 'authenticated', iat: now, exp: now + 3600 }) + '.test-signature';
+  await page.addInitScript(({ token, userId, now }) => localStorage.setItem('sb-znmlvcgtjnafnzditbhn-auth-token', JSON.stringify({
+    access_token: token, refresh_token: 'test-refresh', token_type: 'bearer', expires_in: 3600, expires_at: now + 3600,
+    user: { id: userId, aud: 'authenticated', role: 'authenticated', email: 'student@example.test' }
+  })), { token, userId, now });
+  await page.route('**/rest/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    const body = path.endsWith('/profiles') ? [{ id: userId, role: 'student', full_name: 'تلميذ تجريبي', is_active: true, can_use_personal_ai_key: false }] : path.endsWith('/subjects') ? subjects : path.endsWith('/lessons') ? lessons : [];
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await page.route('**/functions/v1/ai-gateway', async route => {
+    await new Promise(resolve => setTimeout(resolve, 5000));
+    try { await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, content: 'late response' }) }); } catch {}
+  });
+  await page.goto('/');
+  await page.locator('#aiQuestion').fill('أوقف الإجابة بعد إرسال السؤال');
+  await page.locator('#aiSendBtn').click();
+  await expect(page.locator('#aiStopBtn')).toBeVisible();
+  await page.locator('#aiStopBtn').click();
+  await expect(page.locator('#aiMessages')).toContainText('تم إيقاف الرد.');
+  await expect(page.locator('#aiMessages')).toContainText('أوقف الإجابة بعد إرسال السؤال');
+  await expect(page.locator('#aiStopBtn')).toBeHidden();
+});
