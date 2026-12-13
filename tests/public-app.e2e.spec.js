@@ -158,13 +158,16 @@ test('failed username login displays an error and re-enables the submit button',
 
 
 test('AI tutor displays the submitted question and returned answer, and exposes copy/edit actions', async ({ page }) => {
+  const pageErrors = []; page.on('pageerror', error => pageErrors.push(error.message));
   await loginAiTestStudent(page, '33333333-3333-4333-8333-333333333333');
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__copiedText = value; } } }));
   await page.route('**/functions/v1/ai-gateway', async route => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, content: 'هذه إجابة اختبارية ظاهرة في المحادثة.' }) });
   });
+  await page.locator('#aiChatForm').evaluate(form => form.addEventListener('submit', () => { window.__aiSubmitSeen = true; }));
   await page.locator('#aiQuestion').fill('اشرح لي قاعدة في الرياضيات');
   await page.locator('#aiSendBtn').click();
+  console.log('AI CHAT DEBUG', await page.evaluate(() => ({ submitSeen: window.__aiSubmitSeen, question: document.querySelector('#aiQuestion')?.value, messages: document.querySelector('#aiMessages')?.innerHTML, authModal: document.querySelector('#authModal')?.className, stop: document.querySelector('#aiStopBtn')?.className, sendDisabled: document.querySelector('#aiSendBtn')?.disabled })), pageErrors);
   await expect(page.locator('#aiMessages .ai-message-wrap')).toHaveCount(2);
   await expect(page.locator('#aiMessages')).toContainText('اشرح لي قاعدة في الرياضيات');
   await expect(page.locator('#aiMessages')).toContainText('هذه إجابة اختبارية ظاهرة في المحادثة.');
@@ -180,13 +183,16 @@ test('AI tutor displays the submitted question and returned answer, and exposes 
 });
 
 test('AI tutor stop button cancels a pending response and leaves the question visible', async ({ page }) => {
+  const pageErrors = []; page.on('pageerror', error => pageErrors.push(error.message));
   await loginAiTestStudent(page, '44444444-4444-4444-8444-444444444444');
   await page.route('**/functions/v1/ai-gateway', async route => {
     await new Promise(resolve => setTimeout(resolve, 5000));
     try { await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, content: 'late response' }) }); } catch {}
   });
+  await page.locator('#aiChatForm').evaluate(form => form.addEventListener('submit', () => { window.__aiSubmitSeen = true; }));
   await page.locator('#aiQuestion').fill('أوقف الإجابة بعد إرسال السؤال');
   await page.locator('#aiSendBtn').click();
+  console.log('AI STOP DEBUG', await page.evaluate(() => ({ submitSeen: window.__aiSubmitSeen, question: document.querySelector('#aiQuestion')?.value, messages: document.querySelector('#aiMessages')?.innerHTML, authModal: document.querySelector('#authModal')?.className, stop: document.querySelector('#aiStopBtn')?.className, sendDisabled: document.querySelector('#aiSendBtn')?.disabled })), pageErrors);
   await expect(page.locator('#aiStopBtn')).toBeVisible();
   await page.locator('#aiStopBtn').click();
   await expect(page.locator('#aiMessages')).toContainText('تم إيقاف الرد.');
