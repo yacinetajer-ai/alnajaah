@@ -105,8 +105,8 @@ function renderAiMarkdown(value){
  safe=safe.replace(/```([\s\S]*?)```/g,'<pre class="ai-code"><code>$1</code></pre>');
  safe=safe.replace(/`([^`\n]+)`/g,'<code class="ai-inline-code">$1</code>');
  safe=safe.replace(/^### (.+)$/gm,'<h3>$1</h3>').replace(/^## (.+)$/gm,'<h2>$1</h2>').replace(/^# (.+)$/gm,'<h1>$1</h1>');
- safe=safe.replace(/\\*\\*(.+?)\\*\\*/g,'<strong>$1</strong>').replace(/\\*(.+?)\\*/g,'<em>$1</em>');
- safe=safe.replace(/^[-*] (.+)$/gm,'<li>$1</li>').replace(/(<li>[\s\S]*?<\\/li>)/g,'<ul>$1</ul>');
+ safe=safe.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>');
+ safe=safe.replace(/^[-*] (.+)$/gm,'<li>$1</li>').replace(/(<li>[\s\S]*?<\/li>)/g,'<ul>$1</ul>');
  safe=safe.replace(/\n/g,'<br>');
  return safe;
 }
