@@ -37,7 +37,8 @@ async function callProvider(p: any, key: string, messages: any[], maxTokens = 80
   let url = "", headers: Record<string,string> = { "Content-Type": "application/json" }, body: any = {};
   if (p.provider_type === "openai_compatible" || p.provider_type === "nvidia") {
     url = base + "/chat/completions"; headers.Authorization = "Bearer " + key;
-    body = { model: p.model_id, messages: prompt, max_tokens: maxTokens, temperature: 0.2 };
+    const modernOpenAI = p.provider_type === "openai_compatible" && /(^|\\/)gpt-5/i.test(p.model_id);
+    body = { model: p.model_id, messages: prompt, ...(modernOpenAI ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }), ...(modernOpenAI ? {} : { temperature: 0.2 }) };
   } else if (p.provider_type === "anthropic") {
     url = base + "/v1/messages"; headers["x-api-key"] = key; headers["anthropic-version"] = "2023-06-01";
     const system = prompt.filter((m:any)=>m.role==="system").map((m:any)=>m.content).join("\n");
@@ -55,7 +56,17 @@ async function callProvider(p: any, key: string, messages: any[], maxTokens = 80
   const providerSignal = requestSignal ? AbortSignal.any([requestSignal, AbortSignal.timeout(45000)]) : AbortSignal.timeout(45000);
   const response = await fetch(url, { method:"POST", headers, body:JSON.stringify(body), signal:providerSignal });
   const raw = await response.text();
-  if (!response.ok) throw new Error("استجابة المزود HTTP " + response.status + (response.status === 429 ? " (تجاوز الحصة أو حد السرعة)" : ""));
+  if (!response.ok) {
+    let detail = "";
+    try {
+      const errorData = JSON.parse(raw);
+      const candidate = errorData?.error?.message || errorData?.error?.detail || errorData?.message || errorData?.detail || errorData?.error_description;
+      detail = typeof candidate === "string" ? candidate : candidate ? JSON.stringify(candidate) : "";
+      if (!detail && errorData?.error?.code) detail = String(errorData.error.code);
+    } catch { detail = raw.replace(/\\s+/g, " ").slice(0, 220); }
+    const statusHint = response.status === 400 ? "طلب أو معرّف نموذج غير مقبول" : response.status === 401 ? "مفتاح API غير صحيح" : response.status === 403 ? "لا توجد صلاحية للوصول إلى النموذج" : response.status === 404 ? "مسار API أو معرّف النموذج غير موجود" : response.status === 410 ? "النموذج أو المسار متوقف" : response.status === 429 ? "تجاوز الحصة أو حد السرعة" : "";
+    throw new Error("HTTP " + response.status + (statusHint ? " — " + statusHint : "") + (detail ? ": " + detail.slice(0, 220) : ""));
+  }
   let data:any; try { data=JSON.parse(raw); } catch { throw new Error("استجابة غير مفهومة من المزود."); }
   let content = "";
   if (p.provider_type === "openai_compatible" || p.provider_type === "nvidia") content = data.choices?.[0]?.message?.content || "";
