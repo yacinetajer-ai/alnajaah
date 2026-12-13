@@ -6,7 +6,9 @@ const admin = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: fals
 const cors = (req: Request) => {
   const origin = req.headers.get("origin") || "";
   const allowed = new Set(["https://alnajaah-git.vercel.app", "https://alnajaah.vercel.app"]);
-  return { "Access-Control-Allow-Origin": allowed.has(origin) ? origin : "https://alnajaah-git.vercel.app", "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Content-Type": "application/json; charset=utf-8", "Vary": "Origin" };
+  const isAlnajaahVercelOrigin = /^https:\/\/alnajaah(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin);
+  const responseOrigin = allowed.has(origin) || isAlnajaahVercelOrigin ? origin : "https://alnajaah-git.vercel.app";
+  return { "Access-Control-Allow-Origin": responseOrigin, "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Content-Type": "application/json; charset=utf-8", "Vary": "Origin" };
 };
 const json = (body: unknown, status = 200, headers: Record<string,string>) => new Response(JSON.stringify(body), { status, headers });
 const defaults: Record<string,string> = {
