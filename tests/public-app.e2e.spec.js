@@ -48,6 +48,47 @@ async function loginAiTestStudent(page, userId) {
   const accessToken = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, aud: 'authenticated', role: 'authenticated', exp })}.test-signature`;
   await page.route('**/functions/v1/username-login', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ role: 'student', session: { access_token: accessToken, refresh_token: 'test-refresh-token', token_type: 'bearer', expires_in: 3600, expires_at: exp, user } }) }));
   await page.route('**/rest/v1/profiles**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: user.id, username: 'student-test', full_name: 'تلميذ تجريبي', role: 'student', is_active: true, can_use_personal_ai_key: false }) }));
+  const aiConversations = [], aiMessages = [];
+  await page.route('**/rest/v1/ai_conversations**', async route => {
+    const request = route.request(), method = request.method(), url = new URL(request.url());
+    if (method === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(aiConversations.filter(x => url.searchParams.get('user_id') ? x.user_id === url.searchParams.get('user_id').replace('eq.','') : true).sort((a,b) => b.updated_at.localeCompare(a.updated_at))) });
+    if (method === 'POST') {
+      const body = request.postDataJSON(), row = { id: 'conversation-' + (aiConversations.length + 1), user_id: body.user_id, title: body.title, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+      aiConversations.push(row);
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(row) });
+    }
+    if (method === 'PATCH') {
+      const id = url.searchParams.get('id')?.replace('eq.',''), body = request.postDataJSON(), row = aiConversations.find(x => x.id === id);
+      if (row) Object.assign(row, body);
+      return route.fulfill({ status: 204, body: '' });
+    }
+    if (method === 'DELETE') {
+      const id = url.searchParams.get('id')?.replace('eq.','');
+      const index = aiConversations.findIndex(x => x.id === id);
+      if (index >= 0) aiConversations.splice(index,1);
+      for (let i=aiMessages.length-1;i>=0;i--) if (aiMessages[i].conversation_id === id) aiMessages.splice(i,1);
+      return route.fulfill({ status: 204, body: '' });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
+  await page.route('**/rest/v1/ai_conversation_messages**', async route => {
+    const request = route.request(), method = request.method(), url = new URL(request.url());
+    if (method === 'GET') {
+      const id = url.searchParams.get('conversation_id')?.replace('eq.','');
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(aiMessages.filter(x => x.conversation_id === id).sort((a,b) => a.created_at.localeCompare(b.created_at))) });
+    }
+    if (method === 'POST') {
+      const body = request.postDataJSON();
+      for (const item of Array.isArray(body) ? body : [body]) aiMessages.push({ ...item, id: 'message-' + (aiMessages.length + 1), created_at: new Date().toISOString() });
+      return route.fulfill({ status: 201, contentType: 'application/json', body: '[]' });
+    }
+    if (method === 'DELETE') {
+      const id = url.searchParams.get('conversation_id')?.replace('eq.','');
+      for (let i=aiMessages.length-1;i>=0;i--) if (aiMessages[i].conversation_id === id) aiMessages.splice(i,1);
+      return route.fulfill({ status: 204, body: '' });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
   await page.route('**/auth/v1/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user }) }));
   await page.goto('/');
   await page.locator('#accountBtn').click();
@@ -180,6 +221,23 @@ test('AI tutor displays the submitted question and returned answer, and exposes 
   await page.getByRole('button', { name: 'إرسال التعديل' }).click();
   await expect(page.locator('#aiMessages')).toContainText('سؤال معدل للاختبار');
   await expect(page.locator('#aiMessages')).toContainText('هذه إجابة اختبارية ظاهرة في المحادثة.');
+});
+
+
+test('AI conversations are saved, can be reopened, and new chats are independent', async ({ page }) => {
+  const pageErrors = []; page.on('pageerror', error => pageErrors.push(error.message));
+  await loginAiTestStudent(page, '55555555-5555-4555-8555-555555555555');
+  await page.route('**/functions/v1/ai-gateway', route => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }, body: JSON.stringify({ ok: true, content: 'إجابة محفوظة للاختبار.' }) }));
+  await page.locator('#aiQuestion').fill('ما معنى التناسب؟');
+  await page.locator('#aiSendBtn').click();
+  await expect(page.locator('#aiMessages')).toContainText('إجابة محفوظة للاختبار.');
+  await expect(page.locator('#aiHistoryList .ai-history-row')).toHaveCount(1);
+  await page.locator('#aiNewConversation').click();
+  await expect(page.locator('#aiMessages')).toContainText('مرحبًا بك');
+  await page.locator('#aiHistoryList [data-ai-history]').first().click();
+  await expect(page.locator('#aiMessages')).toContainText('ما معنى التناسب؟');
+  await expect(page.locator('#aiMessages')).toContainText('إجابة محفوظة للاختبار.');
+  expect(pageErrors).toEqual([]);
 });
 
 test('AI tutor stop button cancels a pending response and leaves the question visible', async ({ page }) => {
