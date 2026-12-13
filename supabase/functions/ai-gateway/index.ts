@@ -190,7 +190,7 @@ Deno.serve(async (req: Request) => {
         if(personalError)failures.push("تعذر قراءة إعدادات مفتاحك الشخصي.");
         else if(personal){
           try{const key=await providerSecret(personal.secret_id);const p={...personal};const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false,req.signal);return json({ok:true,content:result.content,model:p.model_id,provider:"مفتاحك الخاص",usage:result.usage,personal:true},200,headers);}
-          catch(err){failures.push("تعذر استخدام مفتاحك الخاص: "+String((err as Error).message||"فشل الاتصال").slice(0,140));}
+          catch(err){if(req.signal.aborted)throw err;failures.push("تعذر استخدام مفتاحك الخاص: "+String((err as Error).message||"فشل الاتصال").slice(0,140));}
         }
       }
       const {data:providers,error}=await admin.from("ai_provider_configs").select("*").eq("is_enabled",true).order("priority").order("created_at");
@@ -203,6 +203,7 @@ Deno.serve(async (req: Request) => {
           const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false,req.signal);
           return json({ok:true,content:result.content,model:p.model_id,provider:p.name,usage:result.usage,fallback:failures.length>0},200,headers);
         }catch(err){
+          if(req.signal.aborted)throw err;
           const message=String((err as Error).message||"فشل الاتصال").slice(0,180);
           failures.push(p.name+": "+message);
           await admin.from("ai_provider_configs").update({last_status:"failed",last_error:message}).eq("id",p.id);
