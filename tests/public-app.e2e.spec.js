@@ -162,7 +162,7 @@ test('AI tutor displays the submitted question and returned answer, and exposes 
   await loginAiTestStudent(page, '33333333-3333-4333-8333-333333333333');
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__copiedText = value; } } }));
   await page.route('**/functions/v1/ai-gateway', async route => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, content: 'هذه إجابة اختبارية ظاهرة في المحادثة.' }) });
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }, body: JSON.stringify({ ok: true, content: 'هذه إجابة اختبارية ظاهرة في المحادثة.' }) });
   });
   await page.locator('#aiChatForm').evaluate(form => form.addEventListener('submit', () => { window.__aiSubmitSeen = true; }));
   await page.locator('#aiQuestion').fill('اشرح لي قاعدة في الرياضيات');
@@ -187,7 +187,7 @@ test('AI tutor stop button cancels a pending response and leaves the question vi
   await loginAiTestStudent(page, '44444444-4444-4444-8444-444444444444');
   await page.route('**/functions/v1/ai-gateway', async route => {
     await new Promise(resolve => setTimeout(resolve, 5000));
-    try { await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, content: 'late response' }) }); } catch {}
+    try { await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }, body: JSON.stringify({ ok: true, content: 'late response' }) }); } catch {}
   });
   await page.locator('#aiChatForm').evaluate(form => form.addEventListener('submit', () => { window.__aiSubmitSeen = true; }));
   await page.locator('#aiQuestion').fill('أوقف الإجابة بعد إرسال السؤال');
