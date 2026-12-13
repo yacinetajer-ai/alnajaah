@@ -40,6 +40,24 @@ async function mockPublicSupabase(page) {
   });
 }
 
+async function loginAiTestStudent(page, userId) {
+  await mockPublicSupabase(page);
+  const user = { id: userId, aud: 'authenticated', role: 'authenticated', email: 'student@example.test', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: { username: 'student-test' }, created_at: new Date().toISOString() };
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const accessToken = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, aud: 'authenticated', role: 'authenticated', exp })}.test-signature`;
+  await page.route('**/functions/v1/username-login', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ role: 'student', session: { access_token: accessToken, refresh_token: 'test-refresh-token', token_type: 'bearer', expires_in: 3600, expires_at: exp, user } }) }));
+  await page.route('**/rest/v1/profiles**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: user.id, username: 'student-test', full_name: 'تلميذ تجريبي', role: 'student', is_active: true, can_use_personal_ai_key: false }) }));
+  await page.route('**/auth/v1/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user }) }));
+  await page.goto('/');
+  await page.locator('#accountBtn').click();
+  await page.locator('#username').fill('student-test');
+  await page.locator('#password').fill('correct-test-password');
+  await page.locator('#authSubmit').click();
+  await expect(page.locator('#authModal')).toBeHidden({ timeout: 12000 });
+  await expect(page.locator('#accountBtn')).toContainText('تلميذ تجريبي', { timeout: 12000 });
+}
+
 test('public homepage renders active subjects, lesson cards and the AI tutor', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
@@ -140,31 +158,11 @@ test('failed username login displays an error and re-enables the submit button',
 
 
 test('AI tutor displays the submitted question and returned answer, and exposes copy/edit actions', async ({ page }) => {
-  const userId = '11111111-1111-4111-8111-111111111111';
-  const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
-  const now = Math.floor(Date.now() / 1000);
-  const token = encode({ alg: 'HS256', typ: 'JWT' }) + '.' + encode({ sub: userId, role: 'authenticated', aud: 'authenticated', iat: now, exp: now + 3600 }) + '.test-signature';
-  await page.addInitScript(({ token, userId, now }) => {
-    localStorage.setItem('sb-znmlvcgtjnafnzditbhn-auth-token', JSON.stringify({
-      access_token: token, refresh_token: 'test-refresh', token_type: 'bearer',
-      expires_in: 3600, expires_at: now + 3600,
-      user: { id: userId, aud: 'authenticated', role: 'authenticated', email: 'student@example.test' }
-    }));
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__copiedText = value; } } });
-  }, { token, userId, now });
-  await page.route('**/rest/v1/**', async route => {
-    const path = new URL(route.request().url()).pathname;
-    let body = [];
-    if (path.endsWith('/subjects')) body = subjects;
-    else if (path.endsWith('/lessons')) body = lessons;
-    else if (path.endsWith('/profiles')) body = [{ id: userId, role: 'student', full_name: 'تلميذ تجريبي', username: 'student-test', is_active: true, can_use_personal_ai_key: false }];
-    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }, body: JSON.stringify(body) });
-  });
+  await loginAiTestStudent(page, '33333333-3333-4333-8333-333333333333');
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__copiedText = value; } } }));
   await page.route('**/functions/v1/ai-gateway', async route => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, content: 'هذه إجابة اختبارية ظاهرة في المحادثة.' }) });
   });
-  await page.goto('/');
-  await expect(page.locator('#accountBtn')).toContainText('تلميذ تجريبي');
   await page.locator('#aiQuestion').fill('اشرح لي قاعدة في الرياضيات');
   await page.locator('#aiSendBtn').click();
   await expect(page.locator('#aiMessages .ai-message-wrap')).toHaveCount(2);
@@ -182,25 +180,11 @@ test('AI tutor displays the submitted question and returned answer, and exposes 
 });
 
 test('AI tutor stop button cancels a pending response and leaves the question visible', async ({ page }) => {
-  const userId = '22222222-2222-4222-8222-222222222222';
-  const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
-  const now = Math.floor(Date.now() / 1000);
-  const token = encode({ alg: 'HS256', typ: 'JWT' }) + '.' + encode({ sub: userId, role: 'authenticated', aud: 'authenticated', iat: now, exp: now + 3600 }) + '.test-signature';
-  await page.addInitScript(({ token, userId, now }) => localStorage.setItem('sb-znmlvcgtjnafnzditbhn-auth-token', JSON.stringify({
-    access_token: token, refresh_token: 'test-refresh', token_type: 'bearer', expires_in: 3600, expires_at: now + 3600,
-    user: { id: userId, aud: 'authenticated', role: 'authenticated', email: 'student@example.test' }
-  })), { token, userId, now });
-  await page.route('**/rest/v1/**', async route => {
-    const path = new URL(route.request().url()).pathname;
-    const body = path.endsWith('/profiles') ? [{ id: userId, role: 'student', full_name: 'تلميذ تجريبي', is_active: true, can_use_personal_ai_key: false }] : path.endsWith('/subjects') ? subjects : path.endsWith('/lessons') ? lessons : [];
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-  });
+  await loginAiTestStudent(page, '44444444-4444-4444-8444-444444444444');
   await page.route('**/functions/v1/ai-gateway', async route => {
     await new Promise(resolve => setTimeout(resolve, 5000));
     try { await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, content: 'late response' }) }); } catch {}
   });
-  await page.goto('/');
-  await expect(page.locator('#accountBtn')).toContainText('تلميذ تجريبي');
   await page.locator('#aiQuestion').fill('أوقف الإجابة بعد إرسال السؤال');
   await page.locator('#aiSendBtn').click();
   await expect(page.locator('#aiStopBtn')).toBeVisible();
