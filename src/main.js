@@ -102,16 +102,16 @@ function renderAiConversation(statusText=''){const box=$('aiMessages');if(!box)r
 
 function renderAiMarkdown(value){
  const raw=String(value??'');let safe=esc(raw);
- safe=safe.replace(/```([\\s\\S]*?)```/g,'<pre class="ai-code"><code>$1</code></pre>');
- safe=safe.replace(/`([^`\\n]+)`/g,'<code class="ai-inline-code">$1</code>');
+ safe=safe.replace(/```([\s\S]*?)```/g,'<pre class="ai-code"><code>$1</code></pre>');
+ safe=safe.replace(/`([^`\n]+)`/g,'<code class="ai-inline-code">$1</code>');
  safe=safe.replace(/^### (.+)$/gm,'<h3>$1</h3>').replace(/^## (.+)$/gm,'<h2>$1</h2>').replace(/^# (.+)$/gm,'<h1>$1</h1>');
  safe=safe.replace(/\\*\\*(.+?)\\*\\*/g,'<strong>$1</strong>').replace(/\\*(.+?)\\*/g,'<em>$1</em>');
- safe=safe.replace(/^[-*] (.+)$/gm,'<li>$1</li>').replace(/(<li>[\\s\\S]*?<\\/li>)/g,'<ul>$1</ul>');
- safe=safe.replace(/\\n/g,'<br>');
+ safe=safe.replace(/^[-*] (.+)$/gm,'<li>$1</li>').replace(/(<li>[\s\S]*?<\\/li>)/g,'<ul>$1</ul>');
+ safe=safe.replace(/\n/g,'<br>');
  return safe;
 }
 function persistableAiContent(content){
- if(Array.isArray(content))return content.filter(x=>x?.type==='text').map(x=>String(x.text||'')).join('\\n')+(content.some(x=>x?.type==='image_url')?'\\n[صورة مرفقة]':'');
+ if(Array.isArray(content))return content.filter(x=>x?.type==='text').map(x=>String(x.text||'')).join('\n')+(content.some(x=>x?.type==='image_url')?'\n[صورة مرفقة]':'');
  return String(content??'');
 }
 function renderAiHistoryList(rows){
@@ -138,7 +138,7 @@ async function openAiConversation(id,refreshList=true){
 }
 async function ensureAiConversation(firstText){
  if(aiCurrentConversationId)return aiCurrentConversationId;
- const title=String(firstText||'محادثة جديدة').replace(/\\s+/g,' ').trim().slice(0,72)||'محادثة جديدة';
+ const title=String(firstText||'محادثة جديدة').replace(/\s+/g,' ').trim().slice(0,72)||'محادثة جديدة';
  const r=await db.from('ai_conversations').insert({user_id:user.id,title}).select('id').single();
  if(r.error)throw new Error('تعذر حفظ المحادثة: '+r.error.message);
  aiCurrentConversationId=r.data.id;await loadAiHistory(false);return aiCurrentConversationId;
@@ -149,7 +149,7 @@ async function saveAiMessage(role,content){
  if(saved.error)throw new Error('تعذر حفظ الرسالة: '+saved.error.message);
  await db.from('ai_conversations').update({updated_at:new Date().toISOString()}).eq('id',id).eq('user_id',user.id);
  if(role==='user'&&aiConversation.filter(x=>x.role==='user').length===1){
-  const title=persistableAiContent(content).replace(/\\s+/g,' ').slice(0,72)||'محادثة جديدة';
+  const title=persistableAiContent(content).replace(/\s+/g,' ').slice(0,72)||'محادثة جديدة';
   await db.from('ai_conversations').update({title,updated_at:new Date().toISOString()}).eq('id',id).eq('user_id',user.id);
  }
  await loadAiHistory(false);
