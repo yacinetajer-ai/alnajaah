@@ -156,12 +156,12 @@ test('top navigation opens independent page routes instead of scrolling to secti
   await mockPublicSupabase(page);
   await page.goto('/');
   await expect(page.locator('#lessons')).toBeVisible();
-  await page.locator('a.navbtn[href="/lessons"]').click();
+  await page.locator('a.quick-link[href="/lessons"]').click();
   await expect(page).toHaveURL(/\/lessons$/);
   await expect(page.locator('#lessons')).toBeVisible();
   await expect(page.locator('#exams')).toBeHidden();
-  await page.locator('a.navbtn[href="/exams"]').click();
-  await expect(page).toHaveURL(/\/exams$/);
+  await page.locator('a.quick-link[href="/chat"]').click();
+  await expect(page).toHaveURL(/\/classroom$/);
   await expect(page.locator('#exams')).toBeVisible();
   await expect(page.locator('#lessons')).toBeHidden();
   await page.goBack();
