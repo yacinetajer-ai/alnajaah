@@ -96,16 +96,18 @@ async function refreshAdmin(){
 
 
 async function loadAdminOverview(){
- const [profiles,groups,conversations,messages]=await Promise.all([
+ const [profiles,groups,conversations,messages,conversationCount,questionCount]=await Promise.all([
   db.from('profiles').select('id,username,full_name,role,is_active').order('created_at',{ascending:false}),
   db.from('class_groups').select('id,name,is_active,academic_year'),
-  db.from('ai_conversations').select('id,user_id,title,updated_at').order('updated_at',{ascending:false}).limit(300),
-  db.from('ai_conversation_messages').select('user_id,conversation_id,role,created_at').eq('role','user').limit(5000)
+  db.from('ai_conversations').select('id,user_id,title,updated_at').order('updated_at',{ascending:false}).limit(5000),
+  db.from('ai_conversation_messages').select('user_id,conversation_id,role,created_at').eq('role','user').limit(5000),
+  db.from('ai_conversations').select('id',{count:'exact',head:true}),
+  db.from('ai_conversation_messages').select('id',{count:'exact',head:true}).eq('role','user')
  ]);
  const failure=[profiles,groups,conversations,messages].find(x=>x.error);if(failure)throw failure.error;
  const users=profiles.data||[],sections=groups.data||[],chats=conversations.data||[],questions=messages.data||[];
  const aiUsers=new Set(chats.map(x=>x.user_id));const roleNames={super_admin:'المسؤول الأعلى',institution_admin:'مدير',teacher:'أستاذ',student:'تلميذ'};
- const metrics=[['المستخدمون',users.length],['الأقسام',sections.length],['مستخدمو الذكاء الاصطناعي',aiUsers.size],['الأسئلة المرسلة',questions.length],['المحادثات',chats.length],['الأقسام النشطة',sections.filter(x=>x.is_active).length]];
+ const metrics=[['المستخدمون',users.length],['الأقسام',sections.length],['مستخدمو الذكاء الاصطناعي',aiUsers.size],['الأسئلة المرسلة',questionCount.count??questions.length],['المحادثات',conversationCount.count??chats.length],['الأقسام النشطة',sections.filter(x=>x.is_active).length]];
  $('adminMetricCards').innerHTML=metrics.map(([label,value])=>'<article class="rounded-xl bg-emerald-50 p-3"><small class="text-xs muted">'+label+'</small><b class="block text-2xl mt-1">'+value+'</b></article>').join('');
  const counts=new Map();for(const u of users)counts.set(u.id,{chats:0,questions:0});for(const c of chats)if(counts.has(c.user_id))counts.get(c.user_id).chats++;for(const m of questions)if(counts.has(m.user_id))counts.get(m.user_id).questions++;
  $('adminUserMetrics').innerHTML='<table class="w-full text-xs"><thead><tr><th class="text-right p-2">المستخدم</th><th class="p-2">الصلاحية</th><th class="p-2">محادثات</th><th class="p-2">أسئلة</th></tr></thead><tbody>'+users.map(u=>{const c=counts.get(u.id)||{chats:0,questions:0};return '<tr class="border-t"><td class="p-2"><b>'+esc(u.full_name||u.username||'حساب')+'</b><small class="block muted">'+esc(u.username||'')+'</small></td><td class="p-2">'+(roleNames[u.role]||esc(u.role))+'</td><td class="p-2 text-center">'+c.chats+'</td><td class="p-2 text-center">'+c.questions+'</td></tr>'}).join('')+'</tbody></table>';
