@@ -40,14 +40,14 @@ async function mockPublicSupabase(page) {
   });
 }
 
-async function loginAiTestStudent(page, userId) {
+async function loginAiTestStudent(page, userId, role = 'student') {
   await mockPublicSupabase(page);
   const user = { id: userId, aud: 'authenticated', role: 'authenticated', email: 'student@example.test', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: { username: 'student-test' }, created_at: new Date().toISOString() };
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
   const accessToken = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, aud: 'authenticated', role: 'authenticated', exp })}.test-signature`;
-  await page.route('**/functions/v1/username-login', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ role: 'student', session: { access_token: accessToken, refresh_token: 'test-refresh-token', token_type: 'bearer', expires_in: 3600, expires_at: exp, user } }) }));
-  await page.route('**/rest/v1/profiles**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: user.id, username: 'student-test', full_name: 'تلميذ تجريبي', role: 'student', is_active: true, can_use_personal_ai_key: false }) }));
+  await page.route('**/functions/v1/username-login', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ role, session: { access_token: accessToken, refresh_token: 'test-refresh-token', token_type: 'bearer', expires_in: 3600, expires_at: exp, user } }) }));
+  await page.route('**/rest/v1/profiles**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: user.id, username: 'student-test', full_name: role === 'super_admin' ? 'مسؤول أعلى تجريبي' : 'تلميذ تجريبي', role, is_active: true, can_use_personal_ai_key: false }) }));
   const aiConversations = [], aiMessages = [];
   await page.route('**/rest/v1/ai_conversations**', async route => {
     const request = route.request(), method = request.method(), url = new URL(request.url());
@@ -96,7 +96,7 @@ async function loginAiTestStudent(page, userId) {
   await page.locator('#password').fill('correct-test-password');
   await page.locator('#authSubmit').click();
   await expect(page.locator('#authModal')).toBeHidden({ timeout: 12000 });
-  await expect(page.locator('#accountBtn')).toContainText('تلميذ تجريبي', { timeout: 12000 });
+  await expect(page.locator('#accountBtn')).toContainText(role === 'super_admin' ? 'مسؤول أعلى تجريبي' : 'تلميذ تجريبي', { timeout: 12000 });
 }
 
 test('public homepage renders active subjects, lesson cards and the AI tutor', async ({ page }) => {
@@ -306,4 +306,12 @@ test('password visibility toggle shows and hides the entered password', async ({
   await page.locator('#authForm .password-toggle').click();
   await expect(password).toHaveAttribute('type', 'password');
   await expect(page.locator('#authForm .password-toggle')).toHaveAttribute('aria-pressed', 'false');
+});
+
+
+test('admin dashboard sidebar is shown only for the super-admin account', async ({ page }) => {
+  await loginAiTestStudent(page, '55555555-5555-4555-8555-555555555555', 'super_admin');
+  await expect(page.locator('#aiAdminSidebar')).toBeVisible({ timeout: 12000 });
+  await expect(page.locator('#sideAdminUsers')).toHaveText('1', { timeout: 12000 });
+  await expect(page.locator('#sideAdminStudents')).toHaveText('0');
 });
