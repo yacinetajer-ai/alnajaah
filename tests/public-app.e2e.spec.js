@@ -276,3 +276,19 @@ test('super-admin-only assistant header and role-specific user explorer are pres
   expect(js).toContain('function showAdminConversation(id)');
   expect(js).toContain('لا يمكن استرجاع كلمة المرور الحالية');
 });
+
+
+test('reference navy-blue dashboard layout and password visibility control are present', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const [html, js] = await Promise.all([readFile(new URL('../index.html', import.meta.url), 'utf8'), readFile(new URL('../src/main.js', import.meta.url), 'utf8')]);
+  expect(html).toContain('class="site-header sticky top-0 z-40"');
+  expect(html).toContain('class="platform-quickbar"');
+  expect(html).toContain('grid-template-areas:"history chat admin"');
+  expect(html).toContain('id="aiAdminSidebar"');
+  expect(html).toContain('background:linear-gradient(110deg,#082f58,#0b477e)');
+  expect(html.indexOf('id="aiAdminSidebar"')).toBeGreaterThan(html.indexOf('class="ai-workspace"'));
+  expect(js).toContain("document.body.dataset.role=profile?.role||'guest'");
+  expect(js).toContain("new MutationObserver");
+  expect(js).toContain("b.setAttribute('aria-pressed',String(show))");
+  expect(js).toContain("input.type=show?'text':'password'");
+});
