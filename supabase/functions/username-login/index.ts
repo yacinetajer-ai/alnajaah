@@ -9,7 +9,26 @@ Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers});
  if(req.method!=="POST")return new Response(JSON.stringify({error:"Method not allowed"}),{status:405,headers});
  try{
- const {username,password}=await req.json(),u=String(username||"").normalize("NFKC").trim().toLowerCase();
+ const body=await req.json();
+ if(body.operation==="admin_reset_password"){
+  const token=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");
+  if(!token)return new Response(JSON.stringify({error:"يلزم تسجيل الدخول."}),{status:401,headers});
+  const caller=createClient(url,anon,{auth:{persistSession:false},global:{headers:{Authorization:"Bearer "+token}}});
+  const {data:{user:actor},error:authError}=await caller.auth.getUser(token);
+  if(authError||!actor)return new Response(JSON.stringify({error:"جلسة الدخول غير صالحة."}),{status:401,headers});
+  const {data:actorProfile}=await admin.from("profiles").select("role,is_active").eq("id",actor.id).maybeSingle();
+  if(actorProfile?.role!=="super_admin"||!actorProfile.is_active)return new Response(JSON.stringify({error:"هذه العملية متاحة للمسؤول الأعلى فقط."}),{status:403,headers});
+  const targetId=String(body.user_id||"");
+  const {data:target,error:targetError}=await admin.from("profiles").select("id,username,full_name").eq("id",targetId).single();
+  if(targetError||!target)return new Response(JSON.stringify({error:"الحساب المطلوب غير موجود."}),{status:404,headers});
+  const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
+  const bytes=crypto.getRandomValues(new Uint8Array(24));
+  const temporaryPassword=Array.from(bytes,b=>alphabet[b%alphabet.length]).join("");
+  const changed=await admin.auth.admin.updateUserById(targetId,{password:temporaryPassword});
+  if(changed.error)return new Response(JSON.stringify({error:"تعذر إعادة تعيين كلمة المرور."}),{status:400,headers});
+  return new Response(JSON.stringify({ok:true,username:target.username,temporary_password:temporaryPassword}),{status:200,headers});
+ }
+ const {username,password}=body,u=String(username||"").normalize("NFKC").trim().toLowerCase();
  if(!/^[\p{L}\p{N}._-]{3,24}$/u.test(u)||typeof password!=="string")return new Response(JSON.stringify({error:"بيانات الدخول غير صحيحة."}),{status:401,headers});
  const ip=req.headers.get("cf-connecting-ip")||req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";
  const limited=await admin.rpc("consume_username_auth_rate_limit",{p_key_hash:await hash(ip),p_action:"login",p_limit:35,p_window_seconds:900});
