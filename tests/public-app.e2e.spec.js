@@ -270,6 +270,7 @@ test('super-admin-only assistant header and role-specific user explorer are pres
   expect(html).toContain('adminUserSearchUsername');
   expect(html).toContain('adminUserSearchStatus');
   expect(html).toContain('adminUserSearchAi');
+  expect(html).toContain('adminUserSearchInstitution');
   expect(js).toContain('function renderAdminRoleUsers()');
   expect(js).toContain('async function showAdminUserDetail(id)');
   expect(js).toContain('function showAdminConversation(id)');
