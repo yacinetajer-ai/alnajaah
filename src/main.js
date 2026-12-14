@@ -359,7 +359,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
  };
  const hrefRoutes={'#':'/','#lessons':'/lessons','#exams':'/exams','#news':'/announcements','#chat':'/classroom','#aiTutor':'/assistant'};
  const style=document.createElement('style');
- style.textContent='body[data-role="super_admin"] main>section.hero{display:block!important} main>section[hidden]{display:none!important} .navbtn[aria-current="page"],.quick-link[aria-current="page"]{outline:2px solid #8fb8ff;outline-offset:1px}';
+ style.textContent='main>section[hidden]{display:none!important} body[data-role="super_admin"] main>section.hero[hidden]{display:none!important} body[data-role="super_admin"] main>section.hero:not([hidden]){display:block!important} .navbtn[aria-current="page"],.quick-link[aria-current="page"]{outline:2px solid #8fb8ff;outline-offset:1px}';
  document.head.append(style);
  document.querySelectorAll('a[href]').forEach(a=>{
   const old=a.getAttribute('href');
