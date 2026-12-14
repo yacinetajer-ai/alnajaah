@@ -164,12 +164,12 @@ test('top navigation opens independent page routes instead of scrolling to secti
   await expect(page).toHaveURL(/\/exams$/);
   await expect(page.locator('#exams')).toBeVisible();
   await expect(page.locator('#lessons')).toBeHidden();
-  await page.goto('/classroom');
-  await expect(page.locator('#chat')).toBeVisible();
-  await expect(page.locator('#lessons')).toBeHidden();
   await page.goBack();
   await expect(page).toHaveURL(/\/lessons$/);
   await expect(page.locator('#lessons')).toBeVisible();
+  await page.goto('/classroom');
+  await expect(page.locator('#chat')).toBeVisible();
+  await expect(page.locator('#lessons')).toBeHidden();
 });
 
 
