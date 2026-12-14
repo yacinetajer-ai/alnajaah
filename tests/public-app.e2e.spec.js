@@ -151,6 +151,24 @@ test('individual exam archive lists every subject separately from 2007 through 2
   expect(pageErrors).toEqual([]);
 });
 
+
+test('top navigation opens independent page routes instead of scrolling to sections', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.goto('/');
+  await expect(page.locator('#lessons')).toBeVisible();
+  await page.locator('a.navbtn[href="/lessons"]').click();
+  await expect(page).toHaveURL(/\/lessons$/);
+  await expect(page.locator('#lessons')).toBeVisible();
+  await expect(page.locator('#exams')).toBeHidden();
+  await page.locator('a.navbtn[href="/exams"]').click();
+  await expect(page).toHaveURL(/\/exams$/);
+  await expect(page.locator('#exams')).toBeVisible();
+  await expect(page.locator('#lessons')).toBeHidden();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/lessons$/);
+  await expect(page.locator('#lessons')).toBeVisible();
+});
+
 test('PWA resources are served', async ({ page }) => {
   const manifest = await page.request.get('/manifest.webmanifest');
   const worker = await page.request.get('/sw.js');
@@ -264,7 +282,10 @@ test('super-admin-only assistant header and role-specific user explorer are pres
   const { readFile } = await import('node:fs/promises');
   const [html, js] = await Promise.all([readFile(new URL('../index.html', import.meta.url), 'utf8'), readFile(new URL('../src/main.js', import.meta.url), 'utf8')]);
   expect(html).toContain('id="aiAdminOnlyHeader" class="hidden');
-  expect(js).toContain("classList.toggle('hidden',profile?.role!=='super_admin')");
+  expect(js).toContain("const isSuperAdmin=profile?.role==='super_admin'");
+  expect(js).toContain("['aiAdminSidebar','aiAdminOnlyHeader','adminOverview','adminQuickNav','aiAdminPanel','adminGroupPanel','lessonAdminPanel']");
+  expect(js).toContain("'/lessons':{selector:'#lessons'");
+  expect(js).toContain("'/assistant':{selector:'#aiTutor'");
   expect(js).toContain('data-admin-role=');
   expect(html).toContain('adminUserSearchName');
   expect(html).toContain('adminUserSearchUsername');
