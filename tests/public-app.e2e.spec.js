@@ -286,6 +286,7 @@ test('super-admin-only assistant header and role-specific user explorer are pres
   expect(js).toContain("['aiAdminSidebar','aiAdminOnlyHeader','adminOverview','adminQuickNav','aiAdminPanel','adminGroupPanel','lessonAdminPanel']");
   expect(js).toContain("'/lessons':{selector:'#lessons'");
   expect(js).toContain("'/assistant':{selector:'#aiTutor'");
+  expect(js).toContain('main>section[hidden]{display:none!important} body[data-role="super_admin"] main>section.hero[hidden]{display:none!important}');
   expect(js).toContain('data-admin-role=');
   expect(html).toContain('adminUserSearchName');
   expect(html).toContain('adminUserSearchUsername');
