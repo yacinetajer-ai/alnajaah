@@ -372,7 +372,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
   const path=location.pathname.replace(/\/+$/,'')||'/';
   const route=pageRoutes[path]||pageRoutes['/'];
   document.querySelectorAll('main > section').forEach(section=>{
-   section.hidden=section!==document.querySelector(route.selector);
+   section.hidden=path==='/'?false:section!==document.querySelector(route.selector);
   });
   document.querySelectorAll('a[data-page-link]').forEach(a=>{
    const active=a.dataset.pageLink===path;
@@ -380,7 +380,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
   });
   document.title=route.title;
   document.body.dataset.page=path;
-  window.scrollTo({top:0,left:0,behavior:'instant'});
+  window.scrollTo({top:0,left:0,behavior:'auto'});
  }
  function navigate(path){
   if(!pageRoutes[path])path='/';
