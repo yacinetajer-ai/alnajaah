@@ -51,8 +51,9 @@ function assetLink(path,label){return '<button class="btn soft text-xs" data-ass
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-asset]');if(!b)return;const p=b.dataset.asset;if(/^https?:\/\//i.test(p)){window.open(p,'_blank','noopener');return}const r=await db.storage.from('learning-assets').createSignedUrl(p,3600);if(r.error)return toast(r.error.message);window.open(r.data.signedUrl,'_blank','noopener')});
 async function refreshAccount(){profile=null;canUsePersonalAI=false;if(user){const p=await db.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=p.data||null;canUsePersonalAI=!!profile?.can_use_personal_ai_key}
 const roleLabels={super_admin:'مسؤول أعلى',institution_admin:'مدير',teacher:'أستاذ',student:'تلميذ'};
-document.body.dataset.role=profile?.role||'guest';$('aiAdminSidebar')?.classList.toggle('hidden',profile?.role!=='super_admin');
-$('aiAdminOnlyHeader')?.classList.toggle('hidden',profile?.role!=='super_admin');
+document.body.dataset.role=profile?.role||'guest';
+const isSuperAdmin=profile?.role==='super_admin';
+['aiAdminSidebar','aiAdminOnlyHeader','adminOverview','adminQuickNav','aiAdminPanel','adminGroupPanel','lessonAdminPanel'].forEach(id=>$(id)?.classList.toggle('hidden',!isSuperAdmin));
 $('accountBtn').textContent=!user?'دخول / حساب جديد':(profile?.full_name||profile?.username||'حساب')+' · '+(roleLabels[profile?.role]||'مستخدم');
 $('accountActionBtn').classList.toggle('hidden',!user);$('accountBtn').classList.toggle('primary',!user);
 $('notifyBtn').classList.toggle('hidden',!user);$('chatLocked').classList.toggle('hidden',!!user);$('chatApp').classList.toggle('hidden',!user);$('chatLogin').classList.toggle('hidden',!!user);$('teacherTools').classList.toggle('hidden',!['teacher','institution_admin','super_admin'].includes(profile?.role));
@@ -80,7 +81,7 @@ async function refreshAdmin(){
  $('adminUsers').parentElement.classList.toggle('hidden',isTeacher);
  $('adminModal').querySelector('h2').textContent=isTeacher?'فضاء الأستاذ':isInstitutionAdmin?'لوحة إدارة المؤسسة':'لوحة الإدارة المركزية';
  const lessonPicker=$('existingLessonId');if(lessonPicker){lessonPicker.innerHTML='<option value="">إضافة درس جديد</option>'+publicLessons.map(x=>'<option value="'+x.id+'">'+esc(subjectName(x.subject_id))+' — '+esc(x.title)+'</option>').join('')}
- $('aiAdminPanel').classList.toggle('hidden',!isRoot);if(isRoot){await loadAiProviders();await loadAdminOverview()}
+ $('aiAdminPanel').classList.toggle('hidden',!isRoot);$('adminOverview')?.classList.toggle('hidden',!isRoot);$('adminQuickNav')?.classList.toggle('hidden',!isRoot);$('adminGroupPanel')?.classList.toggle('hidden',!isRoot);$('lessonAdminPanel')?.classList.toggle('hidden',!isRoot);if(isRoot){await loadAiProviders();await loadAdminOverview()}
  if(isRoot){const all=await db.from('lessons').select('id,title,subject_id,term,is_published,lesson_order,content,detailed_content,examples,exercises,youtube_url').order('title');if(all.error)return toast(all.error.message);adminLessons=all.data||[];$('lessonAdminPanel').classList.remove('hidden');const ready=adminLessons.filter(x=>String(x.detailed_content||'').trim().length>=120&&Array.isArray(x.examples)&&x.examples.length>0&&Array.isArray(x.exercises)&&x.exercises.length>0).length;$('lessonAdminPanel').querySelector('h3').textContent='إدارة الدروس · '+ready+' من '+adminLessons.length+' مستوفية للشرح والأمثلة والتمرينات';$('lessonAdminList').innerHTML=adminLessons.map(x=>{const detail=String(x.detailed_content||'').trim().length>=120,examples=Array.isArray(x.examples)&&x.examples.length>0,exercises=Array.isArray(x.exercises)&&x.exercises.length>0,video=!!x.youtube_url;return '<div class="border rounded-xl p-3 flex items-center justify-between gap-2"><div class="min-w-0 flex-1"><b class="block truncate">'+esc(x.title)+'</b><small class="muted">'+esc(subjectName(x.subject_id))+' · '+esc(x.term||'غير محدد')+' · ترتيب '+(Number(x.lesson_order)||0)+'</small><div class="flex flex-wrap gap-1 mt-2"><span class="badge '+(detail?'':'bg-amber-50 text-amber-800')+'">'+(detail?'شرح مفصل':'شرح ناقص')+'</span><span class="badge '+(examples?'':'bg-amber-50 text-amber-800')+'">'+(examples?'أمثلة '+x.examples.length:'لا أمثلة')+'</span><span class="badge '+(exercises?'':'bg-amber-50 text-amber-800')+'">'+(exercises?'تمرينات '+x.exercises.length:'لا تمرينات')+'</span><span class="badge '+(video?'':'bg-slate-100 text-slate-600')+'">'+(video?'فيديو محدد':'بحث يوتيوب')+'</span></div></div><div class="flex flex-col gap-2 shrink-0"><button class="btn soft text-xs" data-edit-lesson="'+x.id+'">تحرير</button><button class="btn text-xs bg-rose-50 text-rose-700" data-delete-lesson="'+x.id+'">حذف</button></div></div>'}).join('')||'<p class="muted">لا توجد دروس.</p>'}else $('lessonAdminPanel').classList.add('hidden');if(isTeacher){$('adminUsers').innerHTML='';return}
  const [p,i]=await Promise.all([
   db.from('profiles').select('id,username,full_name,role,institution_id,is_active,can_use_personal_ai_key').order('created_at',{ascending:false}),
@@ -345,4 +346,55 @@ function addPasswordToggle(input){if(!input||input.dataset.passwordToggleReady)r
 function scanPasswordFields(root=document){root.querySelectorAll('input[type="password"]').forEach(addPasswordToggle)}
 scanPasswordFields();new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1){if(n.matches?.('input[type="password"]'))addPasswordToggle(n);scanPasswordFields(n)}}))).observe(document.body,{childList:true,subtree:true});
 document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle');if(!b)return;const input=b.parentElement.querySelector('input');if(!input)return;const show=input.type==='password';input.type=show?'text':'password';b.setAttribute('aria-pressed',String(show));b.setAttribute('aria-label',show?'إخفاء كلمة المرور':'إظهار كلمة المرور');b.textContent=show?'◌':'◉';input.focus()});
+
+/* Alnajaah page navigation: real routes, not in-page anchor scrolling. */
+(()=>{
+ const pageRoutes={
+  '/':{selector:'main > section.hero',title:'النجاح | الرئيسية'},
+  '/lessons':{selector:'#lessons',title:'الدروس | النجاح'},
+  '/exams':{selector:'#exams',title:'الامتحانات | النجاح'},
+  '/announcements':{selector:'#news',title:'الإعلانات | النجاح'},
+  '/classroom':{selector:'#chat',title:'فضاء القسم | النجاح'},
+  '/assistant':{selector:'#aiTutor',title:'مساعد النجاح | النجاح'}
+ };
+ const hrefRoutes={'#':'/','#lessons':'/lessons','#exams':'/exams','#news':'/announcements','#chat':'/classroom','#aiTutor':'/assistant'};
+ const style=document.createElement('style');
+ style.textContent='body[data-role="super_admin"] main>section.hero{display:block!important} main>section[hidden]{display:none!important} .navbtn[aria-current="page"],.quick-link[aria-current="page"]{outline:2px solid #8fb8ff;outline-offset:1px}';
+ document.head.append(style);
+ document.querySelectorAll('a[href]').forEach(a=>{
+  const old=a.getAttribute('href');
+  if(!(old in hrefRoutes))return;
+  if(a.id==='lessonDetailVideo')return;
+  a.dataset.pageLink=hrefRoutes[old];
+  a.setAttribute('href',hrefRoutes[old]);
+ });
+ function renderRoute(){
+  const path=location.pathname.replace(/\/+$/,'')||'/';
+  const route=pageRoutes[path]||pageRoutes['/'];
+  document.querySelectorAll('main > section').forEach(section=>{
+   section.hidden=section!==document.querySelector(route.selector);
+  });
+  document.querySelectorAll('a[data-page-link]').forEach(a=>{
+   const active=a.dataset.pageLink===path;
+   if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+  });
+  document.title=route.title;
+  document.body.dataset.page=path;
+  window.scrollTo({top:0,left:0,behavior:'instant'});
+ }
+ function navigate(path){
+  if(!pageRoutes[path])path='/';
+  if(location.pathname!==path)history.pushState({},'',path);
+  renderRoute();
+ }
+ document.addEventListener('click',event=>{
+  const anchor=event.target.closest('a[data-page-link]');
+  if(!anchor||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();navigate(anchor.dataset.pageLink);
+ });
+ window.addEventListener('popstate',renderRoute);
+ window.addEventListener('alnajaah:navigate',event=>navigate(event.detail?.path||'/'));
+ renderRoute();
+})();
+
 })();
