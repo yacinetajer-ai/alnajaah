@@ -8,7 +8,7 @@ import './style.css';
 (()=>{'use strict';
 const SUPABASE_URL='https://znmlvcgtjnafnzditbhn.supabase.co',KEY='sb_publishable_p8QetbIsUsedUl8QYJjjaA_u0JeBjK-';
 const db=createClient(SUPABASE_URL,KEY),$=id=>document.getElementById(id);
-const edge=SUPABASE_URL+'/functions/v1/';let user=null,profile=null,canUsePersonalAI=false,adminLessons=[],subjects=[],publicLessons=[],publicExams=[],activeGroup=null,groupChannel=null,notificationChannel=null,authMode='login';
+const edge=SUPABASE_URL+'/functions/v1/';let user=null,profile=null,authReady=false,canUsePersonalAI=false,adminLessons=[],subjects=[],publicLessons=[],publicExams=[],activeGroup=null,groupChannel=null,notificationChannel=null,authMode='login';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'\&amp;','<':'\&lt;','>':'\&gt;','"':'\&quot;',"'":'\&#39;'}[c]));
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),4000)}
 function subjectName(id){return subjects.find(x=>x.id===id)?.name||'عام'}
@@ -58,7 +58,7 @@ $('accountBtn').textContent=!user?'دخول / حساب جديد':(profile?.full_
 $('accountActionBtn').classList.toggle('hidden',!user);$('accountBtn').classList.toggle('primary',!user);
 $('notifyBtn').classList.toggle('hidden',!user);$('chatLocked').classList.toggle('hidden',!!user);$('chatApp').classList.toggle('hidden',!user);$('chatLogin').classList.toggle('hidden',!!user);$('teacherTools').classList.toggle('hidden',!['teacher','institution_admin','super_admin'].includes(profile?.role));
 $('aiPersonalPanel').classList.add('hidden');$('aiModeWrap').classList.toggle('hidden',!user||!canUsePersonalAI);$('managePersonalKey').classList.toggle('hidden',!user||!canUsePersonalAI);if(!canUsePersonalAI)$('aiMode').value='platform';
-if(user){await loadAiHistory(true);await loadGroups();await loadNotifications();subscribeNotifications();if(profile?.role==='super_admin')loadAdminOverview().catch(e=>console.warn('admin overview',e))}else{aiCurrentConversationId=null;aiConversation=[];renderAiConversation();renderAiHistoryList([]);$('groupList').innerHTML='';if(groupChannel)db.removeChannel(groupChannel);if(notificationChannel)db.removeChannel(notificationChannel)}}
+if(user){await loadAiHistory(true);await loadGroups();await loadNotifications();subscribeNotifications();if(profile?.role==='super_admin')loadAdminOverview().catch(e=>console.warn('admin overview',e))}else{aiCurrentConversationId=null;aiConversation=[];renderAiConversation();renderAiHistoryList([]);$('groupList').innerHTML='';if(groupChannel)db.removeChannel(groupChannel);if(notificationChannel)db.removeChannel(notificationChannel)}authReady=true;window.dispatchEvent(new Event('alnajaah:account-ready'))}
 async function refreshSession(){const r=await db.auth.getSession();user=r.data.session?.user||null;await refreshAccount()}
 async function loadGroups(){const m=await db.from('class_group_members').select('group_id').eq('user_id',user.id);if(m.error){$('groupList').innerHTML='<p class="text-sm text-red-600">'+esc(m.error.message)+'</p>';return}const ids=(m.data||[]).map(x=>x.group_id);if(!ids.length){$('groupList').innerHTML='<p class="text-sm muted">لم تنضم إلى أي قسم بعد.</p>';return}const g=await db.from('class_groups').select('id,name,academic_year,invite_code,subject_id,teacher_id').in('id',ids).eq('is_active',true).order('name');if(g.error){toast(g.error.message);return}$('groupList').innerHTML=(g.data||[]).map(x=>'<button class="groupButton w-full text-right p-3 rounded-xl border border-emerald-900/10 hover:bg-emerald-50 '+(activeGroup?.id===x.id?'bg-emerald-50':'')+'" data-group="'+x.id+'"><b class="block">'+esc(x.name)+'</b><small class="muted">'+esc(subjectName(x.subject_id))+' · '+esc(x.academic_year)+'</small></button>').join('')||'<p class="text-sm muted">لا توجد أقسام نشطة.</p>';if(activeGroup&&ids.includes(activeGroup.id))await openGroup(activeGroup.id)}
 async function openGroup(id){const r=await db.from('class_groups').select('*').eq('id',id).single();if(r.error)return toast(r.error.message);activeGroup=r.data;$('activeGroupName').textContent=activeGroup.name;$('activeGroupMeta').textContent=subjectName(activeGroup.subject_id)+' · '+activeGroup.academic_year;$('copyInvite').classList.toggle('hidden',!(profile?.role==='super_admin'||activeGroup.teacher_id===user.id||profile?.role==='institution_admin'));$('deleteGroup').classList.toggle('hidden',!(profile?.role==='super_admin'||activeGroup.teacher_id===user.id||profile?.role==='institution_admin'));$('deleteGroup').onclick=async()=>{if(!activeGroup||!confirm('هل تريد حذف القسم «'+activeGroup.name+'» نهائيًا؟ ستُحذف عضوياته ورسائله ومرفقاته المرتبطة به.'))return;const id=activeGroup.id;const result=await db.from('class_groups').delete().eq('id',id);if(result.error)return toast('تعذر حذف القسم: '+result.error.message);if(groupChannel){await db.removeChannel(groupChannel);groupChannel=null}activeGroup=null;$('activeGroupName').textContent='اختر قسمًا';$('activeGroupMeta').textContent='ستظهر الرسائل هنا';$('messages').innerHTML='<p class="muted text-sm text-center m-auto">اختر قسمًا من القائمة لبدء المحادثة.</p>';$('deleteGroup').classList.add('hidden');$('copyInvite').classList.add('hidden');$('messageText').disabled=true;$('sendBtn').disabled=true;await loadGroups();toast('تم حذف القسم ورسائله وأعضائه.');};$('copyInvite').onclick=()=>navigator.clipboard.writeText(activeGroup.invite_code).then(()=>toast('تم نسخ رمز الدعوة'));$('messageText').disabled=false;$('sendBtn').disabled=false;await loadMessages();if(groupChannel)db.removeChannel(groupChannel);groupChannel=db.channel('class-chat-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'class_messages',filter:'group_id=eq.'+id},p=>{if(p.new.sender_id!==user.id)appendMessage(p.new)}).subscribe()}
@@ -347,7 +347,8 @@ function scanPasswordFields(root=document){root.querySelectorAll('input[type="pa
 scanPasswordFields();new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1){if(n.matches?.('input[type="password"]'))addPasswordToggle(n);scanPasswordFields(n)}}))).observe(document.body,{childList:true,subtree:true});
 document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle');if(!b)return;const input=b.parentElement.querySelector('input');if(!input)return;const show=input.type==='password';input.type=show?'text':'password';b.setAttribute('aria-pressed',String(show));b.setAttribute('aria-label',show?'إخفاء كلمة المرور':'إظهار كلمة المرور');b.textContent=show?'◌':'◉';input.focus()});
 
-/* Alnajaah page navigation: real routes, not in-page anchor scrolling. */
+
+/* Alnajaah navigation: public pages and super-admin workspace pages. */
 (()=>{
  const pageRoutes={
   '/':{selector:'main > section.hero',title:'النجاح | الرئيسية'},
@@ -357,43 +358,121 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
   '/classroom':{selector:'#chat',title:'فضاء القسم | النجاح'},
   '/assistant':{selector:'#aiTutor',title:'مساعد النجاح | النجاح'}
  };
- const hrefRoutes={'#':'/','#lessons':'/lessons','#exams':'/exams','#news':'/announcements','#chat':'/classroom','#aiTutor':'/assistant'};
+ const adminRoutes={
+  '/admin/overview':{title:'الإحصاءات | لوحة المسؤول الأعلى',direct:['adminOverview'],forms:[]},
+  '/admin/conversations':{title:'محادثات المستخدمين | لوحة المسؤول الأعلى',direct:['adminOverview'],forms:[],conversations:true},
+  '/admin/institutions':{title:'المؤسسات | لوحة المسؤول الأعلى',direct:['formsGrid'],forms:['institutionForm']},
+  '/admin/lessons':{title:'إدارة الدروس | لوحة المسؤول الأعلى',direct:['formsGrid','lessonAdminPanel'],forms:['lessonForm']},
+  '/admin/exams':{title:'إدارة الامتحانات | لوحة المسؤول الأعلى',direct:['formsGrid'],forms:['examForm']},
+  '/admin/announcements':{title:'الإعلانات | لوحة المسؤول الأعلى',direct:['formsGrid'],forms:['newsForm']},
+  '/admin/models':{title:'النماذج الذكية | لوحة المسؤول الأعلى',direct:['aiAdminPanel'],forms:[]},
+  '/admin/users':{title:'المستخدمون والصلاحيات | لوحة المسؤول الأعلى',direct:['usersCard'],forms:[]},
+  '/admin/groups':{title:'الأقسام | لوحة المسؤول الأعلى',direct:['adminGroupPanel'],forms:[]}
+ };
+ const adminJumpRoutes={
+  adminOverview:'/admin/overview',
+  adminConversationMetrics:'/admin/conversations',
+  institutionForm:'/admin/institutions',
+  lessonAdminPanel:'/admin/lessons',
+  examForm:'/admin/exams',
+  newsForm:'/admin/announcements',
+  aiAdminPanel:'/admin/models',
+  adminUsers:'/admin/users',
+  adminGroupPanel:'/admin/groups'
+ };
  const style=document.createElement('style');
- style.textContent='main>section[hidden]{display:none!important} body[data-role="super_admin"] main>section.hero[hidden]{display:none!important} body[data-role="super_admin"] main>section.hero:not([hidden]){display:block!important} .navbtn[aria-current="page"],.quick-link[aria-current="page"]{outline:2px solid #8fb8ff;outline-offset:1px}';
+ style.textContent='main>section[hidden]{display:none!important} body[data-role="super_admin"] main>section.hero[hidden]{display:none!important} body[data-role="super_admin"] main>section.hero:not([hidden]){display:block!important} .admin-route-hidden{display:none!important} .navbtn[aria-current="page"],.quick-link[aria-current="page"],#adminQuickNav a[aria-current="page"]{outline:2px solid #8fb8ff;outline-offset:1px}';
  document.head.append(style);
+ document.querySelectorAll('#adminQuickNav [data-admin-jump]').forEach(button=>{
+  const path=adminJumpRoutes[button.dataset.adminJump];if(!path)return;
+  const link=document.createElement('a');link.className=button.className;link.href=path;link.dataset.adminPageLink=path;link.textContent=button.textContent;button.replaceWith(link);
+ });
+ const hrefRoutes={'#':'/','#lessons':'/lessons','#exams':'/exams','#news':'/announcements','#chat':'/classroom','#aiTutor':'/assistant'};
  document.querySelectorAll('a[href]').forEach(a=>{
   const old=a.getAttribute('href');
-  if(!(old in hrefRoutes))return;
-  if(a.id==='lessonDetailVideo')return;
-  a.dataset.pageLink=hrefRoutes[old];
-  a.setAttribute('href',hrefRoutes[old]);
+  if(!(old in hrefRoutes)||a.id==='lessonDetailVideo')return;
+  a.dataset.pageLink=hrefRoutes[old];a.setAttribute('href',hrefRoutes[old]);
  });
+ function showAdminPage(path){
+  const config=adminRoutes[path],modal=$('adminModal');if(!config||!modal)return;
+  const wrapper=modal.querySelector('.max-w-6xl');if(!wrapper)return;
+  const header=wrapper.firstElementChild,nav=$('adminQuickNav');
+  const formsGrid=$('institutionForm')?.parentElement;
+  const usersCard=$('adminUsers')?.parentElement;
+  const directRefs={adminOverview:$('adminOverview'),formsGrid,lessonAdminPanel:$('lessonAdminPanel'),aiAdminPanel:$('aiAdminPanel'),usersCard,adminGroupPanel:$('adminGroupPanel')};
+  [...wrapper.children].forEach(child=>{
+   const keep=child===header||child===nav||config.direct.some(key=>directRefs[key]===child);
+   child.classList.toggle('admin-route-hidden',!keep);
+  });
+  ['institutionForm','lessonForm','examForm','newsForm'].forEach(id=>{
+   $(id)?.classList.toggle('admin-route-hidden',!config.forms.includes(id));
+  });
+  const overview=$('adminOverview');
+  const conversationOnly=config.conversations===true;
+  const nested=[
+   $('adminMetricCards'),
+   $('adminUserMetrics')?.parentElement,
+   $('adminModelMetrics')?.parentElement,
+   $('adminRoleUserPanel'),
+   $('adminSelectedUserDetail')
+  ];
+  nested.forEach(el=>el?.classList.toggle('admin-route-hidden',conversationOnly));
+  if(overview&&conversationOnly){
+   $('adminConversationMetrics')?.parentElement?.classList.remove('admin-route-hidden');
+   $('adminConversationDetail')?.classList.remove('admin-route-hidden');
+  }
+  modal.classList.remove('hidden');modal.classList.add('flex');modal.scrollTop=0;
+  document.title=config.title;document.body.dataset.page=path;
+  document.querySelectorAll('a[data-admin-page-link]').forEach(a=>{
+   if(a.dataset.adminPageLink===path)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+  });
+  window.scrollTo({top:0,left:0,behavior:'auto'});
+ }
  function renderRoute(){
-  const path=location.pathname.replace(/\/+$/,'')||'/';
+  let path=location.pathname.replace(/\/+$/,'')||'/';
+  if(path==='/admin'){history.replaceState({},'','/admin/overview');path='/admin/overview'}
+  if(adminRoutes[path]){
+   document.querySelectorAll('main > section').forEach(section=>{section.hidden=true});
+   document.body.dataset.page=path;
+   document.querySelectorAll('a[data-page-link]').forEach(a=>a.removeAttribute('aria-current'));
+   if(!authReady)return;
+   if(profile?.role!=='super_admin'){
+    history.replaceState({},'','/');
+    if(user)toast('هذه الصفحات مخصصة للمسؤول الأعلى.');
+    renderRoute();return;
+   }
+   if($('adminModal')?.classList.contains('hidden')){
+    openAdmin().then(()=>showAdminPage(path)).catch(error=>toast(error.message||'تعذر فتح لوحة الإدارة.'));
+   }else showAdminPage(path);
+   return;
+  }
+  if($('adminModal')&&!$('adminModal').classList.contains('hidden')){
+   $('adminModal').classList.add('hidden');$('adminModal').classList.remove('flex');
+  }
   const route=pageRoutes[path]||pageRoutes['/'];
   document.querySelectorAll('main > section').forEach(section=>{
    section.hidden=path==='/'?false:section!==document.querySelector(route.selector);
   });
   document.querySelectorAll('a[data-page-link]').forEach(a=>{
-   const active=a.dataset.pageLink===path;
-   if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+   if(a.dataset.pageLink===path)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   });
-  document.title=route.title;
-  document.body.dataset.page=path;
+  document.querySelectorAll('a[data-admin-page-link]').forEach(a=>a.removeAttribute('aria-current'));
+  document.title=route.title;document.body.dataset.page=path;
   window.scrollTo({top:0,left:0,behavior:'auto'});
  }
  function navigate(path){
-  if(!pageRoutes[path])path='/';
+  if(path==='/admin')path='/admin/overview';
+  if(!pageRoutes[path]&&!adminRoutes[path])path='/';
   if(location.pathname!==path)history.pushState({},'',path);
   renderRoute();
  }
  document.addEventListener('click',event=>{
-  const anchor=event.target.closest('a[data-page-link]');
+  const anchor=event.target.closest('a[data-page-link],a[data-admin-page-link]');
   if(!anchor||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
-  event.preventDefault();navigate(anchor.dataset.pageLink);
+  event.preventDefault();navigate(anchor.dataset.pageLink||anchor.dataset.adminPageLink);
  });
  window.addEventListener('popstate',renderRoute);
- window.addEventListener('alnajaah:navigate',event=>navigate(event.detail?.path||'/'));
+ window.addEventListener('alnajaah:account-ready',renderRoute);
  renderRoute();
 })();
 
