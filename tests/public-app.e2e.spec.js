@@ -192,6 +192,25 @@ test('super-admin interface appears for the super-admin account only', async ({ 
   await expect(page.locator('#adminQuickNav')).toBeVisible();
 });
 
+
+test('super-admin quick navigation opens independent admin pages', async ({ page }) => {
+  await loginAiTestStudent(page, '88888888-8888-4888-8888-888888888888', 'super_admin');
+  await page.locator('#accountBtn').click();
+  await expect(page.locator('#adminModal')).toBeVisible();
+  await page.locator('#adminQuickNav a[data-admin-page-link="/admin/users"]').click();
+  await expect(page).toHaveURL(/\/admin\/users$/);
+  await expect(page.locator('#adminUsers')).toBeVisible();
+  await expect(page.locator('#adminGroupPanel')).toBeHidden();
+  await page.locator('#adminQuickNav a[data-admin-page-link="/admin/groups"]').click();
+  await expect(page).toHaveURL(/\/admin\/groups$/);
+  await expect(page.locator('#adminGroupPanel')).toBeVisible();
+  await expect(page.locator('#adminUsers')).toBeHidden();
+  await page.locator('#adminQuickNav a[data-admin-page-link="/admin/conversations"]').click();
+  await expect(page).toHaveURL(/\/admin\/conversations$/);
+  await expect(page.locator('#adminConversationMetrics')).toBeVisible();
+  await expect(page.locator('#adminMetricCards')).toBeHidden();
+});
+
 test('PWA resources are served', async ({ page }) => {
   const manifest = await page.request.get('/manifest.webmanifest');
   const worker = await page.request.get('/sw.js');
