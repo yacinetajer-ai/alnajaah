@@ -164,9 +164,31 @@ test('top navigation opens independent page routes instead of scrolling to secti
   await expect(page).toHaveURL(/\/exams$/);
   await expect(page.locator('#exams')).toBeVisible();
   await expect(page.locator('#lessons')).toBeHidden();
+  await page.goto('/classroom');
+  await expect(page.locator('#chat')).toBeVisible();
+  await expect(page.locator('#lessons')).toBeHidden();
   await page.goBack();
   await expect(page).toHaveURL(/\/lessons$/);
   await expect(page.locator('#lessons')).toBeVisible();
+});
+
+
+test('super-admin interface stays hidden for a student account', async ({ page }) => {
+  await loginAiTestStudent(page, '66666666-6666-4666-8666-666666666666', 'student');
+  await expect(page.locator('#aiAdminSidebar')).toBeHidden();
+  await expect(page.locator('#aiAdminOnlyHeader')).toBeHidden();
+  await page.locator('#accountBtn').click();
+  await expect(page.locator('#adminModal')).toBeHidden();
+});
+
+test('super-admin interface appears for the super-admin account only', async ({ page }) => {
+  await loginAiTestStudent(page, '77777777-7777-4777-8777-777777777777', 'super_admin');
+  await expect(page.locator('#aiAdminSidebar')).toBeVisible();
+  await expect(page.locator('#aiAdminOnlyHeader')).toBeVisible();
+  await page.locator('#accountBtn').click();
+  await expect(page.locator('#adminModal')).toBeVisible();
+  await expect(page.locator('#adminOverview')).toBeVisible();
+  await expect(page.locator('#adminQuickNav')).toBeVisible();
 });
 
 test('PWA resources are served', async ({ page }) => {
