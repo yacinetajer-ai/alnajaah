@@ -258,3 +258,20 @@ test('AI tutor stop button cancels a pending response and leaves the question vi
   await expect(page.locator('#aiMessages')).toContainText('أوقف الإجابة بعد إرسال السؤال');
   await expect(page.locator('#aiStopBtn')).toBeHidden();
 });
+
+
+test('super-admin-only assistant header and role-specific user explorer are present and guarded', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const [html, js] = await Promise.all([readFile(new URL('../index.html', import.meta.url), 'utf8'), readFile(new URL('../src/main.js', import.meta.url), 'utf8')]);
+  expect(html).toContain('id="aiAdminOnlyHeader" class="hidden');
+  expect(js).toContain("classList.toggle('hidden',profile?.role!=='super_admin')");
+  expect(html).toContain('data-admin-role');
+  expect(html).toContain('adminUserSearchName');
+  expect(html).toContain('adminUserSearchUsername');
+  expect(html).toContain('adminUserSearchStatus');
+  expect(html).toContain('adminUserSearchAi');
+  expect(js).toContain('function renderAdminRoleUsers()');
+  expect(js).toContain('async function showAdminUserDetail(id)');
+  expect(js).toContain('function showAdminConversation(id)');
+  expect(js).toContain('لا يمكن استرجاع كلمة المرور الحالية');
+});
