@@ -51,6 +51,7 @@ function assetLink(path,label){return '<button class="btn soft text-xs" data-ass
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-asset]');if(!b)return;const p=b.dataset.asset;if(/^https?:\/\//i.test(p)){window.open(p,'_blank','noopener');return}const r=await db.storage.from('learning-assets').createSignedUrl(p,3600);if(r.error)return toast(r.error.message);window.open(r.data.signedUrl,'_blank','noopener')});
 async function refreshAccount(){profile=null;canUsePersonalAI=false;if(user){const p=await db.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=p.data||null;canUsePersonalAI=!!profile?.can_use_personal_ai_key}
 const roleLabels={super_admin:'مسؤول أعلى',institution_admin:'مدير',teacher:'أستاذ',student:'تلميذ'};
+$('aiAdminOnlyHeader')?.classList.toggle('hidden',profile?.role!=='super_admin');
 $('accountBtn').textContent=!user?'دخول / حساب جديد':(profile?.full_name||profile?.username||'حساب')+' · '+(roleLabels[profile?.role]||'مستخدم');
 $('accountActionBtn').classList.toggle('hidden',!user);$('accountBtn').classList.toggle('primary',!user);
 $('notifyBtn').classList.toggle('hidden',!user);$('chatLocked').classList.toggle('hidden',!!user);$('chatApp').classList.toggle('hidden',!user);$('chatLogin').classList.toggle('hidden',!!user);$('teacherTools').classList.toggle('hidden',!['teacher','institution_admin','super_admin'].includes(profile?.role));
@@ -308,7 +309,7 @@ $('adminUserMetrics')?.addEventListener('click',e=>{const b=e.target.closest('[d
 $('adminUserFiltersReset')?.addEventListener('click',()=>{['adminUserSearchName','adminUserSearchUsername','adminUserSearchStatus','adminUserSearchAi','adminUserDateFrom','adminUserDateTo'].forEach(id=>{const n=$(id);if(n)n.value=''});renderAdminRoleUsers()});
 $('closeAdminRolePanel')?.addEventListener('click',()=>$('adminRoleUserPanel').classList.add('hidden'));
 $('adminRoleUserResults')?.addEventListener('click',e=>{const b=e.target.closest('[data-admin-user-detail]');if(b)showAdminUserDetail(b.dataset.adminUserDetail)});
-$('closeAdminSelectedUser')?.addEventListener('click',()=>$('adminSelectedUserDetail').classList.add('hidden'));
+$('adminSelectedUserDetail')?.addEventListener('click',e=>{if(e.target.closest('#closeAdminSelectedUser'))$('adminSelectedUserDetail').classList.add('hidden')});
 $('adminConversationDetail')?.addEventListener('click',e=>{if(e.target.id==='closeAdminConversation')$('adminConversationDetail').replaceChildren()});
 $('adminQuickNav')?.addEventListener('click',e=>{const b=e.target.closest('[data-admin-jump]');if(!b)return;const target=$(b.dataset.adminJump);target?.scrollIntoView({behavior:'smooth',block:'start'})});
 $('resetAiProvider').onclick=resetAiProviderForm;
