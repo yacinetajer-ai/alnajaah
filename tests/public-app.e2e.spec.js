@@ -47,7 +47,7 @@ async function loginAiTestStudent(page, userId, role = 'student') {
   const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
   const accessToken = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, aud: 'authenticated', role: 'authenticated', exp })}.test-signature`;
   await page.route('**/functions/v1/username-login', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ role, session: { access_token: accessToken, refresh_token: 'test-refresh-token', token_type: 'bearer', expires_in: 3600, expires_at: exp, user } }) }));
-  await page.route('**/rest/v1/profiles**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: user.id, username: 'student-test', full_name: role === 'super_admin' ? 'مسؤول أعلى تجريبي' : 'تلميذ تجريبي', role, is_active: true, can_use_personal_ai_key: false }) }));
+  await page.route('**/rest/v1/profiles**', route => { const row = { id: user.id, username: 'student-test', full_name: role === 'super_admin' ? 'مسؤول أعلى تجريبي' : 'تلميذ تجريبي', role, is_active: true, can_use_personal_ai_key: false }; const single = (route.request().headers()['accept'] || '').includes('application/vnd.pgrst.object+json'); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(single ? row : [row]) }); });
   const aiConversations = [], aiMessages = [];
   await page.route('**/rest/v1/ai_conversations**', async route => {
     const request = route.request(), method = request.method(), url = new URL(request.url());
