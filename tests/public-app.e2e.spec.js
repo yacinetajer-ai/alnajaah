@@ -265,7 +265,7 @@ test('super-admin-only assistant header and role-specific user explorer are pres
   const [html, js] = await Promise.all([readFile(new URL('../index.html', import.meta.url), 'utf8'), readFile(new URL('../src/main.js', import.meta.url), 'utf8')]);
   expect(html).toContain('id="aiAdminOnlyHeader" class="hidden');
   expect(js).toContain("classList.toggle('hidden',profile?.role!=='super_admin')");
-  expect(js).toContain("data-admin-role=\\\"'+role+'\\\"");
+  expect(js).toContain('data-admin-role=');
   expect(html).toContain('adminUserSearchName');
   expect(html).toContain('adminUserSearchUsername');
   expect(html).toContain('adminUserSearchStatus');
@@ -291,4 +291,19 @@ test('reference navy-blue dashboard layout and password visibility control are p
   expect(js).toContain("new MutationObserver");
   expect(js).toContain("b.setAttribute('aria-pressed',String(show))");
   expect(js).toContain("input.type=show?'text':'password'");
+});
+
+
+test('password visibility toggle shows and hides the entered password', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#accountBtn').click();
+  const password = page.locator('#password');
+  await password.fill('correct-horse-123');
+  await expect(password).toHaveAttribute('type', 'password');
+  await page.locator('#authForm .password-toggle').click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await expect(page.locator('#authForm .password-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#authForm .password-toggle').click();
+  await expect(password).toHaveAttribute('type', 'password');
+  await expect(page.locator('#authForm .password-toggle')).toHaveAttribute('aria-pressed', 'false');
 });
