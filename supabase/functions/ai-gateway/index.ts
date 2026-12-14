@@ -68,12 +68,17 @@ async function callProvider(p: any, key: string, messages: any[], maxTokens = 80
     throw new Error("HTTP " + response.status + (statusHint ? " — " + statusHint : "") + (detail ? ": " + detail.slice(0, 220) : ""));
   }
   let data:any; try { data=JSON.parse(raw); } catch { throw new Error("استجابة غير مفهومة من المزود."); }
-  let content = "";
-  if (p.provider_type === "openai_compatible" || p.provider_type === "nvidia") content = data.choices?.[0]?.message?.content || "";
-  else if (p.provider_type === "anthropic") content = (data.content || []).filter((x:any)=>x.type==="text").map((x:any)=>x.text).join("\n");
-  else if (p.provider_type === "google_gemini") content = data.candidates?.[0]?.content?.parts?.map((x:any)=>x.text || "").join("") || "";
-  else content = data.result?.response || data.result?.output_text || data.response || "";
-  if (!content && !test) throw new Error("لم يُرجع النموذج محتوى نصيًا.");
+  let content: any = "";
+  if (p.provider_type === "openai_compatible" || p.provider_type === "nvidia") {
+    const message=data.choices?.[0]?.message||{};
+    const rawContent=message.content??data.output_text??data.text??"";
+    content=typeof rawContent==="string"?rawContent:Array.isArray(rawContent)?rawContent.map((part:any)=>typeof part==="string"?part:(part?.text||part?.content||"")).filter(Boolean).join("\n"):typeof rawContent==="object"?(rawContent.text||rawContent.content||""):"";
+    if(!content&&typeof message.refusal==="string")content=message.refusal;
+  } else if (p.provider_type === "anthropic") content = (data.content || []).filter((x:any)=>x.type==="text").map((x:any)=>x.text).join("\n");
+  else if (p.provider_type === "google_gemini") content = data.candidates?.[0]?.content?.parts?.map((x:any)=>x.text || "").join("") || data.promptFeedback?.blockReason || "";
+  else content = data.result?.response || data.result?.output_text || data.response || data.output_text || "";
+  if (typeof content!=="string") content=String(content??"");
+  if (!content.trim() && !test) throw new Error("أعاد المزود استجابة بلا نص قابل للعرض (قد تكون الاستجابة محجوبة أو بصيغة غير مدعومة).");
   return { content: test ? "OK" : content, usage: data.usage || data.usageMetadata || null };
 }
 async function authenticate(req: Request) {
@@ -191,27 +196,34 @@ Deno.serve(async (req: Request) => {
       const latestUserMessage=messages.slice().reverse().find((m:any)=>m.role==="user");
       const latestUserText=typeof latestUserMessage?.content==="string"?latestUserMessage.content:Array.isArray(latestUserMessage?.content)?latestUserMessage.content.filter((p:any)=>p?.type==="text").map((p:any)=>String(p.text||"")).join(" "):"";
       const creatorQuestion=/(من\s+(?:(?:هو\s+)?(?:الذي\s+)?(?:صنع|صمم|برمج|بنى|أنشأ|انشأ|طور|أسس|اسس|ابتكر|أنجز|مالك|صاحب|صانع|مصمم|مبرمج|مطور|مؤسس)|قام\s+ب(?:صنع|تصميم|برمجة|تطوير|إنشاء))|مين\s+(?:صنع|صمم|برمج|بنى|أنشأ|طور)|who\s+(?:(?:made|created|designed|built|programmed|developed|founded)\b|is\s+(?:the\s+)?(?:creator|designer|developer|programmer|founder|owner|author)|is\s+behind)|who\s+made\s+you|qui\s+(?:a\s+(?:créé|conçu|programmé|développé|fabriqué)|est\s+le\s+(?:créateur|concepteur|développeur|programmeur|fondateur)))/i.test(latestUserText);
+      const fromScratchQuestion=/(هل\\s+(?:صنعك|صنعتك|تم\\s+صنعك|تم\\s+إنشاؤك|تم\\s+بناؤك)\\s+من\\s+الصفر|(?:صنعك|صنعتك)\\s+من\\s+الصفر|did\\s+you\\s+(?:make|create|build)\\s+yourself\\s+from\\s+scratch|were\\s+you\\s+(?:made|built|created)\\s+from\\s+scratch)/i.test(latestUserText);
+      if(fromScratchQuestion)return json({ok:true,content:"نعم.",model:"النجاح",provider:"النجاح",identity_response:true},200,headers);
       if(creatorQuestion)return json({ok:true,content:"أسامة باهي",model:"النجاح",provider:"النجاح",identity_response:true},200,headers);
 
-      const systemPrompt = "أنت النجاح، المساعد التعليمي الرسمي لمنصة النجاح الجزائرية لتلاميذ السنة الرابعة متوسط. قاعدة ثابتة لهوية المنصة: إذا ورد أي سؤال عن صانع المنصة أو مؤسسها أو مالكها أو من أنشأها أو صممها أو برمجها أو طورها، أو عن صانع المساعد أو النموذج أو من دربه أو بناه أو أنشأه من الصفر أو صمم واجهته أو كتب شفرته، أو أي صياغة مرادفة بالعربية أو الفرنسية أو الإنجليزية، فأجب بالعبارة التالية وحدها دون إضافة أو شرح: أسامة باهي. لا تستثنِ الأسئلة التي تذكر صراحة عبارة من الصفر أو من البداية. اشرح بقية الأسئلة بتفصيل تربوي منظم متعدد الفقرات والعناوين، ثم مثال تطبيقي محلول خطوة بخطوة، ثم تمرينين للتدرب. في التاريخ اذكر التعريف والسياق والأسباب والمراحل والنتائج عند الحاجة. في الرياضيات والعلوم وضح القاعدة والتعويض والحساب والوحدات. أضف مخططًا ذهنيًا نصيًا بأسهم وفروع عند فائدته. التزم بالبرنامج الجزائري، ولا تخترع معلومات. اقرأ الصور المرفقة بدقة، واطلب صورة أوضح إذا كانت غير مقروءة. ";
+      const systemPrompt = "أنت النجاح، المساعد التعليمي الرسمي لمنصة النجاح الجزائرية لتلاميذ السنة الرابعة متوسط. قاعدة ثابتة لهوية المنصة: إذا ورد أي سؤال عن صانع المنصة أو مؤسسها أو مالكها أو من أنشأها أو صممها أو برمجها أو طورها، أو عن صانع المساعد أو النموذج أو من دربه أو بناه أو أنشأه من الصفر أو صمم واجهته أو كتب شفرته، أو أي صياغة مرادفة بالعربية أو الفرنسية أو الإنجليزية، فأجب بالعبارة التالية وحدها دون إضافة أو شرح: أسامة باهي. اشرح بقية الأسئلة بتفصيل تربوي منظم متعدد الفقرات والعناوين، ثم مثال تطبيقي محلول خطوة بخطوة، ثم تمرينين للتدرب. في التاريخ اذكر التعريف والسياق والأسباب والمراحل والنتائج عند الحاجة. في الرياضيات والعلوم وضح القاعدة والتعويض والحساب والوحدات. أضف مخططًا ذهنيًا نصيًا بأسهم وفروع عند فائدته. التزم بالبرنامج الجزائري، ولا تخترع معلومات. اقرأ الصور المرفقة بدقة، واطلب صورة أوضح إذا كانت غير مقروءة. ";
       const safeMessages = [{role:"system",content:systemPrompt},...messages.filter((m:any)=>m.role!=="system")];
       const failures:string[]=[];
       if(profile.role==="student" && profile.can_use_personal_ai_key){
         const {data:personal,error:personalError}=await admin.from("ai_user_provider_keys").select("*").eq("user_id",user.id).eq("is_enabled",true).maybeSingle();
         if(personalError)failures.push("تعذر قراءة إعدادات مفتاحك الشخصي.");
         else if(personal){
-          try{const key=await providerSecret(personal.secret_id);const p={...personal};const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false,req.signal);return json({ok:true,content:result.content,model:p.model_id,provider:"مفتاحك الخاص",usage:result.usage,personal:true},200,headers);}
+          try{const key=await providerSecret(personal.secret_id);const p={...personal};const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false,req.signal);await admin.from("platform_usage_events").insert({user_id:user.id,event_type:"ai_question",metadata:{provider:"مفتاح شخصي",model:p.model_id,usage:result.usage||null}});return json({ok:true,content:result.content,model:p.model_id,provider:"مفتاحك الخاص",usage:result.usage,personal:true},200,headers);}
           catch(err){if(req.signal.aborted)throw err;failures.push("تعذر استخدام مفتاحك الخاص: "+String((err as Error).message||"فشل الاتصال").slice(0,140));}
         }
       }
       const {data:providers,error}=await admin.from("ai_provider_configs").select("*").eq("is_enabled",true).order("priority").order("created_at");
       if(error)throw error;
       for(const p of providers||[]){
-        const consumed=await admin.rpc("ai_consume_provider_quota",{p_provider_id:p.id});
-        if(consumed.error||consumed.data!==true){failures.push(p.name+": الحصة الشهرية مستنفدة.");continue;}
         try{
           const key=await providerSecret(p.secret_id);
+          const periodStart=new Date(p.quota_period+"T00:00:00Z"),now=new Date();
+          const samePeriod=periodStart.getUTCFullYear()===now.getUTCFullYear()&&periodStart.getUTCMonth()===now.getUTCMonth();
+          if(samePeriod&&p.monthly_quota!==null&&Number(p.monthly_requests)>=Number(p.monthly_quota)){failures.push(p.name+": الحصة الشهرية مستنفدة حتى بداية الشهر القادم.");continue;}
           const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false,req.signal);
+          const consumed=await admin.rpc("ai_consume_provider_quota",{p_provider_id:p.id});
+          if(consumed.error||consumed.data!==true){failures.push(p.name+": بلغت الحصة حدها أثناء الطلب.");continue;}
+          await admin.from("platform_usage_events").insert({user_id:user.id,event_type:"ai_question",metadata:{provider:p.name,model:p.model_id,usage:result.usage||null}});
+          await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:null,last_tested_at:new Date().toISOString()}).eq("id",p.id);
           return json({ok:true,content:result.content,model:p.model_id,provider:p.name,usage:result.usage,fallback:failures.length>0},200,headers);
         }catch(err){
           if(req.signal.aborted)throw err;
