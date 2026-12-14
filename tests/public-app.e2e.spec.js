@@ -265,7 +265,7 @@ test('super-admin-only assistant header and role-specific user explorer are pres
   const [html, js] = await Promise.all([readFile(new URL('../index.html', import.meta.url), 'utf8'), readFile(new URL('../src/main.js', import.meta.url), 'utf8')]);
   expect(html).toContain('id="aiAdminOnlyHeader" class="hidden');
   expect(js).toContain("classList.toggle('hidden',profile?.role!=='super_admin')");
-  expect(js).toContain('data-admin-role=\"'+role+'\"');
+  expect(js).toContain("data-admin-role=\\\"'+role+'\\\"");
   expect(html).toContain('adminUserSearchName');
   expect(html).toContain('adminUserSearchUsername');
   expect(html).toContain('adminUserSearchStatus');
