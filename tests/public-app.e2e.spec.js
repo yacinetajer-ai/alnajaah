@@ -111,18 +111,50 @@ test('homepage shows only the introduction and three navigation actions; destina
   await mockPublicSupabase(page);
   await page.goto('/');
   await expect(page.locator('h1')).toContainText('طريقك إلى');
-  await expect(page.locator('#platformQuickBar a')).toHaveCount(3);
+  await expect(page.locator('#platformQuickBar a')).toHaveCount(4);
   await expect(page.locator('#lessons')).toBeHidden();
   await expect(page.locator('#chat')).toBeHidden();
   await expect(page.locator('#aiTutor')).toBeHidden();
   await expect(page.locator('#lessonCount')).toHaveText('79');
+  await expect(page.locator('#platformQuickBar')).toBeVisible();
   await page.locator('#platformQuickBar a[href="/lessons"]').click();
   await expect(page).toHaveURL(/\/lessons$/);
   await expect(page.locator('#lessonList article')).toHaveCount(79);
+  await expect(page.locator('#platformQuickBar')).toBeVisible();
+  await expect(page.locator('#platformQuickBar a[href="/exams"]')).toBeVisible();
   await page.locator('a.quick-link[href="/assistant"]').click();
   await expect(page.locator('#aiTutor')).toBeVisible();
+  await expect(page.locator('#platformQuickBar')).toBeVisible();
   await expect(page.locator('#aiMessages')).toContainText('مرحبًا بك! أنا النجاح');
   expect(pageErrors).toEqual([]);
+});
+
+test('super-admin sees the normal public homepage until the account button is pressed', async ({ page }) => {
+  await loginAiTestStudent(page, '88888888-8888-4888-8888-888888888888', 'super_admin');
+  await page.goto('/');
+  await expect(page.locator('h1')).toContainText('طريقك إلى');
+  await expect(page.locator('#platformQuickBar a')).toHaveCount(4);
+  await expect(page.locator('#adminModal')).toBeHidden();
+  await expect(page.locator('#adminQuickNav')).toBeHidden();
+  await page.locator('#accountBtn').click();
+  await expect(page).toHaveURL(/\/admin\/overview$/);
+  await expect(page.locator('#adminModal')).toBeVisible();
+  await expect(page.locator('#adminQuickNav')).toBeVisible();
+});
+
+test('exam navigation remains visible and quarterly exam controls are available', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.goto('/');
+  await page.locator('#platformQuickBar a[href="/exams"]').click();
+  await expect(page).toHaveURL(/\/exams$/);
+  await expect(page.locator('#platformQuickBar')).toBeVisible();
+  await expect(page.locator('#quarterlyExamList')).toBeVisible();
+  await expect(page.locator('#examFilterType')).toBeVisible();
+  await expect(page.locator('#examFilterType option[value="الفصل الأول"]')).toHaveText('الفصل الأول');
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  await expect(page.locator('#examList')).toBeVisible();
+  expect(html).toContain('name="exam_type"');
 });
 
 test('lesson details, deep links, الفصل grouping and search work', async ({ page }) => {
