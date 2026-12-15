@@ -448,9 +448,12 @@ test('password visibility toggle shows and hides the entered password', async ({
 });
 
 
-test('admin dashboard sidebar is shown only for the super-admin account', async ({ page }) => {
+test('super-admin controls remain hidden until the account button is opened', async ({ page }) => {
   await loginAiTestStudent(page, '55555555-5555-4555-8555-555555555555', 'super_admin');
-  await expect(page.locator('#aiAdminSidebar')).toBeVisible({ timeout: 12000 });
-  await expect(page.locator('#sideAdminUsers')).toHaveText('1', { timeout: 12000 });
-  await expect(page.locator('#sideAdminStudents')).toHaveText('0');
+  await page.goto('/');
+  await expect(page.locator('#aiAdminSidebar')).toBeHidden();
+  await expect(page.locator('#adminModal')).toBeHidden();
+  await page.locator('#accountBtn').click();
+  await expect(page.locator('#adminModal')).toBeVisible();
+  await expect(page.locator('#adminQuickNav')).toBeVisible();
 });
