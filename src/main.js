@@ -69,7 +69,7 @@ async function refreshAccount(){profile=null;canUsePersonalAI=false;if(user){con
 const roleLabels={super_admin:'مسؤول أعلى',institution_admin:'مدير',teacher:'أستاذ',student:'تلميذ'};
 document.body.dataset.role=profile?.role||'guest';
 const isSuperAdmin=profile?.role==='super_admin';
-['aiAdminOnlyHeader','adminOverview','adminQuickNav','aiAdminPanel','adminGroupPanel','lessonAdminPanel'].forEach(id=>$(id)?.classList.toggle('hidden',!isSuperAdmin));
+['adminOverview','adminQuickNav','aiAdminPanel','adminGroupPanel','lessonAdminPanel'].forEach(id=>$(id)?.classList.toggle('hidden',!isSuperAdmin));
 $('accountBtn').textContent=!user?'دخول / حساب جديد':(profile?.full_name||profile?.username||'حساب')+' · '+(roleLabels[profile?.role]||'مستخدم');
 $('accountActionBtn').classList.toggle('hidden',!user);$('accountBtn').classList.toggle('primary',!user);
 $('notifyBtn').classList.toggle('hidden',!user);$('chatLocked').classList.toggle('hidden',!!user);$('chatApp').classList.toggle('hidden',!user);$('chatLogin').classList.toggle('hidden',!!user);$('teacherTools').classList.toggle('hidden',!['teacher','institution_admin','super_admin'].includes(profile?.role));
