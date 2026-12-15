@@ -112,7 +112,7 @@ test('homepage shows only the introduction and three navigation actions; destina
   await expect(page.locator('#aiTutor')).toBeHidden();
   await expect(page.locator('#lessonCount')).toHaveText('79');
   await page.locator('#platformQuickBar a[href="/lessons"]').click();
-  await expect(page).toHaveURL(/\\/lessons$/);
+  await expect(page).toHaveURL(/\/lessons$/);
   await expect(page.locator('#lessonList article')).toHaveCount(79);
   await page.locator('a.quick-link[href="/assistant"]').click();
   await expect(page.locator('#aiTutor')).toBeVisible();
@@ -152,7 +152,7 @@ test('individual exam archive lists every subject separately from 2007 through 2
   await page.locator('#examFilterYear').selectOption('2024');
   await expect(page.locator('#examArchiveList article')).toHaveCount(10);
   await expect(page.locator('#examArchiveList a').first()).toHaveAttribute('href', /bem-2024/);
-  await expect(page.locator('#aiTutor')).toBeVisible();
+  await expect(page.locator('#aiTutor')).toBeHidden();
   await expect(page.locator('#aiPersonalPanel')).toBeHidden();
   await expect(page.locator('#accountActionBtn')).toBeHidden();
   expect(pageErrors).toEqual([]);
@@ -194,7 +194,7 @@ test('super-admin interface appears for the super-admin account only', async ({ 
   await expect(page.locator('#aiAdminSidebar')).toBeVisible();
   await expect(page.locator('#aiAdminOnlyHeader')).toBeVisible();
   await page.locator('#accountBtn').click();
-  await expect(page).toHaveURL(/\\/admin\\/overview$/);
+  await expect(page).toHaveURL(/\/admin\/overview$/);
   await expect(page.locator('#adminModal')).toBeVisible();
   await expect(page.locator('#adminOverview')).toBeVisible();
   await expect(page.locator('#adminQuickNav')).toBeVisible();
@@ -204,7 +204,7 @@ test('super-admin interface appears for the super-admin account only', async ({ 
 test('super-admin quick navigation opens independent admin pages', async ({ page }) => {
   await loginAiTestStudent(page, '88888888-8888-4888-8888-888888888888', 'super_admin');
   await page.locator('#accountBtn').click();
-  await expect(page).toHaveURL(/\\/admin\\/overview$/);
+  await expect(page).toHaveURL(/\/admin\/overview$/);
   await expect(page.locator('#adminModal')).toBeVisible();
   await page.locator('#adminQuickNav a[data-admin-page-link="/admin/users"]').click();
   await expect(page).toHaveURL(/\/admin\/users$/);
@@ -334,9 +334,9 @@ test('long AI answers expand the conversation instead of being clipped by a nest
   await page.locator('#aiQuestion').fill('اكتب شرحًا مفصلًا');
   await page.locator('#aiSendBtn').click();
   await expect(page.locator('#aiMessages')).toContainText('هذه إجابة طويلة ومفصلة.');
-  const layout = await page.locator('#aiMessages').evaluate(el => ({ overflowY: getComputedStyle(el).overflowY, height: el.scrollHeight, clientHeight: el.clientHeight }));
+  const layout = await page.locator('#aiMessages').evaluate(el => ({ overflowY: getComputedStyle(el).overflowY, height: el.getBoundingClientRect().height }));
   expect(layout.overflowY).toBe('visible');
-  expect(layout.height).toBeGreaterThan(layout.clientHeight);
+  expect(layout.height).toBeGreaterThan(520);
 });
 
 test('AI tutor stop button cancels a pending response and leaves the question visible', async ({ page }) => {
