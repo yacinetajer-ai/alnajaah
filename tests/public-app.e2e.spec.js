@@ -226,10 +226,10 @@ test('super-admin interface stays hidden for a student account', async ({ page }
   await expect(page.locator('#adminModal')).toBeHidden();
 });
 
-test('super-admin interface appears for the super-admin account only', async ({ page }) => {
+test('super-admin controls stay hidden on the assistant page until account navigation', async ({ page }) => {
   await loginAiTestStudent(page, '77777777-7777-4777-8777-777777777777', 'super_admin');
-  await expect(page.locator('#aiAdminSidebar')).toBeVisible();
-  await expect(page.locator('#aiAdminOnlyHeader')).toBeVisible();
+  await expect(page.locator('#aiAdminSidebar')).toBeHidden();
+  await expect(page.locator('#aiAdminOnlyHeader')).toBeHidden();
   await page.locator('#accountBtn').click();
   await expect(page).toHaveURL(/\/admin\/overview$/);
   await expect(page.locator('#adminModal')).toBeVisible();
