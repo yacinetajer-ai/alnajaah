@@ -9,3 +9,12 @@
 
 /* Super-admin dashboard: role-based account explorer */
 .admin-role-card{border:1px solid #dbe7e3;border-radius:16px;padding:15px;text-align:center;background:white;transition:transform .15s,border-color .15s,box-shadow .15s;cursor:pointer}.admin-role-card:hover{border-color:#0f766e;transform:translateY(-1px);box-shadow:0 8px 22px #0f766e12}.admin-role-card b{font-size:28px;display:block;color:#0f514b}.admin-user-row{background:white;border:1px solid #e2e8f0;border-radius:13px;padding:12px}.admin-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}#aiAdminOnlyHeader{box-shadow:0 8px 24px #0f766e12}
+
+/* Keep full AI answers in the document flow instead of clipping them inside a short nested scroller. */
+#aiMessages.chat-scroll{height:auto!important;min-height:320px;max-height:none!important;overflow:visible!important;overflow-wrap:anywhere;}
+#aiMessages .ai-message-wrap{width:100%;max-width:100%;}
+#aiMessages .ai-response{max-width:100%;overflow-wrap:anywhere;word-break:normal;}
+#aiMessages .ai-response pre{max-width:100%;white-space:pre-wrap;overflow-x:auto;}
+.admin-workspace{min-height:calc(100vh - 90px);}
+.admin-quick-nav{position:sticky;top:76px;z-index:40;}
+@media(max-width:760px){.ai-chat-panel #aiMessages{height:auto!important;max-height:none!important;overflow:visible!important;padding:12px;}}
