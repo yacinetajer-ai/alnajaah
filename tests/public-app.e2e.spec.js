@@ -457,3 +457,31 @@ test('super-admin controls remain hidden until the account button is opened', as
   await expect(page.locator('#adminModal')).toBeVisible();
   await expect(page.locator('#adminQuickNav')).toBeVisible();
 });
+
+
+test('published lessons still render when the exams endpoint is unavailable', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.route('**/rest/v1/exam_papers**', route => route.fulfill({
+    status: 503, contentType: 'application/json',
+    body: JSON.stringify({ message: 'temporary exam endpoint failure' })
+  }));
+  await page.goto('/');
+  await expect(page.locator('#lessonList article').first()).toBeVisible();
+  await expect(page.locator('#examList [role="alert"]')).toContainText('تعذر تحميل الامتحانات');
+  await expect(page.locator('#examArchiveList section').first()).toBeVisible();
+});
+
+test('AI question composer stays sticky and the workspace adapts to phone width', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockPublicSupabase(page);
+  await page.goto('/');
+  await expect(page.locator('#aiChatForm')).toBeVisible();
+  const styles = await page.evaluate(() => ({
+    composer: getComputedStyle(document.querySelector('#aiChatForm')).position,
+    workspace: getComputedStyle(document.querySelector('.ai-workspace')).display,
+    pageWidth: document.documentElement.scrollWidth
+  }));
+  expect(styles.composer).toBe('sticky');
+  expect(styles.workspace).toBe('flex');
+  expect(styles.pageWidth).toBeLessThanOrEqual(390);
+});
