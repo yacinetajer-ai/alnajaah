@@ -53,6 +53,8 @@ async function renderExamResults(){
  if(bemBox){const cards=await makeCards(bem);bemBox.innerHTML=cards.join('')||'<div class="card p-5">لا توجد مواضيع بيام مرفوعة في التخزين الداخلي بعد؛ الأرشيف الفردي وروابط المواد والسنوات متاحة أدناه.</div>'}
 }
 async function loadPublic(){
+ // The external BEM archive must remain available even when a database request fails.
+ renderExamArchive();
  const safeQuery=async(label,build)=>{try{const r=await build();if(r.error){console.error('Public '+label+' query failed:',r.error);return {data:[],error:r.error}}return {data:r.data||[],error:null}}catch(error){console.error('Public '+label+' query threw:',error);return {data:[],error}}};
  const [s,l,e,n]=await Promise.all([
   safeQuery('subjects',()=>db.from('subjects').select('*').eq('is_active',true).order('sort_order')),
