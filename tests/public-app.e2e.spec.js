@@ -97,25 +97,32 @@ async function loginAiTestStudent(page, userId, role = 'student') {
   await page.locator('#authSubmit').click();
   await expect(page.locator('#authModal')).toBeHidden({ timeout: 12000 });
   await expect(page.locator('#accountBtn')).toContainText(role === 'super_admin' ? 'مسؤول أعلى تجريبي' : 'تلميذ تجريبي', { timeout: 12000 });
+  await page.goto('/assistant');
 }
 
-test('public homepage renders active subjects, lesson cards and the AI tutor', async ({ page }) => {
+test('homepage shows only the introduction and three navigation actions; destination pages load on demand', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await mockPublicSupabase(page);
   await page.goto('/');
   await expect(page.locator('h1')).toContainText('طريقك إلى');
-  await expect(page.locator('#subjectCount')).toHaveText('13');
+  await expect(page.locator('#platformQuickBar a')).toHaveCount(3);
+  await expect(page.locator('#lessons')).toBeHidden();
+  await expect(page.locator('#chat')).toBeHidden();
+  await expect(page.locator('#aiTutor')).toBeHidden();
   await expect(page.locator('#lessonCount')).toHaveText('79');
-  console.log('LESSON LIST DIAGNOSTIC', await page.locator('#lessonList').innerText());
+  await page.locator('#platformQuickBar a[href="/lessons"]').click();
+  await expect(page).toHaveURL(/\\/lessons$/);
   await expect(page.locator('#lessonList article')).toHaveCount(79);
-  await expect(page.locator('#lessonList article').filter({ hasText: 'شرح وأمثلة وتمرينات متاحة' })).toHaveCount(79);
+  await page.locator('a.quick-link[href="/assistant"]').click();
+  await expect(page.locator('#aiTutor')).toBeVisible();
+  await expect(page.locator('#aiMessages')).toContainText('مرحبًا بك! أنا النجاح');
   expect(pageErrors).toEqual([]);
 });
 
 test('lesson details, deep links, الفصل grouping and search work', async ({ page }) => {
   await mockPublicSupabase(page);
-  await page.goto('/');
+  await page.goto('/lessons');
   await expect(page.locator('#lessonCount')).toHaveText('79');
   const lessonCard = page.locator('#lessonList article').filter({ hasText: 'التوكيد' }).first();
   await lessonCard.locator('[data-open-lesson]').click();
@@ -136,7 +143,7 @@ test('individual exam archive lists every subject separately from 2007 through 2
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await mockPublicSupabase(page);
-  await page.goto('/');
+  await page.goto('/exams');
   await expect(page.locator('#examArchiveList article')).toHaveCount(199);
   await expect(page.locator('#examCount')).toHaveText('199');
   await page.locator('#examFilterYear').selectOption('2007');
@@ -155,7 +162,7 @@ test('individual exam archive lists every subject separately from 2007 through 2
 test('top navigation opens independent page routes instead of scrolling to sections', async ({ page }) => {
   await mockPublicSupabase(page);
   await page.goto('/');
-  await expect(page.locator('#lessons')).toBeVisible();
+  await expect(page.locator('#lessons')).toBeHidden();
   await page.locator('a.quick-link[href="/lessons"]').click();
   await expect(page).toHaveURL(/\/lessons$/);
   await expect(page.locator('#lessons')).toBeVisible();
@@ -187,6 +194,7 @@ test('super-admin interface appears for the super-admin account only', async ({ 
   await expect(page.locator('#aiAdminSidebar')).toBeVisible();
   await expect(page.locator('#aiAdminOnlyHeader')).toBeVisible();
   await page.locator('#accountBtn').click();
+  await expect(page).toHaveURL(/\\/admin\\/overview$/);
   await expect(page.locator('#adminModal')).toBeVisible();
   await expect(page.locator('#adminOverview')).toBeVisible();
   await expect(page.locator('#adminQuickNav')).toBeVisible();
@@ -196,6 +204,7 @@ test('super-admin interface appears for the super-admin account only', async ({ 
 test('super-admin quick navigation opens independent admin pages', async ({ page }) => {
   await loginAiTestStudent(page, '88888888-8888-4888-8888-888888888888', 'super_admin');
   await page.locator('#accountBtn').click();
+  await expect(page).toHaveURL(/\\/admin\\/overview$/);
   await expect(page.locator('#adminModal')).toBeVisible();
   await page.locator('#adminQuickNav a[data-admin-page-link="/admin/users"]').click();
   await expect(page).toHaveURL(/\/admin\/users$/);
@@ -299,6 +308,35 @@ test('AI conversations are saved, can be reopened, and new chats are independent
   await expect(page.locator('#aiMessages')).toContainText('ما معنى التناسب؟');
   await expect(page.locator('#aiMessages')).toContainText('إجابة محفوظة للاختبار.');
   expect(pageErrors).toEqual([]);
+});
+
+test('Arabic speech recognition replaces interim text instead of duplicating السلام عليكم', async ({ page }) => {
+  await loginAiTestStudent(page, '99999999-9999-4999-8999-999999999999');
+  await page.evaluate(() => {
+    window.SpeechRecognition = class {
+      start() {
+        const result = { 0: { transcript: 'السلام عليكم' }, isFinal: false };
+        this.onresult({ results: [result], resultIndex: 0 });
+        const finalResult = { 0: { transcript: 'السلام عليكم' }, isFinal: true };
+        this.onresult({ results: [finalResult], resultIndex: 0 });
+      }
+      stop() {}
+    };
+  });
+  await page.locator('#aiDictateBtn').click();
+  await expect(page.locator('#aiQuestion')).toHaveValue('السلام عليكم ');
+});
+
+test('long AI answers expand the conversation instead of being clipped by a nested scroll area', async ({ page }) => {
+  await loginAiTestStudent(page, '99999999-9999-4999-8999-999999999998');
+  const longAnswer = 'هذه إجابة طويلة ومفصلة. '.repeat(500);
+  await page.route('**/functions/v1/ai-gateway', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, content: longAnswer }) }));
+  await page.locator('#aiQuestion').fill('اكتب شرحًا مفصلًا');
+  await page.locator('#aiSendBtn').click();
+  await expect(page.locator('#aiMessages')).toContainText('هذه إجابة طويلة ومفصلة.');
+  const layout = await page.locator('#aiMessages').evaluate(el => ({ overflowY: getComputedStyle(el).overflowY, height: el.scrollHeight, clientHeight: el.clientHeight }));
+  expect(layout.overflowY).toBe('visible');
+  expect(layout.height).toBeGreaterThan(layout.clientHeight);
 });
 
 test('AI tutor stop button cancels a pending response and leaves the question visible', async ({ page }) => {
