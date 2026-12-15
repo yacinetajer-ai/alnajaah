@@ -70,7 +70,7 @@ async function createGroup(e){e.preventDefault();if(!profile?.institution_id)ret
 async function joinGroup(e){e.preventDefault();const r=await db.rpc('join_class_group',{p_invite_code:new FormData(e.target).get('code')});if(r.error)return toast(r.error.message);e.target.reset();await loadGroups();await openGroup(r.data);toast('تم الانضمام إلى القسم')}
 async function loadNotifications(){const r=await db.from('user_notifications').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(30);if(r.error)return;const rows=r.data||[];$('notifyCount').textContent=rows.filter(x=>!x.is_read).length;$('notificationList').innerHTML=rows.map(x=>'<button class="w-full text-right p-3 rounded-xl border mb-2 '+(x.is_read?'bg-white':'bg-emerald-50')+'" data-notif="'+x.id+'"><b class="block">'+esc(x.title)+'</b><span class="text-xs">'+esc(x.body)+'</span></button>').join('')||'<p class="muted text-sm">لا توجد إشعارات.</p>'}
 function subscribeNotifications(){if(notificationChannel)db.removeChannel(notificationChannel);notificationChannel=db.channel('notifications-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'user_notifications',filter:'user_id=eq.'+user.id},loadNotifications).subscribe()}
-async function openAdmin(){if(!['super_admin','institution_admin','teacher'].includes(profile?.role))return toast('غير مصرح');$('adminModal').classList.remove('hidden');$('adminModal').classList.add('flex');await refreshAdmin()}
+async async function openAdmin(){if(!['super_admin','institution_admin','teacher'].includes(profile?.role))return toast('غير مصرح');$('adminModal').classList.remove('hidden');await refreshAdmin()}
 async function refreshAdmin(){
  const role=profile?.role,isRoot=role==='super_admin',isInstitutionAdmin=role==='institution_admin',isTeacher=role==='teacher';
  $('aiAdminOnlyHeader')?.classList.toggle('hidden',!isRoot);
@@ -310,7 +310,7 @@ $('aiProviderList').addEventListener('click',async e=>{
 $('refreshAiProviders').onclick=loadAiProviders;
 $('refreshAdminMetrics')?.addEventListener('click',()=>loadAdminOverview().catch(e=>toast(e.message)));
 $('adminConversationMetrics')?.addEventListener('click',e=>{const b=e.target.closest('[data-admin-conversation]');if(b)showAdminConversation(b.dataset.adminConversation)});
-$('aiAdminSidebar')?.addEventListener('click',e=>{const roleButton=e.target.closest('[data-admin-role]');if(roleButton){adminSelectedRole=roleButton.dataset.adminRole;$('adminModal').classList.remove('hidden');$('adminModal').classList.add('flex');refreshAdmin().then(()=>{ $('adminRoleUserPanel').classList.remove('hidden');renderAdminRoleUsers() }).catch(x=>toast(x.message));}if(e.target.closest('#sideOpenAdmin'))openAdmin()});
+$('aiAdminSidebar')?.addEventListener('click',e=>{const roleButton=e.target.closest('[data-admin-role]');if(roleButton){adminSelectedRole=roleButton.dataset.adminRole;$('adminModal').classList.remove('hidden');refreshAdmin().then(()=>{ $('adminRoleUserPanel').classList.remove('hidden');renderAdminRoleUsers() }).catch(x=>toast(x.message));}if(e.target.closest('#sideOpenAdmin'))openAdmin()});
 $('adminUserMetrics')?.addEventListener('click',e=>{const b=e.target.closest('[data-admin-role]');if(!b)return;adminSelectedRole=b.dataset.adminRole;$('adminRoleUserPanel').classList.remove('hidden');$('adminSelectedUserDetail').classList.add('hidden');renderAdminRoleUsers();$('adminRoleUserPanel').scrollIntoView({behavior:'smooth',block:'nearest'})});
 ['adminUserSearchName','adminUserSearchUsername','adminUserSearchStatus','adminUserSearchAi','adminUserSearchInstitution','adminUserDateFrom','adminUserDateTo'].forEach(id=>$(id)?.addEventListener('input',renderAdminRoleUsers));
 $('adminUserFiltersReset')?.addEventListener('click',()=>{['adminUserSearchName','adminUserSearchUsername','adminUserSearchStatus','adminUserSearchAi','adminUserDateFrom','adminUserDateTo'].forEach(id=>{const n=$(id);if(n)n.value=''});renderAdminRoleUsers()});
@@ -333,7 +333,7 @@ $('newsForm').onsubmit=async e=>{e.preventDefault();if(!['super_admin','institut
 function authWithTimeout(promise,ms,message){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=window.setTimeout(()=>reject(new Error(message)),ms)})]).finally(()=>window.clearTimeout(timer))}
 async function authRequest(action,payload){const endpoint=action==='login'?'username-login':action==='register'?'username-register':null;if(!endpoint)throw new Error('عملية مصادقة غير معروفة.');const controller=new AbortController(),requestTimer=window.setTimeout(()=>controller.abort(),15000);let response;try{response=await fetch(edge+endpoint,{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY},body:JSON.stringify(payload),signal:controller.signal})}catch(error){if(controller.signal.aborted)throw new Error('انتهت مهلة الاتصال بخدمة تسجيل الدخول. تحقق من الاتصال ثم حاول مجددا.');throw error}finally{window.clearTimeout(requestTimer)}let result;try{result=await response.json()}catch(_){throw new Error('استجابة غير صالحة من خدمة تسجيل الدخول.')}if(!response.ok)throw new Error(result?.error||'تعذر إتمام عملية المصادقة.');if(result?.session){const saved=await authWithTimeout(db.auth.setSession({access_token:result.session.access_token,refresh_token:result.session.refresh_token}),12000,'تم التحقق من الحساب لكن تثبيت جلسة الدخول استغرق وقتا أطول من المتوقع. أعد المحاولة.');if(saved.error)throw saved.error;}return result;}
 $('authForm').onsubmit=async e=>{e.preventDefault();$('authSubmit').disabled=true;try{let result;if(authMode==='login')result=await authRequest('login',{username:$('username').value,password:$('password').value});else result=await authRequest('register',{username:$('username').value,password:$('password').value,full_name:$('fullName').value,bootstrap_code:$('bootstrapCode').value.trim()||undefined});if(result.login_required){$('authMessage').textContent='تم إنشاء الحساب. يمكنك الآن تسجيل الدخول باسم المستخدم وكلمة المرور.';setAuthMode('login');return}$('authMessage').textContent='تم بنجاح';closeAuth();await refreshSession();toast(result.role==='super_admin'?'مرحبًا بك، المدير الأعلى.':'تم تسجيل الدخول')}catch(x){$('authMessage').textContent=x.message}finally{$('authSubmit').disabled=false}};
-$('accountBtn').onclick=()=>{if(!user)return showAuth();if(['super_admin','institution_admin','teacher'].includes(profile?.role))return openAdmin();toast('حسابك مسجل الدخول بالفعل.')};$('accountActionBtn').onclick=async()=>{const r=await db.auth.signOut();if(r.error)return toast(r.error.message);user=null;profile=null;await refreshAccount();toast('تم تسجيل الخروج')};$('chatLogin').onclick=showAuth;$('closeAuth').onclick=closeAuth;$('tabLogin').onclick=()=>setAuthMode('login');$('tabSignup').onclick=()=>setAuthMode('signup');$('sendMessage').onsubmit=sendMessage;$('createGroup').onsubmit=createGroup;$('joinGroup').onsubmit=joinGroup;$('reloadGroups').onclick=loadGroups;$('closeAdmin').onclick=()=>$('adminModal').classList.add('hidden');$('refreshAdmin').onclick=refreshAdmin;$('notifyBtn').onclick=()=>{$('notificationsModal').classList.remove('hidden');$('notificationsModal').classList.add('flex')};$('closeNotifications').onclick=()=>{$('notificationsModal').classList.add('hidden');$('notificationsModal').classList.remove('flex')};$('notificationList').addEventListener('click',async e=>{const b=e.target.closest('[data-notif]');if(!b)return;await db.from('user_notifications').update({is_read:true}).eq('id',b.dataset.notif);await loadNotifications()});$('groupList').addEventListener('click',e=>{const b=e.target.closest('[data-group]');if(b)openGroup(b.dataset.group)});$('messageFile').onchange=()=>{$('fileHint').textContent=$('messageFile').files[0]?.name||'الصور وملفات PDF، بحد أقصى 10 ميغابايت.'};$('lessonSearch').oninput=()=>{const q=$('lessonSearch').value.toLowerCase();document.querySelectorAll('#lessonList article').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(q))};$('existingLessonId').addEventListener('change',()=>{const x=publicLessons.find(v=>v.id===$('existingLessonId').value);const form=$('lessonForm');if(!x){form.reset();return}form.elements.title.value=x.title||'';form.elements.subject_id.value=x.subject_id||'';form.elements.unit.value=x.unit||'';form.elements.term.value=x.term||'غير محدد';form.elements.lesson_order.value=x.lesson_order||0;form.elements.content.value=x.content||'';form.elements.detailed_content.value=x.detailed_content||'';form.elements.examples.value=JSON.stringify(x.examples||[],null,2);form.elements.exercises.value=JSON.stringify(x.exercises||[],null,2);form.elements.youtube_url.value=x.youtube_url||'';form.elements.publish.checked=!!x.is_published});$('lessonList').addEventListener('click',e=>{const copy=e.target.closest('[data-copy-lesson]');if(copy){const u=new URL(location.href);u.searchParams.set('lesson',copy.dataset.copyLesson);navigator.clipboard.writeText(u.href).then(()=>toast('تم نسخ رابط الدرس')).catch(()=>toast(u.href));return}const b=e.target.closest('[data-open-lesson]');if(!b)return;const x=publicLessons.find(v=>v.id===b.dataset.openLesson);if(!x)return;const modal=$('lessonDetailModal');const deepUrl=new URL(location.href);if(deepUrl.searchParams.get('lesson')!==x.id){deepUrl.searchParams.set('lesson',x.id);history.pushState({lesson:x.id},'',deepUrl);}document.title=x.title+' | النجاح';$('lessonDetailSubject').textContent=subjectName(x.subject_id);$('lessonDetailTitle').textContent=x.title;$('lessonDetailUnit').textContent=x.unit||'';$('lessonDetailBody').textContent=x.detailed_content||x.content||'لم يضف الشرح المفصل لهذا الدرس بعد.';const examples=Array.isArray(x.examples)?x.examples:[];const exercises=Array.isArray(x.exercises)?x.exercises:[];$('lessonDetailExamples').innerHTML=examples.length?examples.map((v,i)=>'<article class="border rounded-xl p-4"><b>مثال '+(i+1)+': '+esc(v.title||'تطبيق')+'</b><p class="text-sm mt-2 whitespace-pre-wrap">'+esc(v.prompt||'')+'</p><details class="mt-3"><summary class="cursor-pointer text-emerald-800 font-bold">عرض الحل خطوة بخطوة</summary><p class="text-sm leading-7 mt-2 whitespace-pre-wrap">'+esc(v.solution||'لا يتوفر تصحيح لهذا المثال بعد.')+'</p></details></article>').join(''):'<p class="text-sm muted">لم تُضف أمثلة محلولة لهذا الدرس بعد.</p>';$('lessonDetailExercises').innerHTML=exercises.length?exercises.map((v,i)=>'<article class="border rounded-xl p-4"><b>التمرين '+(i+1)+'</b><p class="text-sm mt-2 whitespace-pre-wrap">'+esc(v.prompt||'')+'</p>'+(Array.isArray(v.options)?'<div class="grid gap-2 mt-3">'+v.options.map((o,j)=>'<label class="flex items-center gap-2"><input type="radio" name="quiz-'+i+'" value="'+j+'"><span>'+esc(o)+'</span></label>').join('')+'</div><button type="button" class="btn soft text-xs mt-3" data-check-quiz="'+i+'">تحقق من الإجابة</button><p id="quiz-feedback-'+i+'" class="text-sm mt-2"></p>':'')+'<details class="mt-3"><summary class="cursor-pointer text-emerald-800 font-bold">عرض التصحيح النموذجي</summary><p class="text-sm leading-7 mt-2 whitespace-pre-wrap">'+esc(v.solution||'لا يتوفر تصحيح لهذا التمرين بعد.')+'</p></details></article>').join(''):'<p class="text-sm muted">لم تُضف تمرينات لهذا الدرس بعد.</p>';$('lessonDetailVideo').href=x.youtube_url||('https://www.youtube.com/results?search_query='+encodeURIComponent(x.title+' '+subjectName(x.subject_id)+' شرح السنة الرابعة متوسط الجزائر'));$('lessonVideoNote').textContent=x.youtube_url?'رابط فيديو محدد أضافه محرر المحتوى.':'هذه نتائج بحث على يوتيوب عن شروحات الدرس؛ لم يُعتمد فيديو بعينه بعد.';modal.classList.remove('hidden');modal.querySelector('#closeLessonDetail').focus()});$('markLessonComplete').onclick=async()=>{if(!user)return showAuth();const id=new URL(location.href).searchParams.get('lesson');if(!id)return;const found=await db.from('lesson_progress').select('id').eq('student_id',user.id).eq('lesson_id',id).maybeSingle();if(found.error)return toast(found.error.message);if(found.data)return toast('هذا الدرس مسجل ضمن إنجازاتك بالفعل');const saved=await db.from('lesson_progress').insert({student_id:user.id,lesson_id:id});toast(saved.error?.message||'أحسنت! سُجل إتمام الدرس ضمن تقدمك الدراسي')};
+$('accountBtn').onclick=()=>{if(!user)return showAuth();if(profile?.role==='super_admin'){history.pushState({},'','/admin/overview');window.dispatchEvent(new PopStateEvent('popstate'));return}if(['institution_admin','teacher'].includes(profile?.role))return openAdmin();toast('حسابك مسجل الدخول بالفعل.')};$('accountActionBtn').onclick=async()=>{const r=await db.auth.signOut();if(r.error)return toast(r.error.message);user=null;profile=null;await refreshAccount();toast('تم تسجيل الخروج')};$('chatLogin').onclick=showAuth;$('closeAuth').onclick=closeAuth;$('tabLogin').onclick=()=>setAuthMode('login');$('tabSignup').onclick=()=>setAuthMode('signup');$('sendMessage').onsubmit=sendMessage;$('createGroup').onsubmit=createGroup;$('joinGroup').onsubmit=joinGroup;$('reloadGroups').onclick=loadGroups;$('closeAdmin').onclick=()=>{if(profile?.role==='super_admin'){history.pushState({},'','/');window.dispatchEvent(new PopStateEvent('popstate'))}else $('adminModal').classList.add('hidden')};$('refreshAdmin').onclick=refreshAdmin;$('notifyBtn').onclick=()=>{$('notificationsModal').classList.remove('hidden');$('notificationsModal').classList.add('flex')};$('closeNotifications').onclick=()=>{$('notificationsModal').classList.add('hidden');$('notificationsModal').classList.remove('flex')};$('notificationList').addEventListener('click',async e=>{const b=e.target.closest('[data-notif]');if(!b)return;await db.from('user_notifications').update({is_read:true}).eq('id',b.dataset.notif);await loadNotifications()});$('groupList').addEventListener('click',e=>{const b=e.target.closest('[data-group]');if(b)openGroup(b.dataset.group)});$('messageFile').onchange=()=>{$('fileHint').textContent=$('messageFile').files[0]?.name||'الصور وملفات PDF، بحد أقصى 10 ميغابايت.'};$('lessonSearch').oninput=()=>{const q=$('lessonSearch').value.toLowerCase();document.querySelectorAll('#lessonList article').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(q))};$('existingLessonId').addEventListener('change',()=>{const x=publicLessons.find(v=>v.id===$('existingLessonId').value);const form=$('lessonForm');if(!x){form.reset();return}form.elements.title.value=x.title||'';form.elements.subject_id.value=x.subject_id||'';form.elements.unit.value=x.unit||'';form.elements.term.value=x.term||'غير محدد';form.elements.lesson_order.value=x.lesson_order||0;form.elements.content.value=x.content||'';form.elements.detailed_content.value=x.detailed_content||'';form.elements.examples.value=JSON.stringify(x.examples||[],null,2);form.elements.exercises.value=JSON.stringify(x.exercises||[],null,2);form.elements.youtube_url.value=x.youtube_url||'';form.elements.publish.checked=!!x.is_published});$('lessonList').addEventListener('click',e=>{const copy=e.target.closest('[data-copy-lesson]');if(copy){const u=new URL(location.href);u.searchParams.set('lesson',copy.dataset.copyLesson);navigator.clipboard.writeText(u.href).then(()=>toast('تم نسخ رابط الدرس')).catch(()=>toast(u.href));return}const b=e.target.closest('[data-open-lesson]');if(!b)return;const x=publicLessons.find(v=>v.id===b.dataset.openLesson);if(!x)return;const modal=$('lessonDetailModal');const deepUrl=new URL(location.href);if(deepUrl.searchParams.get('lesson')!==x.id){deepUrl.searchParams.set('lesson',x.id);history.pushState({lesson:x.id},'',deepUrl);}document.title=x.title+' | النجاح';$('lessonDetailSubject').textContent=subjectName(x.subject_id);$('lessonDetailTitle').textContent=x.title;$('lessonDetailUnit').textContent=x.unit||'';$('lessonDetailBody').textContent=x.detailed_content||x.content||'لم يضف الشرح المفصل لهذا الدرس بعد.';const examples=Array.isArray(x.examples)?x.examples:[];const exercises=Array.isArray(x.exercises)?x.exercises:[];$('lessonDetailExamples').innerHTML=examples.length?examples.map((v,i)=>'<article class="border rounded-xl p-4"><b>مثال '+(i+1)+': '+esc(v.title||'تطبيق')+'</b><p class="text-sm mt-2 whitespace-pre-wrap">'+esc(v.prompt||'')+'</p><details class="mt-3"><summary class="cursor-pointer text-emerald-800 font-bold">عرض الحل خطوة بخطوة</summary><p class="text-sm leading-7 mt-2 whitespace-pre-wrap">'+esc(v.solution||'لا يتوفر تصحيح لهذا المثال بعد.')+'</p></details></article>').join(''):'<p class="text-sm muted">لم تُضف أمثلة محلولة لهذا الدرس بعد.</p>';$('lessonDetailExercises').innerHTML=exercises.length?exercises.map((v,i)=>'<article class="border rounded-xl p-4"><b>التمرين '+(i+1)+'</b><p class="text-sm mt-2 whitespace-pre-wrap">'+esc(v.prompt||'')+'</p>'+(Array.isArray(v.options)?'<div class="grid gap-2 mt-3">'+v.options.map((o,j)=>'<label class="flex items-center gap-2"><input type="radio" name="quiz-'+i+'" value="'+j+'"><span>'+esc(o)+'</span></label>').join('')+'</div><button type="button" class="btn soft text-xs mt-3" data-check-quiz="'+i+'">تحقق من الإجابة</button><p id="quiz-feedback-'+i+'" class="text-sm mt-2"></p>':'')+'<details class="mt-3"><summary class="cursor-pointer text-emerald-800 font-bold">عرض التصحيح النموذجي</summary><p class="text-sm leading-7 mt-2 whitespace-pre-wrap">'+esc(v.solution||'لا يتوفر تصحيح لهذا التمرين بعد.')+'</p></details></article>').join(''):'<p class="text-sm muted">لم تُضف تمرينات لهذا الدرس بعد.</p>';$('lessonDetailVideo').href=x.youtube_url||('https://www.youtube.com/results?search_query='+encodeURIComponent(x.title+' '+subjectName(x.subject_id)+' شرح السنة الرابعة متوسط الجزائر'));$('lessonVideoNote').textContent=x.youtube_url?'رابط فيديو محدد أضافه محرر المحتوى.':'هذه نتائج بحث على يوتيوب عن شروحات الدرس؛ لم يُعتمد فيديو بعينه بعد.';modal.classList.remove('hidden');modal.querySelector('#closeLessonDetail').focus()});$('markLessonComplete').onclick=async()=>{if(!user)return showAuth();const id=new URL(location.href).searchParams.get('lesson');if(!id)return;const found=await db.from('lesson_progress').select('id').eq('student_id',user.id).eq('lesson_id',id).maybeSingle();if(found.error)return toast(found.error.message);if(found.data)return toast('هذا الدرس مسجل ضمن إنجازاتك بالفعل');const saved=await db.from('lesson_progress').insert({student_id:user.id,lesson_id:id});toast(saved.error?.message||'أحسنت! سُجل إتمام الدرس ضمن تقدمك الدراسي')};
 $('lessonDetailExercises').addEventListener('click',e=>{const b=e.target.closest('[data-check-quiz]');if(!b)return;const index=Number(b.dataset.checkQuiz),id=new URL(location.href).searchParams.get('lesson'),lesson=publicLessons.find(x=>x.id===id),exercise=lesson?.exercises?.[index],selected=document.querySelector('input[name="quiz-'+index+'"]:checked'),feedback=$('quiz-feedback-'+index);if(!selected)return toast('اختر إجابة أولا');const ok=Number(selected.value)===Number(exercise?.answer);feedback.textContent=ok?'إجابة صحيحة، أحسنت!':'ليست الإجابة الصحيحة؛ راجع التصحيح وحاول مرة أخرى.';feedback.className='text-sm mt-2 '+(ok?'text-emerald-700':'text-rose-700')});
 $('closeLessonDetail').onclick=()=>{ $('lessonDetailModal').classList.add('hidden');const u=new URL(location.href);u.searchParams.delete('lesson');history.replaceState({},'',u);document.title='النجاح | المنصة التعليمية الجزائرية'};$('lessonDetailModal').addEventListener('click',e=>{if(e.target===$('lessonDetailModal'))$('lessonDetailModal').classList.add('hidden')});document.addEventListener('keydown',e=>{if(e.key==='Escape')$('lessonDetailModal').classList.add('hidden')});
 db.auth.onAuthStateChange((_event,session)=>{user=session?.user||null;if(!user){profile=null;canUsePersonalAI=false;}window.setTimeout(()=>{refreshAccount().catch(error=>{console.error('Account refresh failed after auth event:',error);$('accountBtn').textContent=user?'تعذر تحميل الحساب · إعادة المحاولة':'دخول / حساب جديد';toast('تم تحديث جلسة الدخول، لكن تعذر تحميل بيانات الحساب: '+(error.message||'خطأ غير معروف'))})},0)});
@@ -348,7 +348,8 @@ scanPasswordFields();new MutationObserver(records=>records.forEach(r=>r.addedNod
 document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle');if(!b)return;const input=b.parentElement.querySelector('input');if(!input)return;const show=input.type==='password';input.type=show?'text':'password';b.setAttribute('aria-pressed',String(show));b.setAttribute('aria-label',show?'إخفاء كلمة المرور':'إظهار كلمة المرور');b.textContent=show?'◌':'◉';input.focus()});
 
 
-/* Alnajaah navigation: public pages and super-admin workspace pages. */
+
+/* Alnajaah navigation: public pages and embedded super-admin workspace. */
 (()=>{
  const pageRoutes={
   '/':{selector:'main > section.hero',title:'النجاح | الرئيسية'},
@@ -359,29 +360,24 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
   '/assistant':{selector:'#aiTutor',title:'مساعد النجاح | النجاح'}
  };
  const adminRoutes={
-  '/admin/overview':{title:'الإحصاءات | لوحة المسؤول الأعلى',direct:['adminOverview'],forms:[]},
-  '/admin/conversations':{title:'محادثات المستخدمين | لوحة المسؤول الأعلى',direct:['adminOverview'],forms:[],conversations:true},
-  '/admin/institutions':{title:'المؤسسات | لوحة المسؤول الأعلى',direct:['formsGrid'],forms:['institutionForm']},
-  '/admin/lessons':{title:'إدارة الدروس | لوحة المسؤول الأعلى',direct:['formsGrid','lessonAdminPanel'],forms:['lessonForm']},
-  '/admin/exams':{title:'إدارة الامتحانات | لوحة المسؤول الأعلى',direct:['formsGrid'],forms:['examForm']},
-  '/admin/announcements':{title:'الإعلانات | لوحة المسؤول الأعلى',direct:['formsGrid'],forms:['newsForm']},
-  '/admin/models':{title:'النماذج الذكية | لوحة المسؤول الأعلى',direct:['aiAdminPanel'],forms:[]},
-  '/admin/users':{title:'المستخدمون والصلاحيات | لوحة المسؤول الأعلى',direct:['usersCard'],forms:[]},
-  '/admin/groups':{title:'الأقسام | لوحة المسؤول الأعلى',direct:['adminGroupPanel'],forms:[]}
+  '/admin/overview':{title:'الإحصاءات | لوحة المسؤول الأعلى',ids:['adminOverview']},
+  '/admin/conversations':{title:'محادثات المستخدمين | لوحة المسؤول الأعلى',ids:['adminOverview'],conversations:true},
+  '/admin/institutions':{title:'المؤسسات | لوحة المسؤول الأعلى',ids:['institutionForm']},
+  '/admin/lessons':{title:'إدارة الدروس | لوحة المسؤول الأعلى',ids:['lessonForm','lessonAdminPanel']},
+  '/admin/exams':{title:'إدارة الامتحانات | لوحة المسؤول الأعلى',ids:['examForm']},
+  '/admin/announcements':{title:'الإعلانات | لوحة المسؤول الأعلى',ids:['newsForm']},
+  '/admin/models':{title:'النماذج الذكية | لوحة المسؤول الأعلى',ids:['aiAdminPanel']},
+  '/admin/users':{title:'المستخدمون والصلاحيات | لوحة المسؤول الأعلى',ids:['adminUsers']},
+  '/admin/groups':{title:'الأقسام | لوحة المسؤول الأعلى',ids:['adminGroupPanel']}
  };
  const adminJumpRoutes={
-  adminOverview:'/admin/overview',
-  adminConversationMetrics:'/admin/conversations',
-  institutionForm:'/admin/institutions',
-  lessonAdminPanel:'/admin/lessons',
-  examForm:'/admin/exams',
-  newsForm:'/admin/announcements',
-  aiAdminPanel:'/admin/models',
-  adminUsers:'/admin/users',
-  adminGroupPanel:'/admin/groups'
+  adminOverview:'/admin/overview',adminConversationMetrics:'/admin/conversations',
+  institutionForm:'/admin/institutions',lessonAdminPanel:'/admin/lessons',
+  examForm:'/admin/exams',newsForm:'/admin/announcements',aiAdminPanel:'/admin/models',
+  adminUsers:'/admin/users',adminGroupPanel:'/admin/groups'
  };
  const style=document.createElement('style');
- style.textContent='main>section[hidden]{display:none!important} body[data-role="super_admin"] main>section.hero[hidden]{display:none!important} body[data-role="super_admin"] main>section.hero:not([hidden]){display:block!important} .admin-route-hidden{display:none!important} .navbtn[aria-current="page"],.quick-link[aria-current="page"],#adminQuickNav a[aria-current="page"]{outline:2px solid #8fb8ff;outline-offset:1px}';
+ style.textContent='main>section[hidden]{display:none!important} #adminModal[hidden],#adminModal.hidden{display:none!important} .admin-route-hidden{display:none!important} .admin-quick-nav{top:76px!important} .navbtn[aria-current="page"],.quick-link[aria-current="page"],#adminQuickNav a[aria-current="page"]{outline:2px solid #8fb8ff;outline-offset:1px} .platform-quickbar{margin-top:20px;background:transparent;border:0;box-shadow:none;padding:0} .quickbar-inner{display:flex;justify-content:flex-start;flex-wrap:wrap;gap:10px;padding:0} .quick-link{background:#fff;color:#0b477e;border:1px solid #dbeafe;border-radius:12px;padding:12px 20px;font-weight:800} .quick-link.ai-link{background:#eaf2ff;color:#1556a7}';
  document.head.append(style);
  document.querySelectorAll('#adminQuickNav [data-admin-jump]').forEach(button=>{
   const path=adminJumpRoutes[button.dataset.adminJump];if(!path)return;
@@ -389,69 +385,61 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
  });
  const hrefRoutes={'#':'/','#lessons':'/lessons','#exams':'/exams','#news':'/announcements','#chat':'/classroom','#aiTutor':'/assistant'};
  document.querySelectorAll('a[href]').forEach(a=>{
-  const old=a.getAttribute('href');
-  if(!(old in hrefRoutes)||a.id==='lessonDetailVideo')return;
+  const old=a.getAttribute('href');if(!(old in hrefRoutes)||a.id==='lessonDetailVideo')return;
   a.dataset.pageLink=hrefRoutes[old];a.setAttribute('href',hrefRoutes[old]);
  });
+ function topChild(node,root){let current=node;while(current?.parentElement&&current.parentElement!==root)current=current.parentElement;return current?.parentElement===root?current:null}
  function showAdminPage(path){
-  const config=adminRoutes[path],modal=$('adminModal');if(!config||!modal)return;
-  const wrapper=modal.querySelector('.max-w-6xl');if(!wrapper)return;
+  const config=adminRoutes[path],workspace=$('adminModal');if(!config||!workspace)return;
+  const wrapper=workspace.querySelector('.admin-workspace');if(!wrapper)return;
   const header=wrapper.firstElementChild,nav=$('adminQuickNav');
-  const formsGrid=$('institutionForm')?.parentElement;
-  const usersCard=$('adminUsers')?.parentElement;
-  const directRefs={adminOverview:$('adminOverview'),formsGrid,lessonAdminPanel:$('lessonAdminPanel'),aiAdminPanel:$('aiAdminPanel'),usersCard,adminGroupPanel:$('adminGroupPanel')};
+  const targets=new Set(config.ids.map(id=>topChild($(id),wrapper)).filter(Boolean));
   [...wrapper.children].forEach(child=>{
-   const keep=child===header||child===nav||config.direct.some(key=>directRefs[key]===child);
-   child.classList.toggle('admin-route-hidden',!keep);
+   child.classList.toggle('admin-route-hidden',child!==header&&child!==nav&&!targets.has(child));
   });
   ['institutionForm','lessonForm','examForm','newsForm'].forEach(id=>{
-   $(id)?.classList.toggle('admin-route-hidden',!config.forms.includes(id));
+   const form=$(id);if(form)form.classList.toggle('admin-route-hidden',!config.ids.includes(id));
   });
-  const overview=$('adminOverview');
   const conversationOnly=config.conversations===true;
-  const nested=[
-   $('adminMetricCards'),
-   $('adminUserMetrics')?.parentElement,
-   $('adminModelMetrics')?.parentElement,
-   $('adminRoleUserPanel'),
-   $('adminSelectedUserDetail')
-  ];
-  nested.forEach(el=>el?.classList.toggle('admin-route-hidden',conversationOnly));
-  if(overview&&conversationOnly){
-   $('adminConversationMetrics')?.parentElement?.classList.remove('admin-route-hidden');
+  ['adminMetricCards','adminUserMetrics','adminModelMetrics','adminRoleUserPanel','adminSelectedUserDetail'].forEach(id=>{
+   const node=$(id);if(node)node.classList.toggle('admin-route-hidden',conversationOnly);
+  });
+  if(conversationOnly){
+   $('adminConversationMetrics')?.classList.remove('admin-route-hidden');
+   $('adminConversationDetail')?.classList.remove('admin-route-hidden');
+  }else{
+   $('adminConversationMetrics')?.classList.remove('admin-route-hidden');
    $('adminConversationDetail')?.classList.remove('admin-route-hidden');
   }
-  modal.classList.remove('hidden');modal.classList.add('flex');modal.scrollTop=0;
-  document.title=config.title;document.body.dataset.page=path;
+  workspace.classList.remove('hidden');
+  document.querySelectorAll('main > section').forEach(section=>{section.hidden=section!==workspace});
   document.querySelectorAll('a[data-admin-page-link]').forEach(a=>{
    if(a.dataset.adminPageLink===path)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   });
+  document.title=config.title;document.body.dataset.page=path;
   window.scrollTo({top:0,left:0,behavior:'auto'});
  }
  function renderRoute(){
   let path=location.pathname.replace(/\/+$/,'')||'/';
   if(path==='/admin'){history.replaceState({},'','/admin/overview');path='/admin/overview'}
   if(adminRoutes[path]){
-   document.querySelectorAll('main > section').forEach(section=>{section.hidden=true});
-   document.body.dataset.page=path;
    document.querySelectorAll('a[data-page-link]').forEach(a=>a.removeAttribute('aria-current'));
-   if(!authReady)return;
+   if(!authReady){document.querySelectorAll('main > section').forEach(s=>s.hidden=true);return}
    if(profile?.role!=='super_admin'){
-    history.replaceState({},'','/');
-    if(user)toast('هذه الصفحات مخصصة للمسؤول الأعلى.');
-    renderRoute();return;
+    history.replaceState({},'','/');if(user)toast('هذه الصفحات مخصصة للمسؤول الأعلى.');renderRoute();return;
    }
-   if($('adminModal')?.classList.contains('hidden')){
+   if($('adminModal').classList.contains('hidden')){
+    $('adminModal').classList.remove('hidden');
     openAdmin().then(()=>showAdminPage(path)).catch(error=>toast(error.message||'تعذر فتح لوحة الإدارة.'));
    }else showAdminPage(path);
+   document.querySelectorAll('a[data-page-link]').forEach(a=>a.removeAttribute('aria-current'));
+   document.querySelectorAll('a[data-admin-page-link]').forEach(a=>{if(a.dataset.adminPageLink===path)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
    return;
   }
-  if($('adminModal')&&!$('adminModal').classList.contains('hidden')){
-   $('adminModal').classList.add('hidden');$('adminModal').classList.remove('flex');
-  }
+  $('adminModal')?.classList.add('hidden');
   const route=pageRoutes[path]||pageRoutes['/'];
   document.querySelectorAll('main > section').forEach(section=>{
-   section.hidden=path==='/'?false:section!==document.querySelector(route.selector);
+   section.hidden=path==='/'?section!==document.querySelector(route.selector):section!==document.querySelector(route.selector);
   });
   document.querySelectorAll('a[data-page-link]').forEach(a=>{
    if(a.dataset.pageLink===path)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
@@ -475,5 +463,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
  window.addEventListener('alnajaah:account-ready',renderRoute);
  renderRoute();
 })();
+
 
 })();
