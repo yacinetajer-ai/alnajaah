@@ -464,7 +464,8 @@ test('published lessons still render when the exams endpoint is unavailable', as
     body: JSON.stringify({ message: 'temporary exam endpoint failure' })
   }));
   await page.goto('/');
-  await expect(page.locator('#lessonList article').first()).toBeVisible();
+  await expect(page.locator('#lessonList article')).toHaveCount(79);
+  await page.locator('#platformQuickBar a[href="/exams"]').click();
   await expect(page.locator('#examList [role="alert"]')).toContainText('تعذر تحميل الامتحانات');
   await expect(page.locator('#examArchiveList section').first()).toBeVisible();
 });
@@ -472,7 +473,7 @@ test('published lessons still render when the exams endpoint is unavailable', as
 test('AI question composer stays sticky and the workspace adapts to phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockPublicSupabase(page);
-  await page.goto('/');
+  await page.goto('/assistant');
   await expect(page.locator('#aiChatForm')).toBeVisible();
   const styles = await page.evaluate(() => ({
     composer: getComputedStyle(document.querySelector('#aiChatForm')).position,
