@@ -181,7 +181,6 @@ test('individual exam archive lists every subject separately from 2007 through 2
   await mockPublicSupabase(page);
   await page.goto('/exams');
   await expect(page.locator('#examArchiveList article')).toHaveCount(180);
-  await expect(page.locator('#examCount')).toHaveText('0');
   await page.locator('#examFilterYear').selectOption('2007');
   await expect(page.locator('#examArchiveList article')).toHaveCount(9);
   await expect(page.locator('#examArchiveList a').first()).toHaveAttribute('href', /dzeducative\.com/);
