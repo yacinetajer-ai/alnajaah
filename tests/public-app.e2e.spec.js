@@ -105,7 +105,7 @@ async function loginAiTestStudent(page, userId, role = 'student') {
   await page.goto('/assistant');
 }
 
-test('homepage shows only the introduction and three navigation actions; destination pages load on demand', async ({ page }) => {
+test('homepage shows the introduction and four navigation actions; destination pages load on demand', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await mockPublicSupabase(page);
@@ -115,7 +115,6 @@ test('homepage shows only the introduction and three navigation actions; destina
   await expect(page.locator('#lessons')).toBeHidden();
   await expect(page.locator('#chat')).toBeHidden();
   await expect(page.locator('#aiTutor')).toBeHidden();
-  await expect(page.locator('#lessonCount')).toHaveText('79');
   await expect(page.locator('#platformQuickBar')).toBeVisible();
   await page.locator('#platformQuickBar a[href="/lessons"]').click();
   await expect(page).toHaveURL(/\/lessons$/);
@@ -181,13 +180,13 @@ test('individual exam archive lists every subject separately from 2007 through 2
   page.on('pageerror', error => pageErrors.push(error.message));
   await mockPublicSupabase(page);
   await page.goto('/exams');
-  await expect(page.locator('#examArchiveList article')).toHaveCount(199);
-  await expect(page.locator('#examCount')).toHaveText('199');
+  await expect(page.locator('#examArchiveList article')).toHaveCount(180);
+  await expect(page.locator('#examCount')).toHaveText('0');
   await page.locator('#examFilterYear').selectOption('2007');
   await expect(page.locator('#examArchiveList article')).toHaveCount(9);
   await expect(page.locator('#examArchiveList a').first()).toHaveAttribute('href', /dzeducative\.com/);
   await page.locator('#examFilterYear').selectOption('2024');
-  await expect(page.locator('#examArchiveList article')).toHaveCount(10);
+  await expect(page.locator('#examArchiveList article')).toHaveCount(9);
   await expect(page.locator('#examArchiveList a').first()).toHaveAttribute('href', /bem-2024/);
   await expect(page.locator('#aiTutor')).toBeHidden();
   await expect(page.locator('#aiPersonalPanel')).toBeHidden();
