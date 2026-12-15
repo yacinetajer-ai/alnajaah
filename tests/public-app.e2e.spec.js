@@ -89,6 +89,11 @@ async function loginAiTestStudent(page, userId, role = 'student') {
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
   });
+  await page.route('**/functions/v1/ai-gateway', async route => {
+    const payload = route.request().postDataJSON() || {};
+    if (payload.operation === 'list') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, providers: [] }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, content: 'إجابة افتراضية للاختبار.' }) });
+  });
   await page.route('**/auth/v1/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user }) }));
   await page.goto('/');
   await page.locator('#accountBtn').click();
