@@ -484,3 +484,19 @@ test('AI question composer stays sticky and the workspace adapts to phone width'
   expect(styles.workspace).toBe('flex');
   expect(styles.pageWidth).toBeLessThanOrEqual(390);
 });
+
+
+test('super-admin dashboard remains usable without horizontal overflow on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginAiTestStudent(page, '99999999-9999-4999-8999-999999999999', 'super_admin');
+  await page.goto('/');
+  await page.locator('#accountBtn').click();
+  await expect(page.locator('#adminModal')).toBeVisible();
+  const layout = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth,
+    nav: getComputedStyle(document.querySelector('#adminQuickNav')).overflowX
+  }));
+  expect(layout.document).toBeLessThanOrEqual(layout.viewport);
+  expect(layout.nav).toBe('auto');
+});
