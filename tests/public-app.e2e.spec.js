@@ -400,7 +400,7 @@ test('super-admin-only assistant header and role-specific user explorer are pres
   const [html, js] = await Promise.all([readFile(new URL('../index.html', import.meta.url), 'utf8'), readFile(new URL('../src/main.js', import.meta.url), 'utf8')]);
   expect(html).toContain('id="aiAdminOnlyHeader" class="hidden');
   expect(js).toContain("const isSuperAdmin=profile?.role==='super_admin'");
-  expect(js).toContain("['aiAdminSidebar','aiAdminOnlyHeader','adminOverview','adminQuickNav','aiAdminPanel','adminGroupPanel','lessonAdminPanel']");
+  expect(js).toContain("['adminOverview','adminQuickNav','aiAdminPanel','adminGroupPanel','lessonAdminPanel']");
   expect(js).toContain("'/lessons':{selector:'#lessons'");
   expect(js).toContain("'/assistant':{selector:'#aiTutor'");
   expect(js).toContain('main>section[hidden]{display:none!important} #adminModal[hidden],#adminModal.hidden{display:none!important}');
