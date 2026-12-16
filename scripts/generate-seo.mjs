@@ -59,7 +59,7 @@ for (const subject of subjects) {
       (exercises.length?'<h2>تمارين وتطبيقات</h2>'+exercises.map(e=>'<article><p>'+esc(e.prompt||'')+'</p>'+(e.solution?'<p><b>الحل:</b> '+esc(e.solution)+'</p>':'')+'</article>').join(''):'')+
       (lesson.youtube_url&&/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(lesson.youtube_url)?'<p><a rel="nofollow noopener" href="'+esc(lesson.youtube_url)+'">فيديو شرح الدرس</a></p>':'')+
       '<p><a href="'+path+'">العودة إلى دروس '+esc(subject.name)+'</a></p>';
-    await writePage(lessonPath.slice(1),page({title:lesson.title+' | '+subject.name+' | السنة الرابعة متوسط - النجاح',description:detail.slice(0,155),path:lessonPath,body,structured:{'@context':'https://schema.org','@type':'LearningResource',name:lesson.title,description:detail.slice(0,300),learningResourceType:'درس تعليمي',educationalLevel:'السنة الرابعة متوسط',inLanguage:'ar-DZ',url:ORIGIN+lessonPath,about:subject.name}}));
+    await writePage(lessonPath.slice(1),page({title:lesson.title+' | '+subject.name+' | السنة الرابعة متوسط - النجاح',description:detail.slice(0,155),path:lessonPath,body,structured:{'@context':'https://schema.org','@graph':[{'@type':'LearningResource',name:lesson.title,description:detail.slice(0,300),learningResourceType:'درس تعليمي',educationalLevel:'السنة الرابعة متوسط',inLanguage:'ar-DZ',url:ORIGIN+lessonPath,about:subject.name},{'@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'الرئيسية',item:ORIGIN+'/'},{'@type':'ListItem',position:2,name:'الدروس',item:ORIGIN+'/lessons'},{'@type':'ListItem',position:3,name:subject.name,item:ORIGIN+path},{'@type':'ListItem',position:4,name:lesson.title,item:ORIGIN+lessonPath}]}]}}));
     addUrl(lessonPath); lessonPages++;
   }
 }
