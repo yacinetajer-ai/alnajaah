@@ -1,14 +1,14 @@
 const ORIGIN = 'https://alnajaah.vercel.app';
 const SUPABASE_URL = 'https://znmlvcgtjnafnzditbhn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_p8QetbIsUsedUl8QYJjjaA_u0JeBjK-';
-const slug = value => String(value ?? '').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[^\\p{L}\\p{N}]+/gu,'-').replace(/^-|-$/g,'').slice(0,70) || 'lesson';
+const slug = value => String(value ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'').slice(0,70) || 'lesson';
 const subjectSlug = subject => slug(subject.code || subject.name);
 const xmlEscape = value => String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
 async function read(table, query) {
   const response = await fetch(SUPABASE_URL + '/rest/v1/' + table + '?' + query, {
     headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
   });
-  if (!response.ok) throw new Error('Supabase '+table+' returned HTTP '+response.status);
+  if (!response.ok) throw new Error('Supabase ' + table + ' returned HTTP ' + response.status);
   return response.json();
 }
 export default async function handler(req, res) {
@@ -38,14 +38,14 @@ export default async function handler(req, res) {
     let examCount=0;
     for (const exam of exams) {
       const files=[...(exam.image_paths||[]),...(exam.solution_paths||[])];
-      if (!files.some(p=>typeof p==='string'&&!/^https?:\\/\\//i.test(p)&&/\\.pdf$/i.test(p))) continue;
+      if (!files.some(p=>typeof p==='string'&&!p.startsWith('http://')&&!p.startsWith('https://')&&p.toLowerCase().endsWith('.pdf'))) continue;
       const subject=subjectMap.get(exam.subject_id); if(!subject) continue;
       add('/exams/bem/'+exam.year+'/'+subjectSlug(subject)+'/'+exam.id,exam.created_at);
       examCount++;
     }
-    const body='<?xml version="1.0" encoding="UTF-8"?>\\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n'+
-      [...urls].map(([path,date])=>'  <url><loc>'+xmlEscape(ORIGIN+path)+'</loc>'+(date?'<lastmod>'+xmlEscape(date)+'</lastmod>':'')+'<changefreq>weekly</changefreq></url>').join('\\n')+
-      '\\n</urlset>\\n';
+    const body='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+
+      [...urls].map(([path,date])=>'  <url><loc>'+xmlEscape(ORIGIN+path)+'</loc>'+(date?'<lastmod>'+xmlEscape(date)+'</lastmod>':'')+'<changefreq>weekly</changefreq></url>').join('\n')+
+      '\n</urlset>\n';
     res.statusCode=200;
     res.end(body);
     console.info('sitemap served', {urls:urls.size,lessonPages:lessonCount,examPdfPages:examCount});
