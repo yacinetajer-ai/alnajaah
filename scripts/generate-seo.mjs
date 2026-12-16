@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-const ORIGIN = 'https://alnajaah.vercel.app';
+const ORIGIN = 'https://alnajaah-git.vercel.app';
 const SUPABASE_URL = 'https://znmlvcgtjnafnzditbhn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_p8QetbIsUsedUl8QYJjjaA_u0JeBjK-';
 const OUT = 'dist';
