@@ -469,19 +469,43 @@ test('published lessons still render when the exams endpoint is unavailable', as
   await expect(page.locator('#examArchiveList section').first()).toBeVisible();
 });
 
-test('AI question composer stays sticky and the workspace adapts to phone width', async ({ page }) => {
+test('AI composer remains visible while only the message history scrolls on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockPublicSupabase(page);
   await page.goto('/assistant');
   await expect(page.locator('#aiChatForm')).toBeVisible();
-  const styles = await page.evaluate(() => ({
-    composer: getComputedStyle(document.querySelector('#aiChatForm')).position,
-    workspace: getComputedStyle(document.querySelector('.ai-workspace')).display,
-    pageWidth: document.documentElement.scrollWidth
+  const before = await page.evaluate(() => {
+    const messages = document.querySelector('#aiMessages');
+    messages.innerHTML = Array.from({ length: 35 }, (_, i) => '<p>رسالة اختبار طويلة رقم ' + i + ' لقياس مساحة المحادثة.</p>').join('');
+    messages.scrollTop = 0;
+    const form = document.querySelector('#aiChatForm').getBoundingClientRect();
+    return { top: form.top, bottom: form.bottom, viewport: innerHeight, messageOverflow: getComputedStyle(messages).overflowY, messageHeight: messages.clientHeight, messageScroll: messages.scrollHeight, pageWidth: document.documentElement.scrollWidth };
+  });
+  await page.locator('#aiMessages').evaluate(el => { el.scrollTop = el.scrollHeight; });
+  const after = await page.evaluate(() => {
+    const form = document.querySelector('#aiChatForm').getBoundingClientRect();
+    return { top: form.top, bottom: form.bottom, pageY: scrollY };
+  });
+  expect(before.messageOverflow).toBe('auto');
+  expect(before.messageScroll).toBeGreaterThan(before.messageHeight);
+  expect(before.bottom).toBeLessThanOrEqual(before.viewport);
+  expect(Math.abs(after.top - before.top)).toBeLessThanOrEqual(2);
+  expect(after.pageY).toBe(0);
+  expect(before.pageWidth).toBeLessThanOrEqual(390);
+});
+
+test('model quota usage is located in model management, not statistics', async ({ page }) => {
+  await loginAiTestStudent(page, '88888888-8888-4888-8888-888888888888', 'super_admin');
+  await page.locator('#accountBtn').click();
+  await expect(page.locator('#adminModal')).toBeVisible();
+  const placement = await page.evaluate(() => ({
+    modelPanelContains: !!document.querySelector('#aiAdminPanel #adminModelMetrics'),
+    statisticsContains: !!document.querySelector('#adminOverview #adminModelMetrics'),
+    heading: document.querySelector('#aiAdminPanel #adminModelMetrics')?.previousElementSibling?.textContent || ''
   }));
-  expect(styles.composer).toBe('sticky');
-  expect(styles.workspace).toBe('flex');
-  expect(styles.pageWidth).toBeLessThanOrEqual(390);
+  expect(placement.modelPanelContains).toBeTruthy();
+  expect(placement.statisticsContains).toBeFalsy();
+  expect(placement.heading).toContain('استهلاك النماذج وإعادة ضبط الحصص');
 });
 
 
