@@ -188,6 +188,28 @@ test('BEM archive exposes only platform-hosted PDF files, never external platfor
   expect(pageErrors).toEqual([]);
 });
 
+test('BEM PDF cards link only to files stored in the platform bucket', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.route('**/rest/v1/exam_papers**', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{
+      id: 'bem-2025-math',
+      title: 'امتحان الرياضيات 2025',
+      subject_id: subjects[1].id,
+      year: 2025,
+      exam_type: 'BEM',
+      image_paths: ['papers/bem/2025/math.pdf', 'https://external.example/paper.pdf'],
+      solution_paths: ['solutions/bem/2025/math.pdf'],
+      is_published: true
+    }])
+  }));
+  await page.goto('/exams');
+  await expect(page.locator('#examList')).toContainText('امتحان الرياضيات 2025');
+  await expect(page.locator('#examList a[href*="/storage/v1/object/public/learning-assets/"]')).toHaveCount(2);
+  await expect(page.locator('#examList a[href*="external.example"]')).toHaveCount(0);
+});
+
 test('AI history opens as an overlay drawer and chat fills the phone viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockPublicSupabase(page);
