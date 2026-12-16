@@ -354,6 +354,7 @@ test('AI conversations are saved, can be reopened, and new chats are independent
   await page.locator('#aiSendBtn').click();
   await expect(page.locator('#aiMessages')).toContainText('إجابة محفوظة للاختبار.');
   await expect(page.locator('#aiHistoryList .ai-history-row')).toHaveCount(1);
+  await page.locator('#aiHistoryToggle').click();
   await page.locator('#aiNewConversation').click();
   await expect(page.locator('#aiMessages')).toContainText('مرحبًا بك');
   await page.locator('#aiHistoryList [data-ai-history]').first().click();
