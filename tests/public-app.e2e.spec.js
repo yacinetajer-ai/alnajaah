@@ -486,7 +486,8 @@ test('published lessons still render when the exams endpoint is unavailable', as
   await expect(page.locator('#lessonList article')).toHaveCount(79);
   await page.locator('#platformQuickBar a[href="/exams"]').click();
   await expect(page.locator('#examList [role="alert"]')).toContainText('تعذر تحميل الامتحانات');
-  await expect(page.locator('#examArchiveList section').first()).toBeVisible();
+  await expect(page.locator('#examList')).toContainText('تعذر تحميل الامتحانات');
+  await expect(page.locator('#exams a[href^="http"]')).toHaveCount(0);
 });
 
 test('AI composer remains visible while only the message history scrolls on a phone', async ({ page }) => {
