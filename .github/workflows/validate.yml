@@ -43,6 +43,7 @@ jobs:
           test -s dist/terms/index.html
           test "$(find dist/lessons -mindepth 2 -name index.html | wc -l)" -gt 0
           node --check api/sitemap.js
+          node --check api/exam-pdf.js
           node --check scripts/generate-seo.mjs
       - name: Package source for independent review
         run: zip -r alnajaah-source-review.zip . -x '.git/*' '.vercel/*' 'node_modules/*' 'dist/*' '.env*'
