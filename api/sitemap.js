@@ -40,7 +40,8 @@ export default async function handler(req, res) {
       const files=[...(exam.image_paths||[]),...(exam.solution_paths||[])];
       if (!files.some(p=>typeof p==='string'&&!p.startsWith('http://')&&!p.startsWith('https://')&&p.toLowerCase().endsWith('.pdf'))) continue;
       const subject=subjectMap.get(exam.subject_id); if(!subject) continue;
-      add('/exams/bem/'+exam.year+'/'+subjectSlug(subject)+'/'+exam.id,exam.created_at);
+      const examType=String(exam.exam_type||'BEM')==='BEM'?'bem':'term-exams';
+      add('/exams/'+examType+'/'+exam.year+'/'+subjectSlug(subject)+'/'+exam.id,exam.created_at);
       examCount++;
     }
     if (examCount) add('/exams');
