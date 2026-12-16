@@ -16,7 +16,8 @@ test('dynamic sitemap includes public subject and lesson pages and only internal
       ],
       exam_papers: [
         { id:'exam-1', subject_id:'subject-1', year:2025, title:'امتحان PDF', image_paths:['bem/2025/math.pdf'], solution_paths:[], is_published:true, created_at:'2025-06-01T00:00:00Z' },
-        { id:'exam-2', subject_id:'subject-1', year:2024, title:'رابط خارجي', image_paths:['https://example.com/paper.pdf'], solution_paths:[], is_published:true }
+        { id:'exam-2', subject_id:'subject-1', year:2024, title:'رابط خارجي', image_paths:['https://example.com/paper.pdf'], solution_paths:[], is_published:true },
+        { id:'exam-3', subject_id:'subject-1', year:2024, title:'امتحان فصلي', exam_type:'term', image_paths:['papers/term/2024/math.pdf'], solution_paths:[], is_published:true, created_at:'2024-03-01T00:00:00Z' }
       ]
     };
     return new Response(JSON.stringify(rows[table] || []), { status:200, headers:{'content-type':'application/json'} });
