@@ -174,22 +174,40 @@ test('lesson details, deep links, الفصل grouping and search work', async ({
 });
 
 
-test('individual exam archive lists every subject separately from 2007 through 2026', async ({ page }) => {
+test('BEM archive exposes only platform-hosted PDF files, never external platform links', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await mockPublicSupabase(page);
   await page.goto('/exams');
-  await expect(page.locator('#examArchiveList article')).toHaveCount(180);
-  await page.locator('#examFilterYear').selectOption('2007');
-  await expect(page.locator('#examArchiveList article')).toHaveCount(9);
-  await expect(page.locator('#examArchiveList a').first()).toHaveAttribute('href', /dzeducative\.com/);
-  await page.locator('#examFilterYear').selectOption('2024');
-  await expect(page.locator('#examArchiveList article')).toHaveCount(9);
-  await expect(page.locator('#examArchiveList a').first()).toHaveAttribute('href', /bem-2024/);
+  await expect(page.locator('#examList')).toContainText('لا توجد مواضيع شهادة التعليم المتوسط بصيغة PDF');
+  await expect(page.locator('#exams a[href^="http"]')).toHaveCount(0);
+  await expect(page.locator('#examArchiveList')).toHaveCount(0);
   await expect(page.locator('#aiTutor')).toBeHidden();
   await expect(page.locator('#aiPersonalPanel')).toBeHidden();
   await expect(page.locator('#accountActionBtn')).toBeHidden();
   expect(pageErrors).toEqual([]);
+});
+
+test('AI history opens as an overlay drawer and chat fills the phone viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockPublicSupabase(page);
+  await page.goto('/assistant');
+  await expect(page.locator('#aiHistoryToggle')).toBeVisible();
+  await page.locator('#aiHistoryToggle').click();
+  await expect(page.locator('body')).toHaveClass(/ai-history-open/);
+  await expect(page.locator('#aiHistoryPanel')).toBeVisible();
+  await expect(page.locator('#aiHistoryBackdrop')).toBeVisible();
+  const layout = await page.evaluate(() => ({
+    drawerPosition: getComputedStyle(document.querySelector('#aiHistoryPanel')).position,
+    chatHeight: document.querySelector('.ai-chat-panel').getBoundingClientRect().height,
+    viewport: innerHeight,
+    width: document.documentElement.scrollWidth
+  }));
+  expect(layout.drawerPosition).toBe('fixed');
+  expect(layout.chatHeight).toBeGreaterThan(500);
+  expect(layout.width).toBeLessThanOrEqual(390);
+  await page.locator('#aiHistoryBackdrop').click();
+  await expect(page.locator('body')).not.toHaveClass(/ai-history-open/);
 });
 
 
