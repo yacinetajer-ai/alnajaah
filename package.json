@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "vite build && node scripts/generate-seo.mjs",
+    "build": "vite build && node scripts/generate-seo.mjs && node scripts/verify-seo-output.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test",
     "test:e2e": "playwright test"
