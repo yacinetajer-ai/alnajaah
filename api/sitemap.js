@@ -1,4 +1,4 @@
-const ORIGIN = 'https://alnajaah.vercel.app';
+const ORIGIN = 'https://alnajaah-git.vercel.app';
 const SUPABASE_URL = 'https://znmlvcgtjnafnzditbhn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_p8QetbIsUsedUl8QYJjjaA_u0JeBjK-';
 const slug = value => String(value ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'').slice(0,70) || 'lesson';
