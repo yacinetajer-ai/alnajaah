@@ -35,6 +35,7 @@ test('dynamic sitemap includes public subject and lesson pages and only internal
     assert.match(output,/المعادلات/);
     assert.doesNotMatch(output,/lesson-2/);
     assert.match(output,/\/exams\/bem\/2025\/mathematics\/exam-1/);
+    assert.ok(output.includes('/exams/term-exams/2024/mathematics/exam-3'));
     assert.doesNotMatch(output,/example\.com/);
     assert.doesNotMatch(output,/admin|assistant|classroom/);
     assert.deepEqual(calls.sort(),['exam_papers','lessons','subjects']);
