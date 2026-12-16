@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /admin/
 Disallow: /api/
-Sitemap: https://alnajaah.vercel.app/sitemap.xml
+Sitemap: https://alnajaah-git.vercel.app/sitemap.xml
