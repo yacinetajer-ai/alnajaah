@@ -34,3 +34,13 @@ test('PDF endpoint rejects external, traversal, and non-PDF paths without fetchi
     assert.equal(calls,0);
   }finally{globalThis.fetch=originalFetch;}
 });
+
+test('missing objects in public storage return 404', async()=>{
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async()=>new Response('Object not found',{status:400,headers:{'content-type':'application/json'}});
+  const res={setHeader:()=>{},end:()=>{},statusCode:0};
+  try{
+    await handler({query:{path:'papers/bem/2025/missing.pdf'}},res);
+    assert.equal(res.statusCode,404);
+  }finally{globalThis.fetch=originalFetch;}
+});
