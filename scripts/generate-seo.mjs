@@ -32,7 +32,7 @@ const staticPages = [
   ['/terms','شروط الاستخدام | منصة النجاح','شروط استخدام الموارد التعليمية والحسابات في منصة النجاح.','<h1>شروط الاستخدام</h1><ul><li>تستخدم المنصة لأغراض التعلم والمراجعة والتواصل التعليمي المشروع.</li><li>يجب تقديم معلومات حساب صحيحة وعدم مشاركة بيانات الدخول.</li><li>تحترم حقوق مؤلفي ومصادر الدروس والامتحانات، وتستخدم الملفات وفق الأذونات المتاحة.</li><li>يمنع إساءة استخدام المحادثات أو محاولة الوصول إلى حسابات أو بيانات الغير.</li><li>قد تُحدّث هذه الشروط عند تطوير المنصة.</li></ul>']
 ];
 for (const [path,title,description,body] of staticPages) { await writePage(path.slice(1),page({title,description,path,body})); addUrl(path); }
-addUrl('/','1.0'); addUrl('/lessons','0.9'); addUrl('/exams','0.8');
+addUrl('/','1.0'); addUrl('/lessons','0.9');
 const [subjects, lessons, exams] = await Promise.all([
   request('subjects','select=id,name,code,is_active&is_active=eq.true&order=sort_order.asc'),
   request('lessons','select=id,subject_id,title,unit,term,content,detailed_content,examples,exercises,youtube_url,lesson_order,is_published&is_published=eq.true&order=lesson_order.asc'),
@@ -66,6 +66,7 @@ for (const subject of subjects) {
 await writePage('lessons',page({title:'الدروس التعليمية للسنة الرابعة متوسط | النجاح',description:'تصفح الدروس المنشورة حسب المواد التسع للسنة الرابعة متوسط في الجزائر.',path:'/lessons',body:'<h1>الدروس التعليمية للسنة الرابعة متوسط</h1><p>اختر المادة للوصول إلى دروسها وشروحها وأمثلتها وتمارينها.</p>'+indexLinks.join(''),structured:{'@context':'https://schema.org','@type':'CollectionPage',name:'الدروس التعليمية للسنة الرابعة متوسط',url:ORIGIN+'/lessons',inLanguage:'ar-DZ'}}));
 const examRows=exams.filter(e=>[...(e.image_paths||[]),...(e.solution_paths||[])].some(p=>typeof p==='string'&&!/^https?:\/\//i.test(p)&&/\.pdf$/i.test(p)));
 const examLinks=[];
+if(examRows.length) addUrl('/exams','0.8');
 for(const exam of examRows){
   const subject=byId.get(exam.subject_id); if(!subject) continue;
   const path='/exams/bem/'+exam.year+'/'+subjectSlug(subject)+'/'+exam.id;
@@ -74,7 +75,6 @@ for(const exam of examRows){
   await writePage(path.slice(1),page({title:exam.title+' PDF | '+exam.year+' | النجاح',description:'ملف امتحان '+subject.name+' لشهادة التعليم المتوسط دورة '+exam.year+' بصيغة PDF.',path,body,structured:{'@context':'https://schema.org','@type':'LearningResource',name:exam.title,learningResourceType:'امتحان',educationalLevel:'شهادة التعليم المتوسط',inLanguage:'ar-DZ',url:ORIGIN+path}}));
   addUrl(path); examLinks.push('<article><h2><a href="'+path+'">'+esc(exam.title)+'</a></h2><p>'+esc(subject.name)+' · '+exam.year+'</p></article>');
 }
-await writePage('exams',page({title:'أرشيف الامتحانات | شهادة التعليم المتوسط | النجاح',description:'أرشيف امتحانات السنة الرابعة متوسط وشهادة التعليم المتوسط مع ملفات PDF والتصحيحات المنشورة.',path:'/exams',body:'<h1>أرشيف الامتحانات</h1><p>تُعرض هنا الامتحانات الفصلية ومواضيع شهادة التعليم المتوسط المتاحة بصيغة PDF والمحفوظة في تخزين المنصة.</p>'+(examLinks.join('')||'<p>لا توجد ملفات PDF منشورة في الأرشيف حتى الآن. لا تُعرض روابط خارجية أو ملفات غير متحقق منها.</p>'),structured:{'@context':'https://schema.org','@type':'CollectionPage',name:'أرشيف امتحانات شهادة التعليم المتوسط',url:ORIGIN+'/exams',inLanguage:'ar-DZ'}}));
 const robots='User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nSitemap: '+ORIGIN+'/sitemap.xml\n';
 await writeFile(join(OUT,'robots.txt'),robots,'utf8');
 console.log(JSON.stringify({subjects:subjects.length,publishedLessons:lessons.length,lessonPages,examPdfPages:examRows.length,sitemapUrls:urls.size},null,2));
