@@ -82,6 +82,7 @@ async function loadPublic(){
  if(n.error)showLoadError('newsList',n.error,'الإعلانات');else $('newsList').innerHTML=n.data.map(x=>'<article class="card p-5"><h3 class="font-black">'+esc(x.title)+'</h3><p class="text-sm text-slate-600 mt-2 leading-7 whitespace-pre-wrap">'+esc(x.body)+'</p></article>').join('')||'<div class="card p-5">لا توجد إعلانات منشورة.</div>';
  const failed=[s,l,e,n].filter(x=>x.error).length;
  $('sync').textContent=failed?'جزئي · تعذر تحميل بعض البيانات':'متصل · المزامنة الفورية مفعلة';
+ window.dispatchEvent(new Event('alnajaah:public-data-ready'));
 }
 ['lessonSearch','lessonFilterSubject','lessonFilterUnit','lessonFilterTerm'].forEach(id=>$(id)?.addEventListener('input',renderLessonResults));
 ['examSearch','examFilterSubject','examFilterYear','examFilterType'].forEach(id=>$(id)?.addEventListener('input',renderExamResults));
@@ -501,7 +502,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
  });
  document.getElementById('aiHistoryToggle')?.addEventListener('click',()=>{const open=document.body.classList.toggle('ai-history-open');document.getElementById('aiHistoryToggle')?.setAttribute('aria-expanded',String(open));});
  document.getElementById('aiHistoryBackdrop')?.addEventListener('click',()=>{document.body.classList.remove('ai-history-open');document.getElementById('aiHistoryToggle')?.setAttribute('aria-expanded','false');});
- const syncRouteMetadata=(path,title)=>{let robots=document.querySelector('meta[name="robots"]');if(!robots){robots=document.createElement('meta');robots.name='robots';document.head.append(robots)}const privatePath=path.startsWith('/admin')||path==='/assistant'||path==='/classroom';robots.content=privatePath?'noindex,nofollow':'index,follow';let canonical=document.querySelector('link[rel="canonical"]');if(!canonical){canonical=document.createElement('link');canonical.rel='canonical';document.head.append(canonical)}canonical.href='https://alnajaah.vercel.app'+path;document.title=title;};
+ const syncRouteMetadata=(path,title)=>{let robots=document.querySelector('meta[name="robots"]');if(!robots){robots=document.createElement('meta');robots.name='robots';document.head.append(robots)}const privatePath=path.startsWith('/admin')||path==='/assistant'||path==='/classroom';const emptyExamArchive=path==='/exams'&&!publicExams.length;robots.content=(privatePath||emptyExamArchive)?'noindex,nofollow':'index,follow';let canonical=document.querySelector('link[rel="canonical"]');if(!canonical){canonical=document.createElement('link');canonical.rel='canonical';document.head.append(canonical)}canonical.href='https://alnajaah.vercel.app'+path;document.title=title;};
+ window.addEventListener('alnajaah:public-data-ready',()=>{if(location.pathname==='/exams')syncRouteMetadata('/exams','الامتحانات | النجاح')});
  window.addEventListener('popstate',renderRoute);
  window.addEventListener('alnajaah:account-ready',renderRoute);
  renderRoute();
