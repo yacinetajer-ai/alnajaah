@@ -82,3 +82,26 @@ button,a,input,select,textarea{touch-action:manipulation}
  .btn{padding:9px 12px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
+
+/* Keep the AI composer in the visible assistant workspace; scroll the messages, not the whole chat panel. */
+.ai-workspace{display:grid!important;grid-template-columns:minmax(190px,230px) minmax(0,1fr) minmax(190px,230px);align-items:stretch;gap:12px;min-width:0}
+.ai-chat-panel{display:flex!important;flex-direction:column!important;min-width:0;height:clamp(340px,calc(100dvh - 320px),760px)!important;min-height:0!important;overflow:hidden!important}
+#aiMessages.chat-scroll{flex:1 1 auto!important;min-height:90px!important;height:auto!important;max-height:none!important;overflow-y:auto!important;overflow-x:hidden!important}
+.ai-chat-panel>.flex.flex-wrap.items-end.gap-3,
+.ai-chat-panel>.grid.md\\:grid-cols-2{flex:0 0 auto}
+.ai-composer-dock{position:relative!important;inset:auto!important;flex:0 0 auto!important;z-index:5!important;margin-top:8px!important;bottom:auto!important}
+.ai-chat-panel>p{flex:0 0 auto}
+@media(max-width:900px){
+ .ai-workspace{display:flex!important;flex-direction:column!important;gap:12px!important}
+ .ai-chat-panel{order:1;width:100%;height:clamp(340px,calc(100dvh - 290px),700px)!important;min-height:0!important}
+ .ai-history-panel{order:2;max-height:220px;overflow:auto}
+ .ai-admin-sidebar{order:3}
+ #aiMessages.chat-scroll{min-height:80px!important;height:auto!important;overflow-y:auto!important}
+}
+@media(max-width:640px){
+ .ai-chat-panel{height:clamp(330px,calc(100dvh - 270px),660px)!important;padding:10px!important}
+ #aiMessages.chat-scroll{min-height:70px!important;padding:9px!important}
+ .ai-composer-dock{position:relative!important;bottom:auto!important;margin-top:7px!important;padding:7px!important}
+ .ai-chat-panel>p{font-size:11px;line-height:1.35}
+}
