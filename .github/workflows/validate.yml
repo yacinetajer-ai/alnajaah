@@ -36,6 +36,7 @@ jobs:
           test -s dist/sw.js
           test -s dist/robots.txt
           test -s api/sitemap.js
+          test -s api/exam-pdf.js
           test -s dist/lessons/index.html
           test -s dist/about/index.html
           test -s dist/contact/index.html
