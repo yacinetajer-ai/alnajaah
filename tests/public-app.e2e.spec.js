@@ -180,6 +180,7 @@ test('BEM archive exposes only platform-hosted PDF files, never external platfor
   await mockPublicSupabase(page);
   await page.goto('/exams');
   await expect(page.locator('#examList')).toContainText('لا توجد مواضيع شهادة التعليم المتوسط بصيغة PDF');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content','noindex,nofollow');
   await expect(page.locator('#exams a[href^="http"]')).toHaveCount(0);
   await expect(page.locator('#examArchiveList')).toHaveCount(0);
   await expect(page.locator('#aiTutor')).toBeHidden();
@@ -214,6 +215,7 @@ test('AI history opens as an overlay drawer and chat fills the phone viewport', 
   await page.setViewportSize({ width: 390, height: 844 });
   await mockPublicSupabase(page);
   await page.goto('/assistant');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content','noindex,nofollow');
   await expect(page.locator('#aiHistoryToggle')).toBeVisible();
   await page.locator('#aiHistoryToggle').click();
   await expect(page.locator('body')).toHaveClass(/ai-history-open/);
