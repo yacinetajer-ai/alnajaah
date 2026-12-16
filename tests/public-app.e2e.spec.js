@@ -361,16 +361,18 @@ test('Arabic speech recognition replaces interim text instead of duplicating ا�
   await expect(page.locator('#aiQuestion')).toHaveValue('السلام عليكم ');
 });
 
-test('long AI answers expand the conversation instead of being clipped by a nested scroll area', async ({ page }) => {
+test('long AI answers remain complete in the scrollable message history', async ({ page }) => {
   await loginAiTestStudent(page, '99999999-9999-4999-8999-999999999998');
   const longAnswer = 'هذه إجابة طويلة ومفصلة. '.repeat(500);
   await page.route('**/functions/v1/ai-gateway', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, content: longAnswer }) }));
   await page.locator('#aiQuestion').fill('اكتب شرحًا مفصلًا');
   await page.locator('#aiSendBtn').click();
   await expect(page.locator('#aiMessages')).toContainText('هذه إجابة طويلة ومفصلة.');
-  const layout = await page.locator('#aiMessages').evaluate(el => ({ overflowY: getComputedStyle(el).overflowY, height: el.getBoundingClientRect().height }));
-  expect(layout.overflowY).toBe('visible');
-  expect(layout.height).toBeGreaterThan(520);
+  const layout = await page.locator('#aiMessages').evaluate(el => ({ overflowY: getComputedStyle(el).overflowY, height: el.clientHeight, scrollHeight: el.scrollHeight, text: el.innerText }));
+  expect(layout.overflowY).toBe('auto');
+  expect(layout.scrollHeight).toBeGreaterThan(layout.height);
+  expect(layout.text.split('هذه إجابة طويلة ومفصلة.').length - 1).toBe(500);
+  await expect(page.locator('#aiChatForm')).toBeInViewport();
 });
 
 test('AI tutor stop button cancels a pending response and leaves the question visible', async ({ page }) => {
