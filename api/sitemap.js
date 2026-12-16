@@ -23,7 +23,7 @@ export default async function handler(req, res) {
     const subjectMap = new Map(subjects.map(s=>[s.id,s]));
     const urls = new Map();
     const add = (path,date) => urls.set(path,date ? String(date).slice(0,10) : null);
-    add('/'); add('/lessons'); add('/exams'); add('/about'); add('/contact'); add('/privacy'); add('/terms');
+    add('/'); add('/lessons'); add('/about'); add('/contact'); add('/privacy'); add('/terms');
     let lessonCount=0;
     for (const subject of subjects) {
       const rows=lessons.filter(l=>l.subject_id===subject.id && String(l.detailed_content||l.content||'').trim().length>=120);
@@ -43,6 +43,7 @@ export default async function handler(req, res) {
       add('/exams/bem/'+exam.year+'/'+subjectSlug(subject)+'/'+exam.id,exam.created_at);
       examCount++;
     }
+    if (examCount) add('/exams');
     const body='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+
       [...urls].map(([path,date])=>'  <url><loc>'+xmlEscape(ORIGIN+path)+'</loc>'+(date?'<lastmod>'+xmlEscape(date)+'</lastmod>':'')+'<changefreq>weekly</changefreq></url>').join('\n')+
       '\n</urlset>\n';
