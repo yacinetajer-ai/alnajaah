@@ -36,6 +36,12 @@ jobs:
           test -s dist/sw.js
           test -s dist/robots.txt
           test -s api/sitemap.js
+          test -s dist/lessons/index.html
+          test -s dist/about/index.html
+          test -s dist/contact/index.html
+          test -s dist/privacy/index.html
+          test -s dist/terms/index.html
+          test "$(find dist/lessons -mindepth 2 -name index.html | wc -l)" -gt 0
           node --check api/sitemap.js
           node --check scripts/generate-seo.mjs
       - name: Package source for independent review
