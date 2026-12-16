@@ -16,7 +16,10 @@ export default async function handler(req,res) {
     const bytes = Buffer.from(await upstream.arrayBuffer());
     if (bytes.length > 20 * 1024 * 1024) { res.statusCode=413; return res.end('PDF too large'); }
     const filename = path.split('/').pop();
-    const asciiFilename = filename.replace(/[^\\x20-\\x7E]/g,'_').replace(/[\\r\\n\"] /g,'_');    res.setHeader('Content-Type','application/pdf');
+    const asciiFilename = filename.replace(/[^\x20-\x7E]/g,'_').replace(/[\r\n"]/g,'_');
+    res.setHeader('Content-Type','application/pdf');
+    res.setHeader('Content-Length',String(bytes.length));
+    res.setHeader('Content-Disposition','attachment; filename="'+asciiFilename+'"; filename*=UTF-8\'\''+encodeURIComponent(filename));
     res.setHeader('Content-Length',String(bytes.length));
     res.setHeader('Content-Disposition','attachment; filename="'+filename+'"; filename*=UTF-8\'\''+encodeURIComponent(filename));
     res.setHeader('X-Content-Type-Options','nosniff');
