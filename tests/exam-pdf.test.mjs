@@ -14,7 +14,7 @@ test('PDF endpoint serves only stored exam files as same-site attachments', asyn
   try{
     await handler({query:{path:'papers/bem/2025/math.pdf'}},res);
     assert.equal(res.statusCode,200);
-    assert.match(requested,/storage\\/v1\\/object\\/public\\/learning-assets\\/papers\\/bem\\/2025\\/math\\.pdf$/);
+    assert.match(requested,/storage\/v1\/object\/public\/learning-assets\/papers\/bem\/2025\/math\.pdf$/);
     assert.equal(headers['Content-Type'],'application/pdf');
     assert.match(headers['Content-Disposition'],/attachment/);
     assert.match(headers['Cache-Control'],/s-maxage=3600/);
