@@ -33,29 +33,25 @@ function renderLessonResults(){
  $('lessonList').innerHTML=html||'<div class="card p-6">لا توجد نتائج مطابقة.</div>';
 }
 const bemSubjects=[{name:'اللغة العربية',slug:'arabic'},{name:'الرياضيات',slug:'mathematics'},{name:'اللغة الفرنسية',slug:'french'},{name:'اللغة الإنجليزية',slug:'english'},{name:'العلوم الفيزيائية والتكنولوجيا',slug:'physics'},{name:'علوم الطبيعة والحياة',slug:'sciences'},{name:'التربية الإسلامية',slug:'islamic'},{name:'التاريخ والجغرافيا',slug:'history-geography'},{name:'التربية المدنية',slug:'civic'}];
-function renderExamArchive(){const box=$('examArchiveList');if(!box)return;const q=($('examSearch')?.value||'').trim().toLowerCase(),sid=$('examFilterSubject')?.value||'',year=$('examFilterYear')?.value||'';const chosen=bemSubjects.filter(s=>(!sid||(sid==='AMAZIGH'?s.slug==='amazigh':subjectName(sid)===s.name))&&(!q||s.name.toLowerCase().includes(q)||/^\d{4}$/.test(q)));const years=Array.from({length:20},(_,i)=>2026-i).filter(y=>(!year||String(y)===year)&&(!q||!/^\d{4}$/.test(q)||String(y).includes(q)));box.innerHTML=years.map(y=>'<section class="col-span-full"><h3 class="font-black text-lg my-3">دورة شهادة التعليم المتوسط '+y+'</h3><div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">'+chosen.map(s=>{if(y===2007){const oldSources={mathematics:['https://www.dzeducative.com/wp-content/uploads/2023/05/bem-maths-2007.pdf','https://www.dzeducative.com/wp-content/uploads/2023/05/correction-bem-maths-2007.pdf'],arabic:['https://www.dzeducative.com/wp-content/uploads/2023/05/bem-arabic-2007.pdf','https://www.dzeducative.com/wp-content/uploads/2023/05/correction-bem-arabic-2007.pdf'],sciences:['https://www.dzeducative.com/wp-content/uploads/2023/05/bem-sciences-2007.pdf','https://www.dzeducative.com/wp-content/uploads/2023/05/correction-bem-sciences-2007.pdf'],physics:['https://www.dzeducative.com/wp-content/uploads/2023/05/bem-physics-2007.pdf','https://www.dzeducative.com/wp-content/uploads/2023/05/correction-bem-physics-2007.pdf'],'history-geography':['https://www.dzeducative.com/wp-content/uploads/2023/05/bem-his-geo-2007.pdf','https://www.dzeducative.com/wp-content/uploads/2023/05/correction-bem-his-geo-2007.pdf'],civic:['https://www.dzeducative.com/wp-content/uploads/2023/05/bem-civic-2007.pdf','https://www.dzeducative.com/wp-content/uploads/2023/05/correction-bem-civic-2007.pdf'],islamic:['https://www.dzeducative.com/wp-content/uploads/2023/05/bem-islamic-2007.pdf','https://www.dzeducative.com/wp-content/uploads/2023/05/correction-bem-islamic-2007.pdf'],english:['https://www.dzeducative.com/wp-content/uploads/2023/05/bem-english-2007.pdf','https://www.dzeducative.com/wp-content/uploads/2023/05/correction-bem-english-2007.pdf'],french:['https://www.dzeducative.com/wp-content/uploads/2023/05/bem-francais-2007.pdf','https://www.dzeducative.com/wp-content/uploads/2023/05/correction-bem-francais-2007.pdf']};const src=oldSources[s.slug];if(!src)return '';return '<article class="card p-4"><b class="block">'+esc(s.name)+'</b><small class="muted">شهادة التعليم المتوسط 2007</small><div class="flex gap-2 mt-3"><a class="btn soft text-xs" target="_blank" rel="noopener noreferrer" href="'+src[0]+'">الموضوع PDF</a><a class="btn soft text-xs" target="_blank" rel="noopener noreferrer" href="'+src[1]+'">التصحيح PDF</a></div></article>'}const url=(y===2008&&s.slug==='islamic')?'https://eddirasa.com/ens-cm/4am/bem-solutions/subject/islamic/':'https://eddirasa.com/ens-cm/4am/bem-solutions/bem-'+y+'/'+s.slug+'/';return '<article class="card p-4 flex items-center justify-between gap-2"><div><b class="block">'+esc(s.name)+'</b><small class="muted">موضوع مستقل · '+y+'</small></div><a class="btn soft text-xs shrink-0" target="_blank" rel="noopener noreferrer" href="'+url+'">الموضوع والتصحيح</a></article>'}).join('')+'</div></section>').join('')||'<p class="card p-5">لا توجد نتائج مطابقة.</p>'}
-
 async function renderExamResults(){
  const q=($('examSearch')?.value||'').trim().toLowerCase(),sid=$('examFilterSubject')?.value||'',year=$('examFilterYear')?.value||'',type=$('examFilterType')?.value||'';
  const rows=publicExams.filter(x=>(!sid||x.subject_id===sid)&&(!year||String(x.year)===year)&&(!type||String(x.exam_type||'BEM')===type)&&(!q||[x.title,x.year,subjectName(x.subject_id),x.exam_type].join(' ').toLowerCase().includes(q)));
- const makeCards=async items=>Promise.all(items.map(async x=>{
+ const publicPdfUrl=path=>{if(!path||String(path).startsWith('http://')||String(path).startsWith('https://'))return null;return db.storage.from('learning-assets').getPublicUrl(String(path))?.data?.publicUrl||null};
+ const makeCards=items=>items.map(x=>{
   const paths=(x.image_paths||[]).filter(Boolean),sol=(x.solution_paths||[]).filter(Boolean);
-  const urls=await Promise.all(paths.map(async p=>{if(String(p).startsWith('http://')||String(p).startsWith('https://'))return p;const r=await db.storage.from('learning-assets').createSignedUrl(p,1800);return r.error?null:r.data.signedUrl}));
-  const imgs=urls.filter(Boolean).map((u,i)=>'<a href="'+u+'" target="_blank" rel="noopener"><img src="'+u+'" alt="صفحة '+(i+1)+' من امتحان '+esc(x.title)+'" loading="lazy" class="w-full rounded-xl border mt-2"></a>').join('');
-  const links=sol.map((p,i)=>assetLink(p,'التصحيح '+(i+1))).join('');
+  const files=paths.filter(p=>String(p).toLowerCase().endsWith('.pdf')).map(p=>{const url=publicPdfUrl(p);return url?'<a class="btn soft text-xs" href="'+esc(url)+'" target="_blank" rel="noopener" download>📄 تحميل الموضوع PDF</a>':''}).join('');
+  const images=paths.filter(p=>!String(p).toLowerCase().endsWith('.pdf')&&!String(p).startsWith('http')).map(p=>{const url=publicPdfUrl(p);return url?'<a href="'+esc(url)+'" target="_blank" rel="noopener"><img src="'+esc(url)+'" alt="صفحة من '+esc(x.title)+'" loading="lazy" class="w-full rounded-xl border mt-2"></a>':''}).join('');
+  const solutions=sol.filter(p=>String(p).toLowerCase().endsWith('.pdf')).map(p=>{const url=publicPdfUrl(p);return url?'<a class="btn soft text-xs" href="'+esc(url)+'" target="_blank" rel="noopener" download>📄 تحميل التصحيح PDF</a>':''}).join('');
   const kind=String(x.exam_type||'BEM')==='BEM'?'شهادة التعليم المتوسط':String(x.exam_type);
-  return '<article class="card p-5"><span class="badge">'+esc(subjectName(x.subject_id))+' · '+esc(kind)+' · '+x.year+'</span><h3 class="font-black mt-3">'+esc(x.title)+'</h3>'+(imgs||'<p class="text-sm text-amber-800 bg-amber-50 rounded-xl p-3 mt-3">لا توجد صفحات صور مرفوعة لهذا الامتحان.</p>')+(links?'<div class="flex flex-wrap gap-2 mt-3">'+links+'</div>':'')+'</article>';
- }));
- const quarterly=rows.filter(x=>String(x.exam_type||'BEM')!=='BEM');
- const bem=rows.filter(x=>String(x.exam_type||'BEM')==='BEM');
+  return '<article class="card p-5"><span class="badge">'+esc(subjectName(x.subject_id))+' · '+esc(kind)+' · '+x.year+'</span><h3 class="font-black mt-3">'+esc(x.title)+'</h3>'+(files||images||solutions?'<div class="flex flex-wrap gap-2 mt-3">'+files+solutions+'</div>'+images:'<p class="text-sm text-amber-800 bg-amber-50 rounded-xl p-3 mt-3">لا يتوفر لهذا السجل ملف PDF داخلي صالح للتحميل.</p>')+'</article>';
+ });
+ const quarterly=rows.filter(x=>String(x.exam_type||'BEM')!=='BEM'),bem=rows.filter(x=>String(x.exam_type||'BEM')==='BEM');
  const qBox=$('quarterlyExamList'),bemBox=$('examList');
- if(qBox){const cards=await makeCards(quarterly);qBox.innerHTML=cards.join('')||'<div class="card p-5">لا توجد امتحانات فصلية منشورة مطابقة للبحث. يمكن إضافة امتحانات الفصول الأول والثاني والثالث من لوحة الإدارة.</div>'}
- if(bemBox){const cards=await makeCards(bem);bemBox.innerHTML=cards.join('')||'<div class="card p-5">لا توجد مواضيع بيام مرفوعة في التخزين الداخلي بعد؛ الأرشيف الفردي وروابط المواد والسنوات متاحة أدناه.</div>'}
+ if(qBox)qBox.innerHTML=makeCards(quarterly).join('')||'<div class="card p-5">لا توجد امتحانات فصلية منشورة بصيغة PDF في التخزين الداخلي.</div>';
+ if(bemBox)bemBox.innerHTML=makeCards(bem).join('')||'<div class="card p-5">لا توجد مواضيع شهادة التعليم المتوسط بصيغة PDF مرفوعة في أرشيف المنصة بعد. لا نعرض روابط لمواقع خارجية بديلة.</div>';
 }
 async function loadPublic(){
- // The external BEM archive must remain available even when a database request fails.
- renderExamArchive();
- const safeQuery=async(label,build)=>{try{const r=await build();if(r.error){console.error('Public '+label+' query failed:',r.error);return {data:[],error:r.error}}return {data:r.data||[],error:null}}catch(error){console.error('Public '+label+' query threw:',error);return {data:[],error}}};
+  const safeQuery=async(label,build)=>{try{const r=await build();if(r.error){console.error('Public '+label+' query failed:',r.error);return {data:[],error:r.error}}return {data:r.data||[],error:null}}catch(error){console.error('Public '+label+' query threw:',error);return {data:[],error}}};
  const [s,l,e,n]=await Promise.all([
   safeQuery('subjects',()=>db.from('subjects').select('*').eq('is_active',true).order('sort_order')),
   safeQuery('lessons',()=>db.from('lessons').select('*').eq('is_published',true).order('term',{ascending:true}).order('lesson_order',{ascending:true}).order('created_at',{ascending:false})),
@@ -83,13 +79,12 @@ async function loadPublic(){
  $('aiLessonSelect').innerHTML='<option value="">دون درس محدد</option>'+publicLessons.map(x=>'<option value="'+x.id+'">'+esc(subjectName(x.subject_id))+' — '+esc(x.title)+'</option>').join('');
  if(l.error)showLoadError('lessonList',l.error,'الدروس');else renderLessonResults();
  if(e.error)showLoadError('examList',e.error,'الامتحانات');else await renderExamResults();
- renderExamArchive();
  if(n.error)showLoadError('newsList',n.error,'الإعلانات');else $('newsList').innerHTML=n.data.map(x=>'<article class="card p-5"><h3 class="font-black">'+esc(x.title)+'</h3><p class="text-sm text-slate-600 mt-2 leading-7 whitespace-pre-wrap">'+esc(x.body)+'</p></article>').join('')||'<div class="card p-5">لا توجد إعلانات منشورة.</div>';
  const failed=[s,l,e,n].filter(x=>x.error).length;
  $('sync').textContent=failed?'جزئي · تعذر تحميل بعض البيانات':'متصل · المزامنة الفورية مفعلة';
 }
 ['lessonSearch','lessonFilterSubject','lessonFilterUnit','lessonFilterTerm'].forEach(id=>$(id)?.addEventListener('input',renderLessonResults));
-['examSearch','examFilterSubject','examFilterYear','examFilterType'].forEach(id=>$(id)?.addEventListener('input',()=>{renderExamResults();renderExamArchive()}));
+['examSearch','examFilterSubject','examFilterYear','examFilterType'].forEach(id=>$(id)?.addEventListener('input',renderExamResults));
 
 
 function assetLink(path,label){return '<button class="btn soft text-xs" data-asset="'+esc(path)+'">'+esc(label)+'</button>'}
