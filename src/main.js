@@ -461,7 +461,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
   document.querySelectorAll('a[data-admin-page-link]').forEach(a=>{
    if(a.dataset.adminPageLink===path)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   });
-  document.title=config.title;document.body.dataset.page=path;
+  syncRouteMetadata(path,config.title);document.body.classList.remove('ai-history-open');document.body.dataset.page=path;
   window.scrollTo({top:0,left:0,behavior:'auto'});
  }
  function renderRoute(){
@@ -490,7 +490,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
    if(a.dataset.pageLink===path)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   });
   document.querySelectorAll('a[data-admin-page-link]').forEach(a=>a.removeAttribute('aria-current'));
-  document.title=route.title;document.body.dataset.page=path;
+  syncRouteMetadata(path,route.title);document.body.classList.remove('ai-history-open');document.body.dataset.page=path;
   window.scrollTo({top:0,left:0,behavior:'auto'});
  }
  function navigate(path){
@@ -504,6 +504,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
   if(!anchor||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
   event.preventDefault();navigate(anchor.dataset.pageLink||anchor.dataset.adminPageLink);
  });
+ document.getElementById('aiHistoryToggle')?.addEventListener('click',()=>{const open=document.body.classList.toggle('ai-history-open');document.getElementById('aiHistoryToggle')?.setAttribute('aria-expanded',String(open));});
+ document.getElementById('aiHistoryBackdrop')?.addEventListener('click',()=>{document.body.classList.remove('ai-history-open');document.getElementById('aiHistoryToggle')?.setAttribute('aria-expanded','false');});
+ const syncRouteMetadata=(path,title)=>{let robots=document.querySelector('meta[name="robots"]');if(!robots){robots=document.createElement('meta');robots.name='robots';document.head.append(robots)}const privatePath=path.startsWith('/admin')||path==='/assistant'||path==='/classroom';robots.content=privatePath?'noindex,nofollow':'index,follow';let canonical=document.querySelector('link[rel="canonical"]');if(!canonical){canonical=document.createElement('link');canonical.rel='canonical';document.head.append(canonical)}canonical.href='https://alnajaah.vercel.app'+path;document.title=title;};
  window.addEventListener('popstate',renderRoute);
  window.addEventListener('alnajaah:account-ready',renderRoute);
  renderRoute();
