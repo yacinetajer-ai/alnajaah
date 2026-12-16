@@ -208,6 +208,13 @@ test('AI history opens as an overlay drawer and chat fills the phone viewport', 
   expect(layout.width).toBeLessThanOrEqual(390);
   await page.locator('#aiHistoryBackdrop').click();
   await expect(page.locator('body')).not.toHaveClass(/ai-history-open/);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const desktop = await page.evaluate(() => ({ chatHeight: document.querySelector('.ai-chat-panel').getBoundingClientRect().height, chatWidth: document.querySelector('.ai-chat-panel').getBoundingClientRect().width, pageWidth: document.documentElement.scrollWidth }));
+  expect(desktop.chatHeight).toBeGreaterThan(500);
+  expect(desktop.chatWidth).toBeGreaterThan(700);
+  expect(desktop.pageWidth).toBeLessThanOrEqual(1440);
+  await page.locator('#aiHistoryToggle').click();
+  await expect(page.locator('#aiHistoryPanel')).toBeVisible();
 });
 
 
