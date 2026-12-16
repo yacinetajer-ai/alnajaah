@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import handler from '../api/exam-pdf.js';
+
+test('PDF endpoint serves only stored exam files as same-site attachments', async () => {
+  const originalFetch=globalThis.fetch;
+  let requested='';
+  globalThis.fetch=async url=>{
+    requested=String(url);
+    return new Response(Buffer.from('%PDF-1.7\\nexam content'),{status:200,headers:{'content-type':'application/pdf'}});
+  };
+  const headers={};let body;
+  const res={setHeader:(k,v)=>headers[k]=v,end:value=>body=value,statusCode:0};
+  try{
+    await handler({query:{path:'papers/bem/2025/math.pdf'}},res);
+    assert.equal(res.statusCode,200);
+    assert.match(requested,/storage\\/v1\\/object\\/public\\/learning-assets\\/papers\\/bem\\/2025\\/math\\.pdf$/);
+    assert.equal(headers['Content-Type'],'application/pdf');
+    assert.match(headers['Content-Disposition'],/attachment/);
+    assert.match(headers['Cache-Control'],/s-maxage=3600/);
+    assert.ok(Buffer.isBuffer(body));
+  }finally{globalThis.fetch=originalFetch;}
+});
+
+test('PDF endpoint rejects external, traversal, and non-PDF paths without fetching', async()=>{
+  const originalFetch=globalThis.fetch;let calls=0;
+  globalThis.fetch=async()=>{calls++;throw new Error('must not fetch invalid paths')};
+  try{
+    for(const path of ['https://external.example/paper.pdf','papers/../../secrets.pdf','papers/2025/image.png']){
+      const res={setHeader:()=>{},end:()=>{},statusCode:0};
+      await handler({query:{path}},res);
+      assert.equal(res.statusCode,404);
+    }
+    assert.equal(calls,0);
+  }finally{globalThis.fetch=originalFetch;}
+});
