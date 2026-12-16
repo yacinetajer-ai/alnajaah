@@ -10,7 +10,7 @@ export default async function handler(req,res) {
   }
   try {
     const upstream = await fetch(SUPABASE_URL + '/storage/v1/object/public/learning-assets/' + path.split('/').map(encodeURIComponent).join('/'));
-    if (!upstream.ok) { res.statusCode=upstream.status===404?404:502; return res.end('PDF unavailable'); }
+    if (!upstream.ok) { res.statusCode=(upstream.status===404||upstream.status===400)?404:502; return res.end('PDF unavailable'); }
     const type = upstream.headers.get('content-type') || '';
     if (!type.toLowerCase().includes('pdf')) { res.statusCode=415; return res.end('File is not a PDF'); }
     const bytes = Buffer.from(await upstream.arrayBuffer());
