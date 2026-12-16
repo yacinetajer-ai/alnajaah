@@ -75,6 +75,6 @@ for(const exam of examRows){
   await writePage(path.slice(1),page({title:exam.title+' PDF | '+exam.year+' | النجاح',description:'ملف امتحان '+subject.name+' لشهادة التعليم المتوسط دورة '+exam.year+' بصيغة PDF.',path,body,structured:{'@context':'https://schema.org','@type':'LearningResource',name:exam.title,learningResourceType:'امتحان',educationalLevel:'شهادة التعليم المتوسط',inLanguage:'ar-DZ',url:ORIGIN+path}}));
   addUrl(path); examLinks.push('<article><h2><a href="'+path+'">'+esc(exam.title)+'</a></h2><p>'+esc(subject.name)+' · '+exam.year+'</p></article>');
 }
-const robots='User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nSitemap: '+ORIGIN+'/sitemap.xml\n';
+const robots='User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: '+ORIGIN+'/sitemap.xml\n';
 await writeFile(join(OUT,'robots.txt'),robots,'utf8');
 console.log(JSON.stringify({subjects:subjects.length,publishedLessons:lessons.length,lessonPages,examPdfPages:examRows.length,sitemapUrls:urls.size},null,2));
