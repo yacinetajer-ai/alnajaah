@@ -75,8 +75,6 @@ for(const exam of examRows){
   addUrl(path); examLinks.push('<article><h2><a href="'+path+'">'+esc(exam.title)+'</a></h2><p>'+esc(subject.name)+' · '+exam.year+'</p></article>');
 }
 await writePage('exams',page({title:'أرشيف الامتحانات | شهادة التعليم المتوسط | النجاح',description:'أرشيف امتحانات السنة الرابعة متوسط وشهادة التعليم المتوسط مع ملفات PDF والتصحيحات المنشورة.',path:'/exams',body:'<h1>أرشيف الامتحانات</h1><p>تُعرض هنا الامتحانات الفصلية ومواضيع شهادة التعليم المتوسط المتاحة بصيغة PDF والمحفوظة في تخزين المنصة.</p>'+(examLinks.join('')||'<p>لا توجد ملفات PDF منشورة في الأرشيف حتى الآن. لا تُعرض روابط خارجية أو ملفات غير متحقق منها.</p>'),structured:{'@context':'https://schema.org','@type':'CollectionPage',name:'أرشيف امتحانات شهادة التعليم المتوسط',url:ORIGIN+'/exams',inLanguage:'ar-DZ'}}));
-const xml='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+[...urls].map(([path,priority])=>'  <url><loc>'+ORIGIN+path+'</loc><changefreq>weekly</changefreq><priority>'+priority+'</priority></url>').join('\n')+'\n</urlset>\n';
-await writeFile(join(OUT,'sitemap.xml'),xml,'utf8');
 const robots='User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nSitemap: '+ORIGIN+'/sitemap.xml\n';
 await writeFile(join(OUT,'robots.txt'),robots,'utf8');
 console.log(JSON.stringify({subjects:subjects.length,publishedLessons:lessons.length,lessonPages,examPdfPages:examRows.length,sitemapUrls:urls.size},null,2));
