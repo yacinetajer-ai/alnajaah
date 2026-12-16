@@ -34,6 +34,9 @@ jobs:
           test -s dist/index.html
           test -s dist/manifest.webmanifest
           test -s dist/sw.js
+          test -s dist/robots.txt
+          test -s api/sitemap.js
+          node --check api/sitemap.js
       - name: Package source for independent review
         run: zip -r alnajaah-source-review.zip . -x '.git/*' '.vercel/*' 'node_modules/*' 'dist/*' '.env*'
       - name: Upload source archive
