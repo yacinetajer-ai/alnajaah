@@ -36,7 +36,7 @@ const bemSubjects=[{name:'اللغة العربية',slug:'arabic'},{name:'ال�
 async function renderExamResults(){
  const q=($('examSearch')?.value||'').trim().toLowerCase(),sid=$('examFilterSubject')?.value||'',year=$('examFilterYear')?.value||'',type=$('examFilterType')?.value||'';
  const rows=publicExams.filter(x=>(!sid||x.subject_id===sid)&&(!year||String(x.year)===year)&&(!type||String(x.exam_type||'BEM')===type)&&(!q||[x.title,x.year,subjectName(x.subject_id),x.exam_type].join(' ').toLowerCase().includes(q)));
- const publicPdfUrl=path=>{if(!path||String(path).startsWith('http://')||String(path).startsWith('https://'))return null;return db.storage.from('learning-assets').getPublicUrl(String(path))?.data?.publicUrl||null};
+ const publicPdfUrl=path=>{const value=String(path||'');if(!value||value.startsWith('http://')||value.startsWith('https://')||!value.toLowerCase().endsWith('.pdf')||value.split('/').some(part=>!part||part==='..'))return null;return '/files/exams/'+value.split('/').map(encodeURIComponent).join('/')};
  const makeCards=items=>items.map(x=>{
   const paths=(x.image_paths||[]).filter(Boolean),sol=(x.solution_paths||[]).filter(Boolean);
   const files=paths.filter(p=>String(p).toLowerCase().endsWith('.pdf')).map(p=>{const url=publicPdfUrl(p);return url?'<a class="btn soft text-xs" href="'+esc(url)+'" target="_blank" rel="noopener" download>📄 تحميل الموضوع PDF</a>':''}).join('');
