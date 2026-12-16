@@ -69,10 +69,11 @@ const examLinks=[];
 if(examRows.length) addUrl('/exams','0.8');
 for(const exam of examRows){
   const subject=byId.get(exam.subject_id); if(!subject) continue;
-  const path='/exams/bem/'+exam.year+'/'+subjectSlug(subject)+'/'+exam.id;
+  const isBem=String(exam.exam_type||'BEM')==='BEM';
+  const path='/exams/'+(isBem?'bem':'term-exams')+'/'+exam.year+'/'+subjectSlug(subject)+'/'+exam.id;
   const fileLinks=(paths,label)=>paths.filter(p=>typeof p==='string'&&!p.startsWith('http://')&&!p.startsWith('https://')&&p.toLowerCase().endsWith('.pdf')).map((p,i)=>'<li><a href="/files/exams/'+p.split('/').map(encodeURIComponent).join('/')+'" type="application/pdf">'+label+' '+(i+1)+' PDF</a></li>').join('');
-  const body='<h1>'+esc(exam.title)+'</h1><p class="muted">'+esc(subject.name)+' · '+exam.year+' · شهادة التعليم المتوسط</p><h2>ملف الامتحان</h2><ul>'+fileLinks(exam.image_paths||[],'الموضوع')+fileLinks(exam.solution_paths||[],'التصحيح')+'</ul><p><a href="/exams">العودة إلى أرشيف الامتحانات</a></p>';
-  await writePage(path.slice(1),page({title:exam.title+' PDF | '+exam.year+' | النجاح',description:'ملف امتحان '+subject.name+' لشهادة التعليم المتوسط دورة '+exam.year+' بصيغة PDF.',path,body,structured:{'@context':'https://schema.org','@type':'LearningResource',name:exam.title,learningResourceType:'امتحان',educationalLevel:'شهادة التعليم المتوسط',inLanguage:'ar-DZ',url:ORIGIN+path}}));
+  const body='<h1>'+esc(exam.title)+'</h1><p class="muted">'+esc(subject.name)+' · '+exam.year+' · '+(isBem?'شهادة التعليم المتوسط':'الامتحان الفصلي')+'</p><h2>ملف الامتحان</h2><ul>'+fileLinks(exam.image_paths||[],'الموضوع')+fileLinks(exam.solution_paths||[],'التصحيح')+'</ul><p><a href="/exams">العودة إلى أرشيف الامتحانات</a></p>';
+  await writePage(path.slice(1),page({title:exam.title+' PDF | '+exam.year+' | النجاح',description:'ملف امتحان '+subject.name+(isBem?' لشهادة التعليم المتوسط دورة ':' للفصل الدراسي سنة ')+exam.year+' بصيغة PDF.',path,body,structured:{'@context':'https://schema.org','@type':'LearningResource',name:exam.title,learningResourceType:'امتحان',educationalLevel:'شهادة التعليم المتوسط',inLanguage:'ar-DZ',url:ORIGIN+path}}));
   addUrl(path); examLinks.push('<article><h2><a href="'+path+'">'+esc(exam.title)+'</a></h2><p>'+esc(subject.name)+' · '+exam.year+'</p></article>');
 }
 const robots='User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: '+ORIGIN+'/sitemap.xml\n';
