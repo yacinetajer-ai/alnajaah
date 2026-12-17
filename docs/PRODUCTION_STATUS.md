@@ -19,7 +19,7 @@ Project ref: `znmlvcgtjnafnzditbhn`
 | Published lessons under active subjects | 84 |
 | Publicly readable lessons as anon | 78 |
 | Preserved lessons under inactive subjects, unpublished | 15 |
-| Exam records | 0 |
+| Exam records | 1 pending candidate |
 | Published exam papers | 0 |
 | Institutions | 1 |
 | Profiles | 4 (2 students, 1 teacher, 1 super-admin) |
@@ -49,7 +49,7 @@ The active curriculum remains restricted to nine subjects: Arabic, mathematics, 
 - Saved conversations, message copy/edit/retry controls, stop generation, and Arabic voice dictation/voice notes remain in the client. Static and unit tests cover stream normalization and routing; live provider throughput/latency tests remain pending.
 
 ## Exam archive and PDF
-- `exam_papers` currently contains **0 records** and 0 published exams. No real BEM papers or correction files have been inserted.
+- `exam_papers` currently contains **1 pending 2024 mathematics candidate**, 0 published exams, and 0 correction files. The record is not official/published and is visible only to the super-admin.
 - The internal PDF.js reader remains the default preview path and supports page navigation, zoom, fit, text search when the PDF has text, and optional download.
 - Migration `20261217203333_bem_exam_verification_workflow` adds source URL, rights note, verification status, official marker, verification timestamp, SHA-256, byte size, and page counts.
 - The super-admin can import a ZIP, inspect PDFs, and send records to a review queue. Approval requires a separate rights confirmation; only verified official BEM records can be published.
