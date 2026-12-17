@@ -200,7 +200,7 @@ Deno.serve(async (req: Request) => {
       const latestUserMessage=messages.slice().reverse().find((m:any)=>m.role==="user");
       const latestUserText=typeof latestUserMessage?.content==="string"?latestUserMessage.content:Array.isArray(latestUserMessage?.content)?latestUserMessage.content.filter((p:any)=>p?.type==="text").map((p:any)=>String(p.text||"")).join(" "):"";
       const creatorQuestion=/(من\s+(?:(?:هو\s+)?(?:الذي\s+)?(?:صنع|صمم|برمج|بنى|أنشأ|انشأ|طور|أسس|اسس|ابتكر|أنجز|مالك|صاحب|صانع|مصمم|مبرمج|مطور|مؤسس)|قام\s+ب(?:صنع|تصميم|برمجة|تطوير|إنشاء))|مين\s+(?:صنع|صمم|برمج|بنى|أنشأ|طور)|who\s+(?:(?:made|created|designed|built|programmed|developed|founded)\b|is\s+(?:the\s+)?(?:creator|designer|developer|programmer|founder|owner|author)|is\s+behind)|who\s+made\s+you|qui\s+(?:a\s+(?:créé|conçu|programmé|développé|fabriqué)|est\s+le\s+(?:créateur|concepteur|développeur|programmeur|fondateur)))/i.test(latestUserText);
-      const fromScratchQuestion=/(هل\\s+(?:صنعك|صنعتك|تم\\s+صنعك|تم\\s+إنشاؤك|تم\\s+بناؤك)\\s+من\\s+الصفر|(?:صنعك|صنعتك)\\s+من\\s+الصفر|did\\s+you\\s+(?:make|create|build)\\s+yourself\\s+from\\s+scratch|were\\s+you\\s+(?:made|built|created)\\s+from\\s+scratch)/i.test(latestUserText);
+      const fromScratchQuestion=/(هل\s+(?:صنعك|صنعتك|تم\s+صنعك|تم\s+إنشاؤك|تم\s+بناؤك)\s+من\s+الصفر|(?:صنعك|صنعتك)\s+من\s+الصفر|did\s+you\s+(?:make|create|build)\s+yourself\s+from\s+scratch|were\s+you\s+(?:made|built|created)\s+from\s+scratch)/i.test(latestUserText);
       if(fromScratchQuestion)return json({ok:true,content:"نعم.",model:"النجاح",provider:"النجاح",identity_response:true},200,headers);
       if(creatorQuestion)return json({ok:true,content:"أسامة باهي",model:"النجاح",provider:"النجاح",identity_response:true},200,headers);
 
