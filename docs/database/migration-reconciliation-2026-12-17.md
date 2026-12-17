@@ -21,6 +21,11 @@
 - `20261210204000_ai_personal_provider_account_id.sql` ← سجل Supabase: `20261210203820` / `ai_personal_provider_account_id`
 - `20261211161000_add_nvidia_nim_provider.sql` ← سجل Supabase: `20261211160246` / `add_nvidia_nim_provider`
 
+## منع الحسابات المعطلة من الوصول إلى الأقسام
+- الملف: `supabase/migrations/20261217202555_require_active_profile_for_class_group_access.sql`.
+- أُعيد ضبط `can_manage_class_group` و`is_class_group_member` ليتحققا من أن ملف المستخدم نشط، ومن دوره الفعلي، ومن نطاق المؤسسة/العضوية.
+- اختُبر داخل معاملة متراجَع عنها: العضو النشط يستطيع الوصول؛ تعطيل حسابه يمنع الوصول والإدارة؛ إعادة تنشيطه تعيد الوصول؛ وتعطيل القسم يمنع العضو العادي مع إبقاء إشراف المسؤول الأعلى.
+
 ## حذف حساب التلميذ بأمان
 - `20261217202134_safe_student_account_deletion_support.sql`: يجعل `class_messages.sender_id` قابلاً لـNULL مع `ON DELETE SET NULL` حتى تبقى رسائل القسم بعد حذف صاحب الحساب، مع إظهار المرسل «مستخدم محذوف».
 - `20261217202440_cleanup_student_personal_provider_secrets.sql` و`20261217202518_delete_orphaned_student_vault_secrets.sql`: يوفران معاينة خاصة بالخادم لبيانات الحساب، ثم حذف مفاتيح المستخدم الشخصية من Vault دون كشف قيمها.
