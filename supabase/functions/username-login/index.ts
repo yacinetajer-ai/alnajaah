@@ -58,6 +58,7 @@ Deno.serve(async(req)=>{
    favorites:Number(preview.favorites||0),
    enrollments:Number(preview.enrollments||0),
    notifications:Number(preview.notifications||0),
+   personal_keys:Number(preview.personal_keys||0),
    voice_notes:Number(preview.voice_notes||0),
    class_files:Number(preview.class_files||0)
   };
@@ -76,8 +77,17 @@ Deno.serve(async(req)=>{
    await admin.from("audit_logs").insert({actor_id:actor.id,action:"admin_student_deletion_failed",entity_type:"profile",entity_id:targetId,details:{error_code:deleted.error.code||"unknown"}});
    return new Response(JSON.stringify({error:"تعذر حذف الحساب. لم تكتمل العملية."}),{status:400,headers});
   }
-  const voicePaths=Array.isArray(preview.voice_note_paths)?preview.voice_note_paths:[];
   let cleanupPending=false;
+  let personalKeysRemoved=0;
+  const secretIds=Array.isArray(preview.personal_secret_ids)?preview.personal_secret_ids:[];
+  if(secretIds.length){
+   const keyCleanup=await admin.rpc("admin_delete_vault_secrets",{p_secret_ids:secretIds});
+   if(keyCleanup.error){
+    cleanupPending=true;
+    await admin.from("audit_logs").insert({actor_id:actor.id,action:"admin_student_vault_cleanup_failed",entity_type:"profile",entity_id:targetId,details:{secret_ids:secretIds,error_code:keyCleanup.error.code||"unknown"}});
+   }else personalKeysRemoved=Number(keyCleanup.data||0);
+  }
+  const voicePaths=Array.isArray(preview.voice_note_paths)?preview.voice_note_paths:[];
   if(voicePaths.length){
    const removed=await admin.storage.from("ai-voice-notes").remove(voicePaths);
    if(removed.error){
@@ -87,7 +97,7 @@ Deno.serve(async(req)=>{
   }
   const completed=await admin.from("audit_logs").insert({
    actor_id:actor.id,action:"admin_student_deleted",entity_type:"profile",entity_id:targetId,
-   details:{...counts,class_messages_anonymized:counts.class_messages,voice_cleanup_pending:cleanupPending}
+   details:{...counts,personal_keys_removed:personalKeysRemoved,class_messages_anonymized:counts.class_messages,cleanup_pending:cleanupPending}
   });
   if(completed.error)console.error("student_delete_audit_write_failed",completed.error.code||"unknown");
   return new Response(JSON.stringify({ok:true,deleted:true,counts,cleanup_pending:cleanupPending}),{status:200,headers});
