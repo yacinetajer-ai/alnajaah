@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { normalizeProviderStream, streamResponse } from "./streaming.js";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -83,15 +84,6 @@ async function callProvider(p: any, key: string, messages: any[], maxTokens = 80
   return { content: test ? "OK" : content, usage: data.usage || data.usageMetadata || null };
 }
 
-function normalizeProviderStream(body: ReadableStream<Uint8Array>, providerType: string, requestSignal?: AbortSignal) {
- const reader=body.getReader(),decoder=new TextDecoder(),encoder=new TextEncoder();
- const extract=(raw:string)=>{if(!raw||raw==="[DONE]")return "";let v:any;try{v=JSON.parse(raw)}catch{return ""};
- if(providerType==="openai_compatible"||providerType==="nvidia"){const d=v?.choices?.[0]?.delta?.content??v?.choices?.[0]?.message?.content??"";return typeof d==="string"?d:Array.isArray(d)?d.map((x:any)=>x?.text||"").join(""):"";}
- if(providerType==="anthropic")return v?.type==="content_block_delta"&&v?.delta?.type==="text_delta"?String(v.delta.text||""):"";
- if(providerType==="google_gemini")return (v?.candidates?.[0]?.content?.parts||[]).map((x:any)=>String(x?.text||"")).join("");
- const d=v?.response??v?.result?.response??v?.output_text??"";return typeof d==="string"?d:"";};
- return new ReadableStream<Uint8Array>({async start(controller){let pending="";const emit=(line:string)=>{if(!line.startsWith("data:"))return;const raw=line.slice(5).trim();if(!raw||raw==="[DONE]")return;const delta=extract(raw);if(delta)controller.enqueue(encoder.encode("data: "+JSON.stringify({delta})+"\n\n"));};try{while(true){if(requestSignal?.aborted)throw new DOMException("Request aborted","AbortError");const {value,done}=await reader.read();pending+=decoder.decode(value||new Uint8Array(),{stream:!done});const lines=pending.split(/\r?\n/);pending=lines.pop()||"";for(const line of lines)emit(line);if(done)break;}if(pending)emit(pending);controller.enqueue(encoder.encode("data: [DONE]\n\n"));controller.close();}catch(error){controller.error(error)}finally{try{reader.releaseLock()}catch{}}},async cancel(reason){try{await reader.cancel(reason)}catch{}}});}
-function streamResponse(stream:ReadableStream<Uint8Array>,headers:Record<string,string>,model:string,provider:string,fallback:boolean,personal=false){return new Response(stream,{status:200,headers:{...headers,"Content-Type":"text/event-stream; charset=utf-8","Cache-Control":"no-cache, no-transform","Connection":"keep-alive","X-Accel-Buffering":"no","X-AI-Model":model,"X-AI-Provider":provider,"X-AI-Fallback":fallback?"true":"false","X-AI-Personal":personal?"true":"false"}});}
 async function authenticate(req: Request) {
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i,"");
   if (!token) throw new Error("يلزم تسجيل الدخول.");
