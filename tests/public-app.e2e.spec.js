@@ -110,7 +110,7 @@ test('homepage shows the introduction and four navigation actions; destination p
   page.on('pageerror', error => pageErrors.push(error.message));
   await mockPublicSupabase(page);
   await page.goto('/');
-  await expect(page.locator('#homeHero h1')).toContainText('طريقك إلى');
+  await expect(page.locator('.hero h1')).toContainText('طريقك إلى');
   await expect(page.locator('#platformQuickBar a')).toHaveCount(4);
   await expect(page.locator('#lessons')).toBeHidden();
   await expect(page.locator('#chat')).toBeHidden();
