@@ -19,7 +19,7 @@ export default async function handler(req,res) {
     const asciiFilename = filename.replace(/[^\x20-\x7E]/g,'_').replace(/[\r\n"]/g,'_');
     res.setHeader('Content-Type','application/pdf');
     res.setHeader('Content-Length',String(bytes.length));
-    res.setHeader('Content-Disposition','attachment; filename="'+asciiFilename+'"; filename*=UTF-8\'\''+encodeURIComponent(filename));
+    res.setHeader('Content-Disposition',(String(req.query?.download||'')==='1'?'attachment':'inline')+'; filename="'+asciiFilename+'"; filename*=UTF-8\'\''+encodeURIComponent(filename));
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Cache-Control','public, s-maxage=3600, stale-while-revalidate=86400');
     res.statusCode=200; return res.end(bytes);
