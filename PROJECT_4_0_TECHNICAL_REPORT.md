@@ -188,3 +188,29 @@ Migration reconciliation after the latest migration:
 - Content work: expanded the eight existing French/English lessons, added five language lessons (2 English, 3 French), and expanded the 16 mathematics, 9 natural-science and 8 physical-science lessons. The content audit reports all 84 active lessons now contain a source label, at least one example and three solved exercises; average explanation length 902 characters, minimum 657. No duplicate normalized titles were found within a subject.
 - Structural gaps: the lessons table has no separate fields for learning objectives or key terminology; none of the 84 active lessons has a YouTube link.
 - Official sources reviewed include ONPS textbooks and Ministry annual plans, but several plans are dated 2018 and ONPS references include 2022/2023 editions. This is not sufficient to certify full alignment with the 2026/2027 annual progression. Subject-specialist review and current progression mapping remain mandatory.
+
+
+## Session verification addendum — 2026-12-17 21:45 UTC
+
+### Confirmed live source-of-truth state
+- GitHub main HEAD at verification: `6db98f0b8edc3afa7bde510dcfde2b4fb89341f2`.
+- Latest Actions run: `50156397494` on that HEAD; completed with `success`.
+- Production deployment: `dpl_CEdm9pWW4VXxyRZu2b4jSbdbq2uk`, READY, alias `alnajaah-git.vercel.app`, source commit `7b019a2ac6dcd9d2e04cbdf93183458031d759bd`. Subsequent main commits in the observed history are documentation/report updates; the deployed code commit includes the current application-code changes.
+- Correct active Supabase project: `znmlvcgtjnafnzditbhn`, name `alnajaah`, region `eu-central-1`, status `ACTIVE_HEALTHY`. The separate `nldkdkrabgwjpsjxcefe` project is not the platform's active database.
+- Read-only live counts: subjects 13 total / 9 active; lessons 99 total / 84 attached to active subjects; exam_papers 1; AI conversations 4; AI messages 16; enabled AI provider configs 7. The one exam record remains a pending candidate and must not be counted as a published BEM paper.
+- Migration ledger: 44 applied versions, latest `20261217204423`.
+
+### Production runtime and deployment observations
+- The Vercel 24-hour runtime-error aggregation returned one PDF.js fake-worker error on older deployment `dpl_CnC2sHHP7KDGJKdhjr1dkFXEvJ6e` at 20:44 UTC. The latest production deployment is `dpl_CEdm9pWW4VXxyRZu2b4jSbdbq2uk`, deployed later with the client-side inspection change.
+- A 30-minute production error/fatal log query returned no records. This is only a narrow-window observation; the Hobby plan did not allow querying a wider raw runtime-log window. It is not proof of zero errors.
+- The web viewer could not open the production URL in this session, so no new interactive browser/device test is claimed. Prior smoke-test evidence remains as recorded above.
+
+### Current Supabase Advisor findings
+- Security Advisor: 3 functions callable by `anon` as SECURITY DEFINER helpers (`current_institution_id()`, `current_profile_role()`, `is_super_admin()`); 14 SECURITY DEFINER functions callable by authenticated users; 2 RLS-enabled provider configuration tables without policies; 45 multiple-permissive-policy findings.
+- The provider configuration tables are intentionally restricted by table grants and service-side access; adding permissive policies merely to silence the linter would weaken protection.
+- Performance Advisor continues to report multiple permissive policies and unused indexes. No index or policy was changed in this session because usage history and the exact policy overlap need targeted review and regression testing.
+- Health Advisor returned no findings.
+- No schema, user data, storage object, secret, provider configuration, or production deployment was modified during this verification.
+
+### Release readiness decision
+The repository/CI baseline is green and the latest application-code release is deployed. The product is **not yet eligible for a 4.0-complete declaration**: the BEM archive still has no verified published exam/correction; official curriculum mapping and specialist review are incomplete; adaptive learning, question bank, simulator, spaced revision and guardian features remain incomplete; live provider-backed streaming/fallback and five-role browser/PostgREST permission testing remain outstanding; migration history reconciliation and isolated rebuild remain unproven.
