@@ -9,8 +9,10 @@ export default async function handler(req,res) {
     res.statusCode=404; return res.end('PDF not found');
   }
   try {
-    const upstream = await fetch(SUPABASE_URL + '/storage/v1/object/public/learning-assets/' + path.split('/').map(encodeURIComponent).join('/'));
-    if (!upstream.ok) { res.statusCode=(upstream.status===404||upstream.status===400)?404:502; return res.end('PDF unavailable'); }
+    const range = String(req.headers?.range || '');
+    if (range && !/^bytes=\d*-\d*(,\d*-\d*)*$/.test(range)) { res.statusCode=416; return res.end('Invalid byte range'); }
+    const upstream = await fetch(SUPABASE_URL + '/storage/v1/object/public/learning-assets/' + path.split('/').map(encodeURIComponent).join('/'), { headers: range ? { Range: range } : {} });
+    if (!upstream.ok && upstream.status!==206) { res.statusCode=(upstream.status===404||upstream.status===400)?404:502; return res.end('PDF unavailable'); }
     const type = upstream.headers.get('content-type') || '';
     if (!type.toLowerCase().includes('pdf')) { res.statusCode=415; return res.end('File is not a PDF'); }
     const bytes = Buffer.from(await upstream.arrayBuffer());
@@ -21,8 +23,10 @@ export default async function handler(req,res) {
     res.setHeader('Content-Length',String(bytes.length));
     res.setHeader('Content-Disposition',(String(req.query?.download||'')==='1'?'attachment':'inline')+'; filename="'+asciiFilename+'"; filename*=UTF-8\'\''+encodeURIComponent(filename));
     res.setHeader('X-Content-Type-Options','nosniff');
+    res.setHeader('Accept-Ranges',upstream.headers.get('accept-ranges')||'bytes');
+    const contentRange=upstream.headers.get('content-range');if(contentRange)res.setHeader('Content-Range',contentRange);
     res.setHeader('Cache-Control','public, s-maxage=3600, stale-while-revalidate=86400');
-    res.statusCode=200; return res.end(bytes);
+    res.statusCode=upstream.status; return res.end(bytes);
   } catch (error) {
     console.error('exam PDF proxy failed',error);
     res.statusCode=502; return res.end('PDF unavailable');
