@@ -109,3 +109,33 @@ test('external PDF proxy checks the PDF signature before serving a full document
     assert.equal(res.statusCode,415);
   }finally{globalThis.fetch=originalFetch;}
 });
+
+
+test('PDF inspection returns a verified SHA-256, byte size and parsed page count', async()=>{
+  const {createHash}=await import('node:crypto');
+  let pdf='%PDF-1.4\n';
+  const objects=[
+    '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+    '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+    '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> >>\nendobj\n'
+  ];
+  const offsets=[0];
+  for(const object of objects){offsets.push(Buffer.byteLength(pdf,'ascii'));pdf+=object;}
+  const xrefOffset=Buffer.byteLength(pdf,'ascii');
+  pdf+='xref\n0 4\n0000000000 65535 f \n';
+  for(let i=1;i<=3;i++)pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+  pdf+='trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n'+xrefOffset+'\n%%EOF';
+  const bytes=Buffer.from(pdf,'ascii'),originalFetch=globalThis.fetch;
+  globalThis.fetch=async()=>new Response(bytes,{status:200,headers:{'content-type':'application/pdf'}});
+  const headers={},res={setHeader:(k,v)=>headers[k]=v,end:value=>{res.body=value},statusCode:0};
+  try{
+    await handler({query:{url:'https://www.onec-dz.net/sujets/bem/2025/sujet-bem-math-2025.pdf',inspect:'1'},headers:{}},res);
+    assert.equal(res.statusCode,200);
+    assert.equal(headers['Content-Type'],'application/json; charset=utf-8');
+    const metadata=JSON.parse(res.body);
+    assert.equal(metadata.size,bytes.length);
+    assert.equal(metadata.sha256,createHash('sha256').update(bytes).digest('hex'));
+    assert.equal(metadata.pageCount,1);
+    assert.equal(metadata.pdfSignature,true);
+  }finally{globalThis.fetch=originalFetch;}
+});
