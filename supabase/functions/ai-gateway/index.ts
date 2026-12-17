@@ -8,7 +8,7 @@ const cors = (req: Request) => {
   const allowed = new Set(["https://alnajaah-git.vercel.app", "https://alnajaah.vercel.app"]);
   const isAlnajaahVercelOrigin = /^https:\/\/alnajaah(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin);
   const responseOrigin = allowed.has(origin) || isAlnajaahVercelOrigin ? origin : "https://alnajaah-git.vercel.app";
-  return { "Access-Control-Allow-Origin": responseOrigin, "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Content-Type": "application/json; charset=utf-8", "Vary": "Origin" };
+  return { "Access-Control-Allow-Origin": responseOrigin, "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Expose-Headers": "X-AI-Model, X-AI-Provider, X-AI-Fallback, X-AI-Personal", "Content-Type": "application/json; charset=utf-8", "Vary": "Origin" };
 };
 const json = (body: unknown, status = 200, headers: Record<string,string>) => new Response(JSON.stringify(body), { status, headers });
 const defaults: Record<string,string> = {
@@ -53,7 +53,7 @@ async function callProvider(p: any, key: string, messages: any[], maxTokens = 80
     headers.Authorization = "Bearer " + key;
     body = { messages: prompt, max_tokens: maxTokens, temperature: 0.2, ...(streamMode ? {stream:true} : {}) };
   } else throw new Error("مزود غير مدعوم.");
-  const providerSignal = requestSignal ? AbortSignal.any([requestSignal, AbortSignal.timeout(45000)]) : AbortSignal.timeout(45000);
+  const providerSignal = requestSignal ? AbortSignal.any([requestSignal, AbortSignal.timeout(180000)]) : AbortSignal.timeout(45000);
   const response = await fetch(url, { method:"POST", headers, body:JSON.stringify(body), signal:providerSignal });
   if(streamMode){if(!response.ok){const detail=(await response.text()).replace(/\s+/g," ").slice(0,180);const hint=response.status===401?"مفتاح API غير صحيح":response.status===403?"لا توجد صلاحية":response.status===404?"النموذج أو المسار غير موجود":response.status===429?"الحصة أو حد السرعة":"";throw new Error("HTTP "+response.status+(hint?" — "+hint:"")+(detail?": "+detail:""));}if(!response.body)throw new Error("المزود لم يفتح قناة بث للإجابة.");return {stream:normalizeProviderStream(response.body,p.provider_type,requestSignal),usage:null};}
   const raw = await response.text();
@@ -219,7 +219,7 @@ Deno.serve(async (req: Request) => {
         if(personalError)failures.push("تعذر قراءة إعدادات مفتاحك الشخصي.");
         else if(personal){
           try{const key=await providerSecret(personal.secret_id);const p={...personal};const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false,req.signal,!!input.stream);await admin.from("platform_usage_events").insert({user_id:user.id,event_type:"ai_question",metadata:{provider:"مفتاح شخصي",model:p.model_id,usage:result.usage||null}});if(input.stream)return streamResponse(result.stream,headers,p.model_id,"مفتاحك الخاص",failures.length>0,true);return json({ok:true,content:result.content,model:p.model_id,provider:"مفتاحك الخاص",usage:result.usage,personal:true},200,headers);}
-          catch(err){if(req.signal.aborted)throw err;failures.push("تعذر استخدام مفتاحك الخاص: "+String((err as Error).message||"فشل الاتصال").slice(0,140));}
+          catch(err){if(req.signal.aborted)throw err;const personalMessage=String((err as Error).message||"فشل الاتصال");if(/HTTP 401|HTTP 403/.test(personalMessage))throw new Error("مفتاحك الشخصي مرفوض من المزود. صحح بيانات المصادقة قبل إعادة المحاولة.");failures.push("تعذر استخدام مفتاحك الخاص: "+personalMessage.slice(0,140));}
         }
       }
       const {data:providers,error}=await admin.from("ai_provider_configs").select("*").eq("is_enabled",true).order("priority").order("created_at");
@@ -242,6 +242,7 @@ Deno.serve(async (req: Request) => {
           const message=String((err as Error).message||"فشل الاتصال").slice(0,180);
           failures.push(p.name+": "+message);
           await admin.from("ai_provider_configs").update({last_status:"failed",last_error:message}).eq("id",p.id);
+          if(/HTTP 401|HTTP 403/.test(message))return json({error:"رفض المزود بيانات المصادقة لهذا النموذج؛ أوقف النظام الانتقال إلى نماذج أخرى حتى لا يخفي خطأ المفتاح.",fallback_errors:failures},502,headers);
         }
       }
       return json({error:providers?.length?"تعذر الحصول على إجابة من النماذج المفعلة.":failures.length?"تعذر الاتصال بالنموذج.":"لم يُفعّل أي نموذج ذكاء اصطناعي بعد.",fallback_errors:failures},503,headers);
