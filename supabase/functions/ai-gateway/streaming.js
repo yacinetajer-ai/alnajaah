@@ -3,30 +3,23 @@ export function normalizeProviderStream(body, providerType, requestSignal) {
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
 
-  const extract = (raw) => {
-    if (!raw || raw === "[DONE]") return "";
-    let value;
-    try { value = JSON.parse(raw); } catch { return ""; }
-
+  const extract = (value) => {
     if (providerType === "openai_compatible" || providerType === "nvidia") {
       const delta = value?.choices?.[0]?.delta?.content ?? value?.choices?.[0]?.message?.content ?? "";
       return typeof delta === "string"
         ? delta
         : Array.isArray(delta) ? delta.map((part) => part?.text || "").join("") : "";
     }
-
     if (providerType === "anthropic") {
       return value?.type === "content_block_delta" && value?.delta?.type === "text_delta"
         ? String(value.delta.text || "")
         : "";
     }
-
     if (providerType === "google_gemini") {
       return (value?.candidates?.[0]?.content?.parts || [])
         .map((part) => String(part?.text || ""))
         .join("");
     }
-
     const delta = value?.response ?? value?.result?.response ?? value?.output_text ?? "";
     return typeof delta === "string" ? delta : "";
   };
@@ -34,11 +27,18 @@ export function normalizeProviderStream(body, providerType, requestSignal) {
   return new ReadableStream({
     async start(controller) {
       let pending = "";
+      let upstreamComplete = false;
       const emit = (line) => {
         if (!line.startsWith("data:")) return;
         const raw = line.slice(5).trim();
-        if (!raw || raw === "[DONE]") return;
-        const delta = extract(raw);
+        if (!raw) return;
+        if (raw === "[DONE]") { upstreamComplete = true; return; }
+        let value;
+        try { value = JSON.parse(raw); } catch { return; }
+        if (providerType === "anthropic" && value?.type === "message_stop") upstreamComplete = true;
+        if (providerType === "google_gemini" && (value?.candidates || []).some((candidate) => !!candidate?.finishReason)) upstreamComplete = true;
+        if (providerType === "cloudflare_workers_ai" && (value?.done === true || value?.is_final === true || !!value?.finish_reason)) upstreamComplete = true;
+        const delta = extract(value);
         if (delta) controller.enqueue(encoder.encode("data: " + JSON.stringify({ delta }) + "\n\n"));
       };
 
@@ -53,6 +53,9 @@ export function normalizeProviderStream(body, providerType, requestSignal) {
           if (done) break;
         }
         if (pending) emit(pending);
+        if (!upstreamComplete && providerType !== "cloudflare_workers_ai") {
+          controller.enqueue(encoder.encode("data: " + JSON.stringify({ partial: true }) + "\n\n"));
+        }
         controller.enqueue(encoder.encode("data: [DONE]\n\n"));
         controller.close();
       } catch (error) {
