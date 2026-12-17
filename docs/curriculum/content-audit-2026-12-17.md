@@ -9,6 +9,8 @@
 6. المخطط السنوي الرسمي لعلوم الطبيعة والحياة 4AM (سبتمبر 2018): https://education.gov.dz/wp-content/uploads/2015/04/4-AM-sc-nat.pdf
 7. المخطط السنوي الرسمي للتاريخ والجغرافيا 4AM: https://education.gov.dz/wp-content/uploads/2015/04/4-AM-hist.pdf
 8. المخطط السنوي الرسمي للرياضيات 4AM: https://education.gov.dz/wp-content/uploads/2015/04/4-AM-maths.pdf
+9. دليل الأستاذ للإنجليزية 4AM، وزارة التربية الوطنية (2018): https://education.gov.dz/wp-content/uploads/2015/04/TAK-4-AM-ang.pdf
+10. تكييف كتاب الفرنسية 4AM، وزارة التربية الوطنية (2018): https://education.gov.dz/wp-content/uploads/2015/04/TAK-4-AM-francais.pdf
 
 المخططات المذكورة وثائق رسمية مفيدة للمقارنة، لكنها تعود إلى 2018؛ لذلك لم أعتبرها وحدها دليلاً كافياً على آخر تعديل وزاري للمنهاج في الموسم الدراسي الحالي. اعتمدت كتب ONPS المنشورة للموسم 2022/2023 كمرجع رسمي إضافي حيث أمكن.
 
