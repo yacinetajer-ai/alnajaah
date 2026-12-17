@@ -36,7 +36,12 @@ test('AI gateway validates identity, encrypts keys and routes around exhausted q
   assert.match(gateway, /ai_create_provider_secret/);
   assert.match(gateway, /ai_read_provider_secret/);
   assert.match(gateway, /ai_consume_provider_quota/);
-  assert.match(gateway, /for\(const p of providers/);
+  assert.match(gateway, /classifyTask\(messages\)/);
+  assert.match(gateway, /prioritizeProviders\(providers\|\|\[\],taskType\)/);
+  assert.match(gateway, /normalizeProviderStream/);
+  assert.match(gateway, /streamResponse/);
+  assert.match(gateway, /if\(!input\.stream\)await admin\.from\("ai_provider_configs"\)/);
+  assert.match(gateway, /for\(const p of orderedProviders/);
   assert.match(migration, /enable row level security/i);
   assert.match(migration, /revoke all on public\.ai_provider_configs from anon, authenticated/i);
   assert.match(migration, /grant execute on function public\.ai_read_provider_secret\(uuid\) to service_role/i);
