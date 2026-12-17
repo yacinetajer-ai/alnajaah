@@ -6,8 +6,8 @@ Updated: 2026-12-17 20:50 UTC
 
 - Repository: `yacinetajer-ai/alnajaah`, default branch `main`.
 - HEAD at the start of this execution: `b8078190f10ac8ff2918ffedaf9655308e4d836e`.
-- Latest implementation commit: `bafb0cdc0dc011ddb59df60680dfba8d293b726d` (stale AI health checks are now displayed as historical rather than currently healthy).
-- Latest documentation commit before this report refresh: `01c335e273c8a6456bebfad552e4b1f7e3f284d6` (performance advisor audit update; this report update follows).
+- Latest application-code commits: `df3f930449586dedcc48b97226b5eb83d354c7f8` (client-side external PDF inspection) and `450443fd597efd5c3f60553f3587948e4cac4b35` (remove server-side PDF.js worker dependency).
+- Latest documentation commit before this report refresh: `e8cea451e051f88e1fdfec2be2b4e1818dcc3b78` (production status update; this report update follows).
 - Supabase project: `znmlvcgtjnafnzditbhn` (`alnajaah`, ACTIVE_HEALTHY, eu-central-1). The separate legacy project `nldkdkrabgwjpsjxcefe` was not used.
 - Vercel project: `alnajaah-git`, ID `prj_hAl9asF5X9hIVVnH2n3A1xz1YD2w`; production alias `https://alnajaah-git.vercel.app`.
 - Latest READY production deployment inspected: `dpl_CnC2sHHP7KDGJKdhjr1dkFXEvJ6e`, commit `2055ab2e56701c66854fda98cc80d9e9b03b44b4`. It is behind current main.
@@ -137,7 +137,7 @@ Migration reconciliation after the latest migration:
 ## Incremental execution update — 2026-12-17 20:50 UTC
 
 ### Latest main state
-- Current main HEAD at this refresh: `01c335e273c8a6456bebfad552e4b1f7e3f284d6`.
+- Current main HEAD at this refresh: `e8cea451e051f88e1fdfec2be2b4e1818dcc3b78`.
 - Latest application-code commit: `bafb0cdc0dc011ddb59df60680dfba8d293b726d`.
 - Starting HEAD at the beginning of this execution remains `b8078190f10ac8ff2918ffedaf9655308e4d836e`.
 - The most recent production deployment is still `2055ab2e56701c66854fda98cc80d9e9b03b44b4`; it does not include the worker-packaging fix or later UI/security changes.
@@ -145,8 +145,9 @@ Migration reconciliation after the latest migration:
 ### Additional code and database work
 - `src/main.js`: added the BEM external-PDF source intake form (super-admin only), the pending verification/rejection queue, PDF preview actions in the queue, source/rights display on public exam cards, reversible account deactivation in the role-filtered admin list, and stale AI-provider health labeling.
 - `index.html`: added the external source PDF intake form; the form only creates unpublished pending records.
-- `api/exam-pdf.js`: added an allowlisted HTTPS external-PDF proxy, redirect-host validation, PDF signature validation, Range forwarding, and metadata inspection (SHA-256, byte size, parsed page count).
-- `vercel.json`: added `includeFiles` for `pdfjs-dist/legacy/build/pdf.worker.mjs`.
+- `api/exam-pdf.js`: allowlisted HTTPS external-PDF proxy, redirect-host validation, PDF signature validation and Range forwarding. Server-side PDF.js inspection was removed after the worker-bundling failure.
+- `src/main.js`: external source intake now downloads through the same-origin proxy and calls the existing browser `inspectPdfFile`/PDF.js code to compute SHA-256, size and page count; this avoids a server-side PDF.js worker dependency.
+- `vercel.json`: no PDF.js worker include is required after the client-side inspection change.
 - BEM migration `20261217203333_bem_exam_verification_workflow`: applied. Publication requires a verified official record, source/rights metadata and file metadata. The super-admin review RPCs require an explicit rights confirmation.
 - Active-profile migration `20261217204052_require_active_profiles_for_personal_data_policies`: applied. Disabled accounts lose access to their own AI conversations/messages, notifications, voice notes and profile self-update; contact-channel administration requires an active super-admin.
 - Performance migration `20261217204423_optimize_active_profile_rls_initplans`: applied; the six related `auth_rls_initplan` warnings disappeared.
@@ -161,11 +162,14 @@ Migration reconciliation after the latest migration:
 
 ### BEM source candidate and production PDF test
 - The indexed source `https://www.onec-dz.net/sujets/bem/2025/sujet-bem-math-2025.pdf` appears to be a real BEM mathematics 2024 paper (two pages; the PDF content carries Ministry/ONEC headings despite a 2025 path). It has not been inserted or published because explicit republication rights were not established.
-- The production metadata-inspection endpoint was exercised against this real PDF and returned HTTP 415. Vercel Runtime Logs identified the cause: `pdf.worker.mjs` was not bundled. The `vercel.json` includeFiles fix and a regression test are now in main, but Vercel deployment quota currently prevents production retesting.
-- Current exam database count remains 0. No synthetic papers or corrections were added.
+- The production PDF proxy itself successfully fetched the real file: HTTP 200, 222,166 bytes, PDF 1.6, byte-range support, and a two-page page tree. The old `?inspect=1` route returned HTTP 415 because the server-side worker was not bundled; the new client-side inspection fix is in main and passed CI but is not deployed yet.
+- One real 2024 mathematics candidate is now stored as a pending, unpublished review record. It is visible to the super-admin only; its SHA-256 is not yet available, its approval action remains disabled, and no corrections or public papers exist.
 
 ### Current CI and deployment status
-- The last fully completed green suite before the latest incremental changes was run `50153905472` on commit `b01a823b1515429d2c73523f8e67f265b40cde2b`: 68/68 Node tests and 30 Playwright tests passed.
-- A later run on commit `610490965ffa84f95d6eec8ccea9f41b95085b76` also completed successfully after the stale-health UI test was added.
-- The current main-head run `50154545996` is still in progress at this refresh; its result must be checked before declaring the latest branch fully tested.
+- Latest code-validation run `50155068585` on commit `1f54cea2bde652da5cefc2b6cb9e59c10b97d59` completed SUCCESS: 65/65 Node tests, 30/30 Playwright browser tests, dependency audit, syntax check, production build, app-shell verification and source archive upload passed.
+- The current main-head run `50155347424` on commit `e8cea451e051f88e1fdfec2be2b4e1818dcc3b78` is still in progress at this refresh; it contains later documentation and data-state updates and must finish before declaring the current HEAD green.
 - A manual production deployment request was rejected with HTTP 402 due the Vercel free-plan API deployment limit (>100/day), retry-after 86400 seconds. No further deploy attempts should be made until quota reset or the account owner resolves the limit.
+
+
+### Isolated migration test environment cost gate
+- Supabase quoted a database branch at **$0.01344/hour**. No branch was created and no cost was incurred because explicit user cost approval is required. The 27 missing historical SQL files were not recovered from the GitHub path history. Production schema changes continue to be tested in rollback-only transactions; a clean isolated rebuild remains unverified.
