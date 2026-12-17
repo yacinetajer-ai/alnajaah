@@ -235,7 +235,7 @@ Deno.serve(async (req: Request) => {
           failures.push(p.name+": "+message);
           await admin.from("ai_provider_configs").update({last_status:"failed",last_error:message}).eq("id",p.id);
           if(/HTTP 401|HTTP 403/.test(message))return json({error:"رفض المزود بيانات المصادقة لهذا النموذج؛ أوقف النظام الانتقال إلى نماذج أخرى حتى لا يخفي خطأ المفتاح.",fallback_errors:failures},502,headers);
-          if(/HTTP 429|HTTP 5\\d\\d/.test(message))await new Promise(resolve=>setTimeout(resolve,Math.min(500*Math.pow(2,Math.min(failures.length-1,2)),2000)));
+          if(/HTTP 429|HTTP 5\d\d/.test(message))await new Promise(resolve=>setTimeout(resolve,Math.min(500*Math.pow(2,Math.min(failures.length-1,2)),2000)));
         }
       }
       return json({error:providers?.length?"تعذر الحصول على إجابة من النماذج المفعلة.":failures.length?"تعذر الاتصال بالنموذج.":"لم يُفعّل أي نموذج ذكاء اصطناعي بعد.",fallback_errors:failures},503,headers);
