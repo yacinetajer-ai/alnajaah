@@ -36,6 +36,62 @@ Deno.serve(async(req)=>{
   if(audit.error)console.error("audit_log_write_failed",audit.error.code||"unknown");
   return new Response(JSON.stringify({ok:true,username:target.username,temporary_password:temporaryPassword}),{status:200,headers});
  }
+ if(body.operation==="admin_delete_student_preview"||body.operation==="admin_delete_student"){
+  const token=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");
+  if(!token)return new Response(JSON.stringify({error:"يلزم تسجيل الدخول."}),{status:401,headers});
+  const caller=createClient(url,anon,{auth:{persistSession:false},global:{headers:{Authorization:"Bearer "+token}}});
+  const {data:{user:actor},error:authError}=await caller.auth.getUser(token);
+  if(authError||!actor)return new Response(JSON.stringify({error:"جلسة الدخول غير صالحة."}),{status:401,headers});
+  const {data:actorProfile}=await admin.from("profiles").select("role,is_active").eq("id",actor.id).maybeSingle();
+  if(actorProfile?.role!=="super_admin"||!actorProfile.is_active)return new Response(JSON.stringify({error:"هذه العملية متاحة للمسؤول الأعلى فقط."}),{status:403,headers});
+  const targetId=String(body.user_id||"");
+  if(!/^[0-9a-f-]{36}$/i.test(targetId))return new Response(JSON.stringify({error:"معرف الحساب غير صالح."}),{status:400,headers});
+  const {data:preview,error:previewError}=await admin.rpc("admin_student_deletion_data",{p_user_id:targetId});
+  if(previewError||!preview)return new Response(JSON.stringify({error:"الحساب غير موجود أو ليس حساب تلميذ."}),{status:404,headers});
+  if(Number(preview.owned_groups||0)>0)return new Response(JSON.stringify({error:"لا يمكن حذف الحساب قبل نقل ملكية الأقسام التي يديرها."}),{status:409,headers});
+  const counts={
+   ai_conversations:Number(preview.ai_conversations||0),
+   ai_messages:Number(preview.ai_messages||0),
+   class_messages:Number(preview.class_messages||0),
+   group_memberships:Number(preview.group_memberships||0),
+   lesson_progress:Number(preview.lesson_progress||0),
+   favorites:Number(preview.favorites||0),
+   enrollments:Number(preview.enrollments||0),
+   notifications:Number(preview.notifications||0),
+   voice_notes:Number(preview.voice_notes||0),
+   class_files:Number(preview.class_files||0)
+  };
+  if(body.operation==="admin_delete_student_preview"){
+   return new Response(JSON.stringify({ok:true,preview:{username:preview.username,full_name:preview.full_name,counts,owned_groups:Number(preview.owned_groups||0)}}),{status:200,headers});
+  }
+  const confirmation=String(body.confirm_username||"").normalize("NFKC").trim().toLowerCase();
+  if(!preview.username||confirmation!==String(preview.username).normalize("NFKC").trim().toLowerCase())
+   return new Response(JSON.stringify({error:"لم يتطابق اسم المستخدم المكتوب مع الحساب المطلوب."}),{status:400,headers});
+  const started=await admin.from("audit_logs").insert({
+   actor_id:actor.id,action:"admin_student_deletion_started",entity_type:"profile",entity_id:targetId,details:counts
+  });
+  if(started.error)return new Response(JSON.stringify({error:"تعذر تسجيل عملية الحذف؛ لم يُحذف الحساب."}),{status:500,headers});
+  const deleted=await admin.auth.admin.deleteUser(targetId);
+  if(deleted.error){
+   await admin.from("audit_logs").insert({actor_id:actor.id,action:"admin_student_deletion_failed",entity_type:"profile",entity_id:targetId,details:{error_code:deleted.error.code||"unknown"}});
+   return new Response(JSON.stringify({error:"تعذر حذف الحساب. لم تكتمل العملية."}),{status:400,headers});
+  }
+  const voicePaths=Array.isArray(preview.voice_note_paths)?preview.voice_note_paths:[];
+  let cleanupPending=false;
+  if(voicePaths.length){
+   const removed=await admin.storage.from("ai-voice-notes").remove(voicePaths);
+   if(removed.error){
+    cleanupPending=true;
+    await admin.from("audit_logs").insert({actor_id:actor.id,action:"admin_student_voice_cleanup_failed",entity_type:"profile",entity_id:targetId,details:{file_count:voicePaths.length,error_code:removed.error.statusCode||"unknown"}});
+   }
+  }
+  const completed=await admin.from("audit_logs").insert({
+   actor_id:actor.id,action:"admin_student_deleted",entity_type:"profile",entity_id:targetId,
+   details:{...counts,class_messages_anonymized:counts.class_messages,voice_cleanup_pending:cleanupPending}
+  });
+  if(completed.error)console.error("student_delete_audit_write_failed",completed.error.code||"unknown");
+  return new Response(JSON.stringify({ok:true,deleted:true,counts,cleanup_pending:cleanupPending}),{status:200,headers});
+ }
  const {username,password}=body,u=String(username||"").normalize("NFKC").trim().toLowerCase();
  if(!/^[\p{L}\p{N}._-]{3,24}$/u.test(u)||typeof password!=="string")return new Response(JSON.stringify({error:"بيانات الدخول غير صحيحة."}),{status:401,headers});
  const ip=req.headers.get("cf-connecting-ip")||req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";
@@ -46,5 +102,5 @@ Deno.serve(async(req)=>{
  const email="u-"+await hash(u)+"@login.alnajaah.invalid",signed=await auth.auth.signInWithPassword({email,password});
  if(signed.error||!signed.data.session)return new Response(JSON.stringify({error:"اسم المستخدم أو كلمة المرور غير صحيحة."}),{status:401,headers});
  return new Response(JSON.stringify({session:signed.data.session,user:p.data}),{status:200,headers});
- }catch(_){return new Response(JSON.stringify({error:"تعذر تسجيل الدخول."}),{status:400,headers})}
+ }catch(_){return new Response(JSON.stringify({error:"تعذر تنفيذ العملية."}),{status:400,headers})}
 });
