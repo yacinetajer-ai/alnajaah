@@ -76,7 +76,9 @@ The app already has a streaming implementation:
 Current live data:
 - 9 active subjects.
 - 84 lessons linked to active subjects; 99 lesson rows total when inactive subjects are included.
-- All 84 active-subject lesson rows have non-empty content. This is a structural check only, not proof of scientific correctness or full official curriculum coverage.
+- All 84 active-subject lessons are published, have non-empty detailed content, a non-empty examples array, at least two exercises and a populated term field. Each currently has exactly one example entry; none has a YouTube link.
+- Visibility split: 78 public lessons and 6 institution-scoped lessons. The SEO build correctly exposes only the 78 public lessons; institution-scoped lessons are not put into the public sitemap.
+- This is a structural check only, not proof of scientific correctness or full official curriculum coverage. Curriculum mapping, duplication review, sources and video selection remain open.
 - `exam_papers`: 0 records.
 - Enabled AI provider configurations: 7.
 
