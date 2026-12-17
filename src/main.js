@@ -589,9 +589,143 @@ document.addEventListener('click',async e=>{
 $('lessonAdminList').addEventListener('click',async e=>{const edit=e.target.closest('[data-edit-lesson]');if(edit){$('existingLessonId').value=edit.dataset.editLesson;$('existingLessonId').dispatchEvent(new Event('change'));$('lessonForm').scrollIntoView({behavior:'smooth',block:'start'});return}const b=e.target.closest('[data-delete-lesson]');if(!b)return;if(profile?.role!=='super_admin')return toast('الحذف متاح للمسؤول الأعلى فقط');const x=adminLessons.find(v=>v.id===b.dataset.deleteLesson);if(!x||!confirm('هل تريد حذف الدرس نهائيا؟ '+x.title))return;b.disabled=true;const r=await db.from('lessons').delete().eq('id',x.id);if(r.error){b.disabled=false;return toast('تعذر الحذف: '+r.error.message)}toast('تم حذف الدرس');await loadPublic();await refreshAdmin()});
 $('institutionForm').onsubmit=async e=>{e.preventDefault();if(profile?.role!=='super_admin')return toast('إضافة المؤسسات متاحة للمدير الأعلى فقط');const f=new FormData(e.target),r=await db.from('institutions').insert({name:f.get('name'),slug:'org-'+crypto.randomUUID().slice(0,10),wilaya:f.get('wilaya'),municipality:f.get('municipality')});toast(r.error?.message||'تمت إضافة المؤسسة');if(!r.error){e.target.reset();await refreshAdmin()}};
 $('lessonForm').onsubmit=async e=>{e.preventDefault();if(!['super_admin','institution_admin','teacher'].includes(profile?.role))return toast('إضافة الدروس غير متاحة لهذا الحساب');const f=new FormData(e.target);let examples=[],exercises=[];try{examples=f.get('examples')?.trim()?JSON.parse(f.get('examples')):[];exercises=f.get('exercises')?.trim()?JSON.parse(f.get('exercises')):[];if(!Array.isArray(examples)||!Array.isArray(exercises))throw new Error('الأمثلة والتمرينات يجب أن تكون مصفوفتين بصيغة JSON.')}catch(_){return toast('صيغة JSON للأمثلة أو التمرينات غير صحيحة.')}const payload={title:f.get('title'),subject_id:f.get('subject_id'),unit:f.get('unit'),term:f.get('term')||'غير محدد',lesson_order:Number(f.get('lesson_order')||0),content:f.get('content'),detailed_content:f.get('detailed_content')||'',examples,exercises,youtube_url:f.get('youtube_url')||null,is_published:f.has('publish'),created_by:user.id,institution_id:profile?.institution_id||null};const lessonId=f.get('existing_lesson_id');const r=lessonId?await db.from('lessons').update(payload).eq('id',lessonId):await db.from('lessons').insert(payload);toast(r.error?.message||(lessonId?'تم تحديث الدرس':'تم حفظ الدرس'));if(!r.error){e.target.reset();$('existingLessonId').value='';await loadPublic();await refreshAdmin()}};
-async function uploadAssets(files,folder){const paths=[];for(const file of files){const path=folder+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^\w.\\-]/g,'_'),r=await db.storage.from('learning-assets').upload(path,file);if(r.error)throw r.error;paths.push(path)}return paths}
-$('examBulkZipForm').onsubmit=async e=>{e.preventDefault();if(profile?.role!=='super_admin')return toast('استيراد الأرشيف متاح للمسؤول الأعلى فقط');const input=e.target.elements.archive,file=input.files?.[0];if(!file)return toast('اختر ملف ZIP أولا');if(file.size>200*1024*1024)return toast('حجم ملف ZIP يتجاوز 200 ميغابايت');const button=e.target.querySelector('button[type="submit"]');button.disabled=true;button.textContent='جار فحص الأرشيف...';try{const {JSZip}=await loadOfficeModules(),zip=await JSZip.loadAsync(file),groups=new Map(),entries=Object.values(zip.files).filter(x=>!x.dir&&!x.name.startsWith('__MACOSX/'));if(!entries.length)throw new Error('الأرشيف فارغ');for(const entry of entries){const base=entry.name.split('/').pop();if(!base||base.startsWith('.'))continue;if(!base.toLowerCase().endsWith('.pdf'))throw new Error('يوجد ملف غير PDF داخل الأرشيف: '+base);const match=base.match(/^(20\d{2})__(.+)__(موضوع|التصحيح|تصحيح)\.pdf$/i);if(!match)throw new Error('اسم الملف غير مطابق للنمط المطلوب: '+base);const year=Number(match[1]),subjectLabel=match[2].trim(),kind=match[3];if(year<2007||year>new Date().getFullYear())throw new Error('سنة غير مقبولة في اسم الملف: '+base);const subject=subjects.find(x=>x.name.trim().toLowerCase()===subjectLabel.toLowerCase());if(!subject)throw new Error('اسم المادة غير مطابق لمادة نشطة: '+subjectLabel);const key=year+'|'+subject.id;if(!groups.has(key))groups.set(key,{year,subject, papers:[],solutions:[]});const blob=await entry.async('blob');if(blob.size>20*1024*1024)throw new Error('الملف أكبر من 20 ميغابايت: '+base);if(blob.size<8)throw new Error('ملف PDF فارغ أو تالف: '+base);const pdf=new File([blob],base,{type:'application/pdf'});if(kind==='موضوع')groups.get(key).papers.push(pdf);else groups.get(key).solutions.push(pdf)}const ready=[...groups.values()];if(!ready.length||ready.some(x=>!x.papers.length))throw new Error('كل مادة وسنة يجب أن تتضمن ملف موضوع واحدًا على الأقل.');let saved=0;for(const group of ready){const image_paths=await uploadAssets(group.papers,'papers'),solution_paths=await uploadAssets(group.solutions,'solutions');const result=await db.from('exam_papers').insert({title:'موضوع شهادة التعليم المتوسط '+group.year+' — '+group.subject.name,subject_id:group.subject.id,year:group.year,exam_type:'BEM',image_paths,solution_paths,is_published:e.target.elements.publish.checked,institution_id:null});if(result.error)throw result.error;saved++}toast('اكتمل الاستيراد: '+saved+' سجلات امتحان.');e.target.reset();await loadPublic()}catch(error){console.error('BEM ZIP import failed:',error);toast('تعذر استيراد الأرشيف: '+(error.message||'خطأ غير معروف'))}finally{button.disabled=false;button.textContent='فحص الأرشيف واستيراد ملفات PDF'}};
-$('examForm').onsubmit=async e=>{e.preventDefault();if(!['super_admin','institution_admin'].includes(profile?.role))return toast('إضافة الامتحانات متاحة للإدارة فقط');const f=new FormData(e.target),paperFiles=[...f.getAll('paper')].filter(x=>x.size),solutionFiles=[...f.getAll('solution')].filter(x=>x.size),isBem=(f.get('exam_type')||'BEM')==='BEM';if(isBem&&!paperFiles.length)return toast('أرفق ملف الموضوع بصيغة PDF قبل النشر.');if(isBem&&[...paperFiles,...solutionFiles].some(x=>x.type!=='application/pdf'&&!x.name.toLowerCase().endsWith('.pdf')))return toast('أرشيف شهادة التعليم المتوسط يقبل ملفات PDF فقط.');try{const image_paths=await uploadAssets(paperFiles,'papers'),solution_paths=await uploadAssets(solutionFiles,'solutions'),r=await db.from('exam_papers').insert({title:f.get('title'),subject_id:f.get('subject_id'),year:+f.get('year'),exam_type:f.get('exam_type')||'BEM',image_paths,solution_paths,is_published:f.has('publish'),institution_id:profile?.institution_id||null});if(r.error)throw r.error;toast('تم حفظ الموضوع');e.target.reset();await loadPublic()}catch(x){toast(x.message)}};
+async function uploadAssets(files,folder){
+ const paths=[];
+ try{
+  for(const file of files){
+   const path=folder+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^\\w.\\-]/g,'_');
+   const result=await db.storage.from('learning-assets').upload(path,file);
+   if(result.error)throw result.error;
+   paths.push(path);
+  }
+  return paths;
+ }catch(error){
+  if(paths.length)await db.storage.from('learning-assets').remove(paths);
+  throw error;
+ }
+}
+async function inspectPdfFile(file){
+ if(!file||file.size<8)throw new Error('ملف PDF فارغ أو غير صالح.');
+ if(file.size>20*1024*1024)throw new Error('حجم ملف PDF يتجاوز 20 ميغابايت: '+file.name);
+ const buffer=await file.arrayBuffer(),bytes=new Uint8Array(buffer);
+ const header=new TextDecoder().decode(bytes.subarray(0,1024));
+ if(!header.includes('%PDF-'))throw new Error('الملف لا يحمل ترويسة PDF سليمة: '+file.name);
+ const pdfjs=await loadPdfModules(),pdf=await pdfjs.getDocument({data:bytes}).promise;
+ const pageCount=pdf.numPages;await pdf.destroy();
+ if(!Number.isInteger(pageCount)||pageCount<1)throw new Error('تعذر التحقق من صفحات الملف: '+file.name);
+ const digest=await crypto.subtle.digest('SHA-256',buffer);
+ const sha256=Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join('');
+ return {sha256,size:bytes.byteLength,pageCount};
+}
+$('examBulkZipForm').onsubmit=async e=>{
+ e.preventDefault();
+ if(profile?.role!=='super_admin')return toast('استيراد الأرشيف الوطني متاح للمسؤول الأعلى فقط');
+ const f=new FormData(e.target),file=f.get('archive');
+ if(!file||!file.size)return toast('اختر ملف ZIP أولا');
+ if(file.size>200*1024*1024)return toast('حجم ملف ZIP يتجاوز 200 ميغابايت');
+ const session=String(f.get('session')||'').normalize('NFKC').trim();
+ const source_label=String(f.get('source_label')||'').trim();
+ const source_url=String(f.get('source_url')||'').trim()||null;
+ const license_note=String(f.get('license_note')||'').trim();
+ if(!session||session.length>80||!source_label||source_label.length>160||!license_note||license_note.length>1000)return toast('أدخل الدورة والمصدر وبيان حقوق إعادة النشر بصورة صحيحة.');
+ if(source_url&&!/^https:\/\//i.test(source_url))return toast('رابط المصدر يجب أن يبدأ بـ https://');
+ const button=e.target.querySelector('button[type="submit"]');button.disabled=true;button.textContent='جار فحص ملفات PDF...';
+ try{
+  const {JSZip}=await loadOfficeModules(),zip=await JSZip.loadAsync(file),groups=new Map();
+  const entries=Object.values(zip.files).filter(x=>!x.dir&&!x.name.startsWith('__MACOSX/'));
+  if(!entries.length)throw new Error('الأرشيف فارغ');
+  for(const entry of entries){
+   const base=entry.name.split('/').pop();if(!base||base.startsWith('.'))continue;
+   if(!base.toLowerCase().endsWith('.pdf'))throw new Error('يوجد ملف غير PDF داخل الأرشيف: '+base);
+   const match=base.match(/^(20\\d{2})__(.+)__(موضوع|التصحيح|تصحيح)\\.pdf$/i);
+   if(!match)throw new Error('اسم الملف غير مطابق للنمط المطلوب: '+base);
+   const year=Number(match[1]),subjectLabel=match[2].trim(),kind=match[3];
+   if(year<2007||year>new Date().getFullYear())throw new Error('سنة غير مقبولة في اسم الملف: '+base);
+   const subject=subjects.find(x=>x.name.trim().toLowerCase()===subjectLabel.toLowerCase());
+   if(!subject)throw new Error('اسم المادة غير مطابق لمادة نشطة: '+subjectLabel);
+   const key=year+'|'+subject.id;
+   if(!groups.has(key))groups.set(key,{year,subject,papers:[],solutions:[]});
+   const blob=await entry.async('blob'),pdf=new File([blob],base,{type:'application/pdf'}),metadata=await inspectPdfFile(pdf);
+   if(kind==='موضوع')groups.get(key).papers.push({file:pdf,metadata});
+   else groups.get(key).solutions.push({file:pdf,metadata});
+  }
+  const ready=[...groups.values()];
+  if(!ready.length||ready.some(x=>!x.papers.length))throw new Error('كل مادة وسنة يجب أن تتضمن ملف موضوع واحدًا على الأقل.');
+  for(const group of ready){
+   const duplicate=await db.from('exam_papers').select('id').eq('year',group.year).eq('subject_id',group.subject.id).eq('session',session).eq('exam_type','BEM').maybeSingle();
+   if(duplicate.error)throw duplicate.error;
+   if(duplicate.data)throw new Error('يوجد امتحان مسجل مسبقاً للمادة والسنة والدورة: '+group.subject.name+' '+group.year);
+  }
+  let saved=0;
+  for(const group of ready){
+   let uploaded=[];
+   try{
+    const image_paths=await uploadAssets(group.papers.map(x=>x.file),'papers');uploaded.push(...image_paths);
+    const solution_paths=await uploadAssets(group.solutions.map(x=>x.file),'solutions');uploaded.push(...solution_paths);
+    const payload={
+     title:'موضوع شهادة التعليم المتوسط '+group.year+' — '+group.subject.name+' — '+session,
+     subject_id:group.subject.id,year:group.year,exam_type:'BEM',session,image_paths,solution_paths,
+     is_published:false,institution_id:null,source_label,source_url,license_note,
+     verification_status:'pending',is_official:false,
+     paper_sha256s:group.papers.map(x=>x.metadata.sha256),paper_sizes:group.papers.map(x=>x.metadata.size),
+     paper_page_counts:group.papers.map(x=>x.metadata.pageCount),
+     solution_sha256s:group.solutions.map(x=>x.metadata.sha256),solution_sizes:group.solutions.map(x=>x.metadata.size),
+     solution_page_counts:group.solutions.map(x=>x.metadata.pageCount)
+    };
+    const result=await db.from('exam_papers').insert(payload);
+    if(result.error)throw result.error;
+    saved++;
+   }catch(error){
+    if(uploaded.length)await db.storage.from('learning-assets').remove(uploaded);
+    throw error;
+   }
+  }
+  toast('تم استيراد '+saved+' سجلات إلى قائمة مراجعة المسؤول الأعلى؛ لم يُنشر أي ملف تلقائياً.');
+  e.target.reset();await loadPublic();await refreshAdmin();
+ }catch(error){console.error('BEM ZIP import failed:',error);toast('تعذر استيراد الأرشيف: '+(error.message||'خطأ غير معروف'))}
+ finally{button.disabled=false;button.textContent='فحص الأرشيف واستيراد ملفات PDF للمراجعة'}
+};
+$('examForm').onsubmit=async e=>{
+ e.preventDefault();
+ if(!['super_admin','institution_admin'].includes(profile?.role))return toast('إضافة الامتحانات متاحة للإدارة فقط');
+ const f=new FormData(e.target),paperFiles=[...f.getAll('paper')].filter(x=>x.size),solutionFiles=[...f.getAll('solution')].filter(x=>x.size);
+ const examType=String(f.get('exam_type')||'BEM'),isBem=examType==='BEM';
+ if(isBem&&profile?.role!=='super_admin')return toast('إضافة امتحانات شهادة التعليم المتوسط واعتمادها متاح للمسؤول الأعلى فقط.');
+ if(isBem&&!paperFiles.length)return toast('أرفق ملف الموضوع بصيغة PDF قبل حفظه للمراجعة.');
+ const session=String(f.get('session')||'الدورة العادية').normalize('NFKC').trim();
+ const source_label=String(f.get('source_label')||'').trim(),source_url=String(f.get('source_url')||'').trim()||null,license_note=String(f.get('license_note')||'').trim();
+ if(isBem&&(!source_label||!license_note))return toast('أدخل مصدر الملف وبيان حقوق إعادة النشر قبل حفظ امتحان البيام.');
+ if(isBem&&source_url&&!/^https:\/\//i.test(source_url))return toast('رابط المصدر يجب أن يبدأ بـ https://');
+ let uploaded=[];
+ try{
+  let paperMeta=[],solutionMeta=[];
+  if(isBem){
+   for(const file of [...paperFiles,...solutionFiles]){
+    if(file.type!=='application/pdf'&&!file.name.toLowerCase().endsWith('.pdf'))throw new Error('أرشيف شهادة التعليم المتوسط يقبل ملفات PDF فقط.');
+   }
+   for(const file of paperFiles)paperMeta.push(await inspectPdfFile(file));
+   for(const file of solutionFiles)solutionMeta.push(await inspectPdfFile(file));
+  }
+  const image_paths=await uploadAssets(paperFiles,'papers');uploaded.push(...image_paths);
+  const solution_paths=await uploadAssets(solutionFiles,'solutions');uploaded.push(...solution_paths);
+  const payload={
+   title:f.get('title'),subject_id:f.get('subject_id'),year:+f.get('year'),exam_type:examType,session,
+   image_paths,solution_paths,is_published:isBem?false:f.has('publish'),institution_id:isBem?null:(profile?.institution_id||null),
+   source_label:source_label||null,source_url,license_note:license_note||null,
+   verification_status:'pending',is_official:false,
+   paper_sha256s:paperMeta.map(x=>x.sha256),paper_sizes:paperMeta.map(x=>x.size),paper_page_counts:paperMeta.map(x=>x.pageCount),
+   solution_sha256s:solutionMeta.map(x=>x.sha256),solution_sizes:solutionMeta.map(x=>x.size),solution_page_counts:solutionMeta.map(x=>x.pageCount)
+  };
+  const result=await db.from('exam_papers').insert(payload);
+  if(result.error)throw result.error;
+  toast(isBem?'تم حفظ امتحان البيام في قائمة المراجعة؛ لن يظهر للتلاميذ قبل اعتماده.':'تم حفظ الامتحان.');
+  e.target.reset();await loadPublic();await refreshAdmin();
+ }catch(error){
+  if(uploaded.length)await db.storage.from('learning-assets').remove(uploaded);
+  if(error?.code==='23505')return toast('يوجد امتحان مسجل مسبقاً للمادة والسنة والدورة المحددة.');
+  toast(error.message||'تعذر حفظ الامتحان.');
+ }
+};
 $('newsForm').onsubmit=async e=>{e.preventDefault();if(!['super_admin','institution_admin'].includes(profile?.role))return toast('إضافة الإعلانات متاحة للإدارة فقط');const f=new FormData(e.target),r=await db.from('announcements').insert({title:f.get('title'),body:f.get('body'),is_published:f.has('publish'),published_at:f.has('publish')?new Date().toISOString():null,institution_id:profile?.institution_id||null});toast(r.error?.message||'تم حفظ الإعلان');if(!r.error){e.target.reset();await loadPublic()}};
 
 const contactLabels={phone:'هاتف',whatsapp:'واتساب',email:'بريد إلكتروني',facebook:'فيسبوك',instagram:'إنستغرام',telegram:'تلغرام',website:'موقع إلكتروني',other:'تواصل'};
