@@ -57,6 +57,7 @@ export default async function handler(req,res) {
   try {
     const range = String(req.headers?.range || '');
     if (range && !/^bytes=\d*-\d*(,\d*-\d*)*$/.test(range)) { res.statusCode=416; return res.end('Invalid byte range'); }
+    if (String(req.query?.inspect||'')==='1' && range) { res.statusCode=400; return res.end('Inspection requires a full PDF response'); }
     let upstream, filename;
     if (externalUrl) {
       const result = await fetchAllowedExternalPdf(externalUrl, range);
