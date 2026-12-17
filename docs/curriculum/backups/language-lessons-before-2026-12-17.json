@@ -1,0 +1,246 @@
+{
+  "captured_at": "2026-12-17",
+  "note": "Backup of eight published French and English lesson records before curriculum content expansion. Restore only if explicitly required.",
+  "rows": [
+    {
+      "subject": "اللغة الإنجليزية",
+      "id": "25b5e6af-650a-49a1-928e-9bfc6839f32b",
+      "title": "Cause, result and contrast",
+      "unit": "Communication",
+      "term": "الفصل الثاني",
+      "lesson_order": 0,
+      "content": "Use because to introduce a reason, so to show a result, and but or although to express contrast. Example: He stayed home because it was raining. It was raining, so the match was cancelled.",
+      "detailed_content": "Use because to introduce a reason, so to show a result, and but or although to express contrast. Example: He stayed home because it was raining. It was raining, so the match was cancelled.\n\nطريقة الاستيعاب والتطبيق:\n1- اقرأ المفاهيم والتعريفات وحدد الكلمات المفتاحية.\\n2- اربط كل قاعدة أو فكرة بمثال من الدرس.\\n3- أنجز النشاط التطبيقي ثم قارن خطواتك بالتصحيح النموذجي.\\n4- أعد صياغة الخلاصة بأسلوبك وراجع مواضع الخطأ.",
+      "examples": [
+        {
+          "title": "مثال تطبيقي مرتبط بالدرس",
+          "prompt": "Application task — lesson “Cause, result and contrast”: write your own example, apply the target grammar or communication rule, then explain why your answer is correct. Lesson reference: Use because to introduce a reason, so to show a result, and but or although to express contrast. Example: He stayed home because it was raining. It was raining, so the match was cancelled.\n\nطريقة الاستيعاب والتطبيق:\n1- اقرأ المفاهيم والتعريفات وحدد الكلمات المفتاحية.\\n2- اربط كل قاعدة أو فكرة بمثال من الدرس.\\n3- أنجز النشاط التطبيقي ثم قارن خطواتك بالتصحيح النموذجي.\\n4- أعد صياغة الخلاصة بأسلوبك وراجع مواضع الخطأ.",
+          "solution": "Correction: check the sentence structure, verb form and target rule. The answer must use the lesson pattern correctly and communicate a clear meaning."
+        }
+      ],
+      "exercises": [
+        {
+          "prompt": "Exercise 1 — Write three original sentences using «Cause, result and contrast». Check grammar, word order and meaning.",
+          "solution": "Model answer: sentences must use the target structure correctly, with correct tense, word order and spelling. Other valid answers are possible."
+        },
+        {
+          "prompt": "Exercise 2 — Correct a deliberately incorrect sentence of your own related to «Cause, result and contrast», then explain the correction.",
+          "solution": "Model answer: the correction should fix the target grammar point and preserve the intended meaning."
+        }
+      ],
+      "source_label": "ملخص أصلي لمنصة النجاح؛ أعد استنادا إلى عناوين دروس السنة الرابعة متوسط ومراجع تعليمية جزائرية.",
+      "youtube_url": null
+    },
+    {
+      "subject": "اللغة الإنجليزية",
+      "id": "f8ea32f4-7958-4ea5-b741-b8434b11915a",
+      "title": "Giving advice and obligation",
+      "unit": "Grammar",
+      "term": "الفصل الأول",
+      "lesson_order": 1,
+      "content": "Use should and shouldn't to give advice: You should revise regularly. Use must and mustn't for strong obligation or prohibition. Use have to for an external rule. After modal verbs, use the base form without to.",
+      "detailed_content": "Use should and shouldn't to give advice: You should revise regularly. Use must and mustn't for strong obligation or prohibition. Use have to for an external rule. After modal verbs, use the base form without to.\n\nطريقة الاستيعاب والتطبيق:\n1- اقرأ المفاهيم والتعريفات وحدد الكلمات المفتاحية.\\n2- اربط كل قاعدة أو فكرة بمثال من الدرس.\\n3- أنجز النشاط التطبيقي ثم قارن خطواتك بالتصحيح النموذجي.\\n4- أعد صياغة الخلاصة بأسلوبك وراجع مواضع الخطأ.",
+      "examples": [
+        {
+          "title": "مثال تطبيقي مرتبط بالدرس",
+          "prompt": "Application task — lesson “Giving advice and obligation”: write your own example, apply the target grammar or communication rule, then explain why your answer is correct. Lesson reference: Use should and shouldn't to give advice: You should revise regularly. Use must and mustn't for strong obligation or prohibition. Use have to for an external rule. After modal verbs, use the base form without to.\n\nطريقة الاستيعاب والتطبيق:\n1- اقرأ المفاهيم والتعريفات وحدد الكلمات المفتاحية.\\n2- اربط كل قاعدة أو فكرة بمثال من الدرس.\\n3- أنجز النشاط التطبيقي ثم قارن خطواتك بالتصحيح النموذجي.\\n4- أعد صياغة الخلاصة بأسلوبك وراجع مواضع الخطأ.",
+          "solution": "Correction: check the sentence structure, verb form and target rule. The answer must use the lesson pattern correctly and communicate a clear meaning."
+        }
+      ],
+      "exercises": [
+        {
+          "prompt": "Exercise 1 — Write three original sentences using «Giving advice and obligation». Check grammar, word order and meaning.",
+          "solution": "Model answer: sentences must use the target structure correctly, with correct tense, word order and spelling. Other valid answers are possible."
+        },
+        {
+          "prompt": "Exercise 2 — Correct a deliberately incorrect sentence of your own related to «Giving advice and obligation», then explain the correction.",
+          "solution": "Model answer: the correction should fix the target grammar point and preserve the intended meaning."
+        }
+      ],
+      "source_label": "ملخص أصلي لمنصة النجاح؛ أعد استنادا إلى عناوين دروس السنة الرابعة متوسط ومراجع تعليمية جزائرية.",
+      "youtube_url": null
+    },
+    {
+      "subject": "اللغة الإنجليزية",
+      "id": "757bc634-047d-4cf3-983c-2f33d9279bf3",
+      "title": "Past simple",
+      "unit": "Grammar",
+      "term": "الفصل الأول",
+      "lesson_order": 2,
+      "content": "Use the past simple for completed actions in the past. Regular verbs take -ed; irregular verbs have special forms. Negative: subject + did not + base verb. Question: Did + subject + base verb?",
+      "detailed_content": "The past simple describes an action that started and finished at a definite time in the past. Common time expressions are yesterday, last week, two days ago and in 2020.\\n\\nAffirmative form: subject + past form of the verb. Regular verbs usually take -ed (visit → visited); irregular verbs have a special form (go → went, see → saw, buy → bought).\\n\\nNegative form: subject + did not (didn’t) + base verb. Do not add -ed after did: She didn’t visit us, not she didn’t visited us.\\n\\nQuestion form: Did + subject + base verb? Example: Did they arrive early? Short answers: Yes, they did / No, they didn’t. With the verb be, use was/were directly: Was he tired?\\n\\nTo write accurately, identify the time marker, choose the past form in affirmative sentences, and use the base form after did or didn’t.",
+      "examples": [
+        {
+          "title": "Affirmative and negative",
+          "prompt": "Change: They visit the museum. (yesterday) into the past simple, then make it negative.",
+          "solution": "Affirmative: They visited the museum yesterday. Negative: They didn’t visit the museum yesterday. After didn’t, use the base verb visit."
+        },
+        {
+          "title": "Irregular verb",
+          "prompt": "Complete: Last Friday, Sara (go) to the library and (read) a story.",
+          "solution": "Last Friday, Sara went to the library and read a story. Go → went; read → read (same spelling, different pronunciation)."
+        }
+      ],
+      "exercises": [
+        {
+          "answer": 0,
+          "prompt": "Choose the correct form: 1) Did you (see / saw) Ali? 2) We (didn’t played / didn’t play) football. 3) My father (buy / bought) a new book yesterday.",
+          "options": [
+            "see / didn’t play / bought",
+            "saw / didn’t played / buy",
+            "see / didn’t played / bought"
+          ],
+          "solution": "1) see: after Did use the base form. 2) didn’t play: after didn’t use the base form. 3) bought: affirmative past simple of buy."
+        }
+      ],
+      "source_label": "ملخص أصلي لمنصة النجاح؛ أعد استنادا إلى عناوين دروس السنة الرابعة متوسط ومراجع تعليمية جزائرية.",
+      "youtube_url": null
+    },
+    {
+      "subject": "اللغة الإنجليزية",
+      "id": "b2ff4189-26f8-46c8-b60d-7d3e4978fc11",
+      "title": "Writing an informal email",
+      "unit": "Writing",
+      "term": "الفصل الثالث",
+      "lesson_order": 3,
+      "content": "An informal email includes a greeting, an opening sentence, the main message in clear paragraphs, a closing sentence and a friendly sign-off. Use present simple for habits and past simple for completed events. Check spelling and punctuation.",
+      "detailed_content": "An informal email includes a greeting, an opening sentence, the main message in clear paragraphs, a closing sentence and a friendly sign-off. Use present simple for habits and past simple for completed events. Check spelling and punctuation.\n\nطريقة الاستيعاب والتطبيق:\n1- اقرأ المفاهيم والتعريفات وحدد الكلمات المفتاحية.\\n2- اربط كل قاعدة أو فكرة بمثال من الدرس.\\n3- أنجز النشاط التطبيقي ثم قارن خطواتك بالتصحيح النموذجي.\\n4- أعد صياغة الخلاصة بأسلوبك وراجع مواضع الخطأ.",
+      "examples": [
+        {
+          "title": "مثال تطبيقي مرتبط بالدرس",
+          "prompt": "Application task — lesson “Writing an informal email”: write your own example, apply the target grammar or communication rule, then explain why your answer is correct. Lesson reference: An informal email includes a greeting, an opening sentence, the main message in clear paragraphs, a closing sentence and a friendly sign-off. Use present simple for habits and past simple for completed events. Check spelling and punctuation.\n\nطريقة الاستيعاب والتطبيق:\n1- اقرأ المفاهيم والتعريفات وحدد الكلمات المفتاحية.\\n2- اربط كل قاعدة أو فكرة بمثال من الدرس.\\n3- أنجز النشاط التطبيقي ثم قارن خطواتك بالتصحيح النموذجي.\\n4- أعد صياغة الخلاصة بأسلوبك وراجع مواضع الخطأ.",
+          "solution": "Correction: check the sentence structure, verb form and target rule. The answer must use the lesson pattern correctly and communicate a clear meaning."
+        }
+      ],
+      "exercises": [
+        {
+          "prompt": "Exercise 1 — Write three original sentences using «Writing an informal email». Check grammar, word order and meaning.",
+          "solution": "Model answer: sentences must use the target structure correctly, with correct tense, word order and spelling. Other valid answers are possible."
+        },
+        {
+          "prompt": "Exercise 2 — Correct a deliberately incorrect sentence of your own related to «Writing an informal email», then explain the correction.",
+          "solution": "Model answer: the correction should fix the target grammar point and preserve the intended meaning."
+        }
+      ],
+      "source_label": "ملخص أصلي لمنصة النجاح؛ أعد استنادا إلى عناوين دروس السنة الرابعة متوسط ومراجع تعليمية جزائرية.",
+      "youtube_url": null
+    },
+    {
+      "subject": "اللغة الفرنسية",
+      "id": "31d65188-5b69-423e-8b95-7a4a0cb2fc92",
+      "title": "La cause, la conséquence et le but",
+      "unit": "Grammaire",
+      "term": "الفصل الأول",
+      "lesson_order": 0,
+      "content": "La cause explique pourquoi: parce que, puisque, à cause de. La conséquence exprime le résultat: donc, alors, si bien que. Le but indique l'objectif: pour, afin de, afin que. On choisit le connecteur selon le sens et le mode verbal.",
+      "detailed_content": "La cause indique la raison d’un fait. On emploie notamment parce que, puisque et à cause de. « Parce que » est suivi d’une proposition: Il reste à la maison parce qu’il est malade. « À cause de » est suivi d’un nom: Le match est annulé à cause de la pluie.\\n\\nLa conséquence exprime le résultat: donc, alors, c’est pourquoi, si bien que. Exemple: Il a beaucoup plu, donc la route est inondée.\\n\\nLe but indique l’objectif recherché: pour, afin de + infinitif lorsque le sujet est le même; afin que + subjonctif lorsque les sujets sont différents. Exemple: Elle révise pour réussir. Le professeur explique afin que les élèves comprennent.\\n\\nMéthode: repérer le rapport logique (raison, résultat ou objectif), puis choisir le connecteur et vérifier la construction grammaticale.",
+      "examples": [
+        {
+          "title": "Identifier le rapport logique",
+          "prompt": "Classez les expressions: parce que / donc / afin de.",
+          "solution": "Parce que exprime la cause; donc exprime la conséquence; afin de exprime le but et se construit avec un infinitif."
+        },
+        {
+          "title": "Transformer",
+          "prompt": "Reliez: Il travaille. Il veut réussir. Utilisez un connecteur de but.",
+          "solution": "Il travaille afin de réussir. Le sujet est le même, donc on emploie afin de + infinitif."
+        }
+      ],
+      "exercises": [
+        {
+          "prompt": "Complétez avec parce que, donc ou afin de: 1) Il s’entraîne … gagner. 2) Elle est absente … elle est malade. 3) Il a oublié son réveil, … il est arrivé en retard.",
+          "solution": "1) afin de (but). 2) parce que (cause). 3) donc (conséquence)."
+        }
+      ],
+      "source_label": "ملخص أصلي لمنصة النجاح؛ أعد استنادا إلى عناوين دروس السنة الرابعة متوسط ومراجع تعليمية جزائرية.",
+      "youtube_url": null
+    },
+    {
+      "subject": "اللغة الفرنسية",
+      "id": "9b2d8e09-c69d-4a49-85b6-670c7fae18fd",
+      "title": "La voix active et la voix passive",
+      "unit": "Grammaire",
+      "term": "الفصل الثاني",
+      "lesson_order": 1,
+      "content": "À la voix active, le sujet fait l'action. À la voix passive, le sujet subit l'action. Le complément d'objet direct devient sujet et l'ancien sujet devient complément d'agent introduit par par ou de. Le temps verbal est conservé.",
+      "detailed_content": "À la voix active, le sujet fait l'action. À la voix passive, le sujet subit l'action. Le complément d'objet direct devient sujet et l'ancien sujet devient complément d'agent introduit par par ou de. Le temps verbal est conservé.\n\nطريقة الاستيعاب والتطبيق:\n1- اقرأ المفاهيم والتعريفات وحدد الكلمات المفتاحية.\\n2- اربط كل قاعدة أو فكرة بمثال من الدرس.\\n3- أنجز النشاط التطبيقي ثم قارن خطواتك بالتصحيح النموذجي.\\n4- أعد صياغة الخلاصة بأسلوبك وراجع مواضع الخطأ.",
+      "examples": [
+        {
+          "title": "مثال تطبيقي مرتبط بالدرس",
+          "prompt": "Activité d’application — leçon «La voix active et la voix passive»: réalise une transformation ou une courte production en appliquant la règle étudiée. Justifie ton choix à partir de cette règle: À la voix active, le sujet fait l'action. À la voix passive, le sujet subit l'action. Le complément d'objet direct devient sujet et l'ancien sujet devient complément d'agent introduit par par ou de. Le temps verbal est conservé.\n\nطريقة الاستيعاب والتطبيق:\n1- اقرأ المفاهيم والتعريفات وحدد الكلمات المفتاحية.\\n2- اربط كل قاعدة أو فكرة بمثال من الدرس.\\n3- أنجز النشاط التطبيقي ثم قارن خطواتك بالتصحيح النموذجي.\\n4- أعد صياغة الخلاصة بأسلوبك وراجع مواضع الخطأ.",
+          "solution": "Correction: vérifie la structure grammaticale, le connecteur ou la transformation demandée, puis justifie la réponse par la règle de la leçon."
+        }
+      ],
+      "exercises": [
+        {
+          "prompt": "Exercice 1 — Rédige trois phrases qui appliquent la règle «La voix active et la voix passive», puis justifie brièvement tes choix.",
+          "solution": "Corrigé: les phrases doivent respecter la règle, les accords, la conjugaison et le sens. Plusieurs réponses correctes sont possibles."
+        },
+        {
+          "prompt": "Exercice 2 — Transforme une phrase ou un court paragraphe pour montrer une autre utilisation de «La voix active et la voix passive».",
+          "solution": "Corrigé: la transformation doit conserver le sens demandé et respecter la construction grammaticale étudiée."
+        }
+      ],
+      "source_label": "ملخص أصلي لمنصة النجاح؛ أعد استنادا إلى عناوين دروس السنة الرابعة متوسط ومراجع تعليمية جزائرية.",
+      "youtube_url": null
+    },
+    {
+      "subject": "اللغة الفرنسية",
+      "id": "8412d3ab-0386-4fb7-b28d-de14d9436556",
+      "title": "Le discours direct et indirect",
+      "unit": "Grammaire",
+      "term": "الفصل الثاني",
+      "lesson_order": 2,
+      "content": "Le discours direct rapporte les paroles telles qu'elles sont prononcées. Le discours indirect les intègre avec que, si ou un mot interrogatif. Il faut adapter les pronoms, les temps et les indications de lieu et de temps.",
+      "detailed_content": "Le discours direct rapporte les paroles telles qu'elles sont prononcées. Le discours indirect les intègre avec que, si ou un mot interrogatif. Il faut adapter les pronoms, les temps et les indications de lieu et de temps.\n\nطريقة الاستيعاب والتطبيق:\n1- اقرأ المفاهيم والتعريفات وحدد الكلمات المفتاحية.\\n2- اربط كل قاعدة أو فكرة بمثال من الدرس.\\n3- أنجز النشاط التطبيقي ثم قارن خطواتك بالتصحيح النموذجي.\\n4- أعد صياغة الخلاصة بأسلوبك وراجع مواضع الخطأ.",
+      "examples": [
+        {
+          "title": "مثال تطبيقي مرتبط بالدرس",
+          "prompt": "Activité d’application — leçon «Le discours direct et indirect»: réalise une transformation ou une courte production en appliquant la règle étudiée. Justifie ton choix à partir de cette règle: Le discours direct rapporte les paroles telles qu'elles sont prononcées. Le discours indirect les intègre avec que, si ou un mot interrogatif. Il faut adapter les pronoms, les temps et les indications de lieu et de temps.\n\nطريقة الاستيعاب والتطبيق:\n1- اقرأ المفاهيم والتعريفات وحدد الكلمات المفتاحية.\\n2- اربط كل قاعدة أو فكرة بمثال من الدرس.\\n3- أنجز النشاط التطبيقي ثم قارن خطواتك بالتصحيح النموذجي.\\n4- أعد صياغة الخلاصة بأسلوبك وراجع مواضع الخطأ.",
+          "solution": "Correction: vérifie la structure grammaticale, le connecteur ou la transformation demandée, puis justifie la réponse par la règle de la leçon."
+        }
+      ],
+      "exercises": [
+        {
+          "prompt": "Exercice 1 — Rédige trois phrases qui appliquent la règle «Le discours direct et indirect», puis justifie brièvement tes choix.",
+          "solution": "Corrigé: les phrases doivent respecter la règle, les accords, la conjugaison et le sens. Plusieurs réponses correctes sont possibles."
+        },
+        {
+          "prompt": "Exercice 2 — Transforme une phrase ou un court paragraphe pour montrer une autre utilisation de «Le discours direct et indirect».",
+          "solution": "Corrigé: la transformation doit conserver le sens demandé et respecter la construction grammaticale étudiée."
+        }
+      ],
+      "source_label": "ملخص أصلي لمنصة النجاح؛ أعد استنادا إلى عناوين دروس السنة الرابعة متوسط ومراجع تعليمية جزائرية.",
+      "youtube_url": null
+    },
+    {
+      "subject": "اللغة الفرنسية",
+      "id": "4c64caaf-a6c7-4a91-ae87-257fad0f234e",
+      "title": "Le texte argumentatif",
+      "unit": "Production écrite",
+      "term": "الفصل الأول",
+      "lesson_order": 3,
+      "content": "Un texte argumentatif défend une opinion avec des arguments et des exemples. Il comprend une introduction, un développement organisé par des connecteurs logiques et une conclusion. Connecteurs: d'abord, ensuite, en effet, cependant, donc, enfin.",
+      "detailed_content": "Un texte argumentatif défend une opinion avec des arguments et des exemples. Il comprend une introduction, un développement organisé par des connecteurs logiques et une conclusion. Connecteurs: d'abord, ensuite, en effet, cependant, donc, enfin.\n\nطريقة الاستيعاب والتطبيق:\n1- اقرأ المفاهيم والتعريفات وحدد الكلمات المفتاحية.\\n2- اربط كل قاعدة أو فكرة بمثال من الدرس.\\n3- أنجز النشاط التطبيقي ثم قارن خطواتك بالتصحيح النموذجي.\\n4- أعد صياغة الخلاصة بأسلوبك وراجع مواضع الخطأ.",
+      "examples": [
+        {
+          "title": "مثال تطبيقي مرتبط بالدرس",
+          "prompt": "Activité d’application — leçon «Le texte argumentatif»: réalise une transformation ou une courte production en appliquant la règle étudiée. Justifie ton choix à partir de cette règle: Un texte argumentatif défend une opinion avec des arguments et des exemples. Il comprend une introduction, un développement organisé par des connecteurs logiques et une conclusion. Connecteurs: d'abord, ensuite, en effet, cependant, donc, enfin.\n\nطريقة الاستيعاب والتطبيق:\n1- اقرأ المفاهيم والتعريفات وحدد الكلمات المفتاحية.\\n2- اربط كل قاعدة أو فكرة بمثال من الدرس.\\n3- أنجز النشاط التطبيقي ثم قارن خطواتك بالتصحيح النموذجي.\\n4- أعد صياغة الخلاصة بأسلوبك وراجع مواضع الخطأ.",
+          "solution": "Correction: vérifie la structure grammaticale, le connecteur ou la transformation demandée, puis justifie la réponse par la règle de la leçon."
+        }
+      ],
+      "exercises": [
+        {
+          "prompt": "Exercice 1 — Rédige trois phrases qui appliquent la règle «Le texte argumentatif», puis justifie brièvement tes choix.",
+          "solution": "Corrigé: les phrases doivent respecter la règle, les accords, la conjugaison et le sens. Plusieurs réponses correctes sont possibles."
+        },
+        {
+          "prompt": "Exercice 2 — Transforme une phrase ou un court paragraphe pour montrer une autre utilisation de «Le texte argumentatif».",
+          "solution": "Corrigé: la transformation doit conserver le sens demandé et respecter la construction grammaticale étudiée."
+        }
+      ],
+      "source_label": "ملخص أصلي لمنصة النجاح؛ أعد استنادا إلى عناوين دروس السنة الرابعة متوسط ومراجع تعليمية جزائرية.",
+      "youtube_url": null
+    }
+  ]
+}
