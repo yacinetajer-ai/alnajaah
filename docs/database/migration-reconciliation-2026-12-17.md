@@ -1,0 +1,72 @@
+# سجل مطابقة ترحيلات Supabase — 2026-12-17
+
+## نطاق الفحص
+- المشروع: `znmlvcgtjnafnzditbhn` (alnajaah، eu-central-1).
+- الفرع: `main`.
+- فُحص سجل الترحيلات الحي في Supabase ومجلد `supabase/migrations` في المستودع.
+- هذا الملف **جرد توثيقي فقط**؛ ليس خط أساس قابلاً لإعادة البناء، ولم تُنفذ أي أوامر `db push` أو reset أو تعديل لسجل الترحيلات.
+
+## النتيجة
+- ترحيلات مطبقة في قاعدة البيانات: **32**.
+- ملفات ترحيل محلية: **5**.
+- أسماء محلية لها مقابل في السجل الحي: **5**.
+- تطابق الإصدار المحلي مع سجل Supabase: **1**.
+- اختلاف رقم الإصدار مع تطابق الاسم: **4**.
+- ترحيلات مطبقة لا يقابلها ملف محلي بالاسم: **27**.
+
+## الملفات المحلية ومقابلها في قاعدة البيانات
+- `20261207171000_fix_public_read_helpers_and_limit_curriculum_to_nine_subjects.sql` ← سجل Supabase: `20261207170848` / `fix_public_read_helpers_and_limit_curriculum_to_nine_subjects`
+- `20261207174200_add_structured_lesson_details_and_video_links.sql` ← سجل Supabase: `20261207174407` / `add_structured_lesson_details_and_video_links`
+- `20261210200319_ai_model_registry_and_vault_secrets.sql` ← سجل Supabase: `20261210200319` / `ai_model_registry_and_vault_secrets`
+- `20261210204000_ai_personal_provider_account_id.sql` ← سجل Supabase: `20261210203820` / `ai_personal_provider_account_id`
+- `20261211161000_add_nvidia_nim_provider.sql` ← سجل Supabase: `20261211160246` / `add_nvidia_nim_provider`
+
+## سجل Supabase كما أُعيد وقت الفحص
+| Version | Migration |
+|---|---|
+| `20261206142903` | `foundation_multitenant_platform` |
+| `20261206142944` | `owner_bootstrap_and_tenant_boundaries` |
+| `20261206143004` | `admin_profile_management_rpc` |
+| `20261206143327` | `security_function_privileges_and_indexes` |
+| `20261206144602` | `protect_root_super_admin_identity` |
+| `20261206144721` | `restrict_learning_asset_uploads` |
+| `20261206145303` | `class_groups_realtime_messaging` |
+| `20261206145328` | `harden_profile_self_service_permissions` |
+| `20261206145530` | `allow_scoped_admin_moderation_of_class_chats` |
+| `20261206150001` | `username_only_authentication_and_superadmin_bootstrap` |
+| `20261206150026` | `username_auth_rate_limiting` |
+| `20261206150441` | `profile_self_and_scoped_admin_read_access` |
+| `20261206150636` | `lock_down_profile_table_privileges` |
+| `20261206150707` | `revoke_anonymous_security_definer_execution` |
+| `20261206150711` | `grant_authenticated_role_helpers` |
+| `20261207170848` | `fix_public_read_helpers_and_limit_curriculum_to_nine_subjects` |
+| `20261207174407` | `add_structured_lesson_details_and_video_links` |
+| `20261207181824` | `curriculum_terms_and_superadmin_lesson_deletion` |
+| `20261207182328` | `cascade_lesson_dependents_on_superadmin_delete` |
+| `20261210200319` | `ai_model_registry_and_vault_secrets` |
+| `20261210203419` | `ai_personal_keys_and_permissions` |
+| `20261210203820` | `ai_personal_provider_account_id` |
+| `20261211160246` | `add_nvidia_nim_provider` |
+| `20261211190007` | `enable_pg_net_for_secure_provider_validation` |
+| `20261211190130` | `add_admin_usage_metrics_and_ai_events` |
+| `20261213205229` | `ai_conversation_history` |
+| `20261214103945` | `secure_ai_history_admin_read_and_voice_notes` |
+| `20261214104406` | `align_admin_ai_metrics_and_restrict_metrics_rpc` |
+| `20261214104834` | `replace_generic_lesson_examples_with_subject_specific_tasks` |
+| `20261214104850` | `replace_generic_lesson_exercises_with_applied_practice` |
+| `20261214104854` | `disable_openrouter_provider_without_available_credits` |
+| `20261217115852` | `add_admin_managed_contact_channels` |
+
+## قرار السلامة
+1. لا تشغّل `supabase db push` على الإنتاج في هذه الحالة.
+2. لا تعدّل جدول `supabase_migrations.schema_migrations` ولا تحذف أي سجل.
+3. لا تعِد تسمية ملفات الترحيل الأربعة ذات الإصدارات المختلفة بصورة تلقائية؛ يلزم استرجاع ملفاتها الأصلية أو إثبات تطابق محتواها مع التغييرات المطبقة.
+4. لا يمكن اعتبار هذا الجرد baseline؛ إذ لا توجد في المستودع ملفات 27 ترحيلاً مطبقاً، كما لم يتوفر فرع تطوير منفصل لاختبار إعادة بناء قاعدة البيانات.
+5. الخطوة الآمنة التالية هي الحصول على نسخة schema-only موثوقة من PostgreSQL، واستعادة ملفات الترحيلات الأصلية من نسخة احتياطية أو سجل CI، ثم إعادة البناء على قاعدة منفصلة ومقارنة المخطط والبيانات المرجعية قبل أي تغيير إنتاجي.
+
+## ملاحظات تحقق مرتبطة بالمخطط الحي
+- جدول `class_groups` لا يحتوي سجلات وقت الفحص.
+- يوجد فهرس فريد على `invite_code` بالفعل.
+- لا يوجد قيد فريد ظاهر يمنع تكرار أسماء الأقسام بعد التطبيع.
+- دالة `join_class_group` تتحقق من الحساب النشط، والدور المسموح، ونشاط القسم، ومطابقة المؤسسة؛ وتمنع المعلم من الانضمام إلا إلى قسمه.
+- لم تُطبق أي تغييرات DDL أثناء هذا التدقيق.
