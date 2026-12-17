@@ -180,3 +180,11 @@ Migration reconciliation after the latest migration:
 - The lockfile was refreshed; `npm ci` and `npm audit --audit-level=high` returned 0 vulnerabilities in the Vercel sandbox.
 - GitHub Actions now uses `npm ci` and fails on high/critical dependency advisories.
 - Latest code-validation run `50155068585` on `1f54cea2bde652da5cefc2b6cb9e59c10b97d59`: 65/65 Node tests and 30/30 Playwright tests passed; production build and app-shell verification passed. The later current-main run `50155347424` was still in progress at this report refresh.
+
+
+## Curriculum/content audit — 2026-12-17
+- Active lessons: 84 across the nine approved subjects; 15 records attached to inactive subjects remain preserved but unpublished.
+- Distribution: Mathematics 16; Islamic Education 15; Arabic 9; Natural Sciences 9; Physical Sciences & Technology 8; History & Geography 8; French 7; Civic Education 6; English 6.
+- Content work: expanded the eight existing French/English lessons, added five language lessons (2 English, 3 French), and expanded the 16 mathematics, 9 natural-science and 8 physical-science lessons. The content audit reports all 84 active lessons now contain a source label, at least one example and three solved exercises; average explanation length 902 characters, minimum 657. No duplicate normalized titles were found within a subject.
+- Structural gaps: the lessons table has no separate fields for learning objectives or key terminology; none of the 84 active lessons has a YouTube link.
+- Official sources reviewed include ONPS textbooks and Ministry annual plans, but several plans are dated 2018 and ONPS references include 2022/2023 editions. This is not sufficient to certify full alignment with the 2026/2027 annual progression. Subject-specialist review and current progression mapping remain mandatory.
