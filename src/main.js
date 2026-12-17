@@ -298,7 +298,7 @@ async function loadAiHistory(selectLatest=true){
  else if(!r.data?.length){aiCurrentConversationId=null;aiConversation=[];renderAiConversation()}
 }
 async function openAiConversation(id,refreshList=true){
- if(aiRequestBusy)return toast('انتظر انتهاء الرد الحالي قبل الانتقال إلى محادثة أخرى.');
+ if(aiRequestBusy||aiMediaRecorder?.state==='recording')return toast('انتظر انتهاء الرد أو التسجيل الصوتي قبل الانتقال إلى محادثة أخرى.');
  const c=await db.from('ai_conversations').select('id,title').eq('id',id).eq('user_id',user.id).single();
  if(c.error)return toast('تعذر فتح المحادثة: '+c.error.message);
  const r=await db.from('ai_conversation_messages').select('role,content,created_at').eq('conversation_id',id).eq('user_id',user.id).order('created_at',{ascending:true}).limit(200);
@@ -338,7 +338,7 @@ async function replaceSavedAiMessages(){
  await loadAiHistory(false);
 }
 async function startNewAiConversation(){
- if(aiRequestBusy)return toast('انتظر انتهاء الرد الحالي.');
+ if(aiRequestBusy||aiMediaRecorder?.state==='recording')return toast('انتظر انتهاء الرد أو التسجيل الصوتي قبل إنشاء محادثة جديدة.');
  aiCurrentConversationId=null;aiConversation=[];renderAiConversation();$('aiQuestion').focus();renderAiHistoryList((await db.from('ai_conversations').select('id,title,updated_at').eq('user_id',user.id).order('updated_at',{ascending:false}).limit(60)).data||[]);
 }
 $('aiNewConversation')?.addEventListener('click',startNewAiConversation);
