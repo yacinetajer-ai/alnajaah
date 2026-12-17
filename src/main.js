@@ -274,7 +274,7 @@ async function refreshAdmin(){
  $('aiAdminOnlyHeader')?.classList.toggle('hidden',!isRoot);
  $('institutionForm').classList.toggle('hidden',!isRoot);
  $('lessonForm').classList.toggle('hidden',!(isRoot||isInstitutionAdmin||isTeacher));
- $('examForm').classList.toggle('hidden',!(isRoot||isInstitutionAdmin));$('examBulkZipForm')?.classList.toggle('hidden',!isRoot);$('bemReviewQueue')?.classList.toggle('hidden',!isRoot);
+ $('examForm').classList.toggle('hidden',!(isRoot||isInstitutionAdmin));$('examBulkZipForm')?.classList.toggle('hidden',!isRoot);$('examSourceLinkForm')?.classList.toggle('hidden',!isRoot);$('bemReviewQueue')?.classList.toggle('hidden',!isRoot);
  $('newsForm').classList.toggle('hidden',!(isRoot||isInstitutionAdmin));
  $('adminUsers').parentElement.classList.toggle('hidden',isTeacher);
  $('adminModal').querySelector('h2').textContent=isTeacher?'فضاء الأستاذ':isInstitutionAdmin?'لوحة إدارة المؤسسة':'لوحة الإدارة المركزية';
