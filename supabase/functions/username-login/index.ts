@@ -26,6 +26,14 @@ Deno.serve(async(req)=>{
   const temporaryPassword=Array.from(bytes,b=>alphabet[b%alphabet.length]).join("");
   const changed=await admin.auth.admin.updateUserById(targetId,{password:temporaryPassword});
   if(changed.error)return new Response(JSON.stringify({error:"تعذر إعادة تعيين كلمة المرور."}),{status:400,headers});
+  const audit=await admin.from("audit_logs").insert({
+   actor_id:actor.id,
+   action:"admin_password_reset",
+   entity_type:"profile",
+   entity_id:targetId,
+   details:{method:"temporary_password"}
+  });
+  if(audit.error)console.error("audit_log_write_failed",audit.error.code||"unknown");
   return new Response(JSON.stringify({ok:true,username:target.username,temporary_password:temporaryPassword}),{status:200,headers});
  }
  const {username,password}=body,u=String(username||"").normalize("NFKC").trim().toLowerCase();
