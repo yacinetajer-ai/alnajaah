@@ -222,8 +222,9 @@ test('assistant plus menu opens searchable lesson picker and keeps attachment in
   await page.locator('[data-ai-attach="lesson"]').click();
   await expect(page.locator('#aiLessonPicker')).toBeVisible();
   await expect(page.locator('#aiLessonSelect option').nth(1)).toBeAttached({ timeout: 10000 });
-  await page.locator('#aiLessonSearch').fill('التوكيد');
-  await expect(page.locator('#aiLessonSelect option:not([hidden])')).toHaveCount(2);
+  await page.locator('#aiLessonSearch').fill('الدالة الخطية');
+  await expect(page.locator('#aiLessonSelect option:not([hidden])')).toHaveCount(1);
+  await expect(page.locator('#aiLessonSelect option:not([hidden])').first()).toContainText('الدالة الخطية');
 });
 
 test('AI history opens as an overlay drawer and chat fills the phone viewport', async ({ page }) => {
