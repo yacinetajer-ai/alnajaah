@@ -49,3 +49,10 @@ test('missing objects in public storage return 404', async()=>{
     assert.equal(res.statusCode,404);
   }finally{globalThis.fetch=originalFetch;}
 });
+
+test('PDF endpoint forwards valid byte ranges for the embedded PDF reader', async()=>{
+  const originalFetch=globalThis.fetch;let receivedRange='';
+  globalThis.fetch=async(_url,options)=>{receivedRange=options?.headers?.Range||'';return new Response(Buffer.from('%PDF-partial'),{status:206,headers:{'content-type':'application/pdf','content-range':'bytes 0-11/100','accept-ranges':'bytes'}})};
+  const headers={},res={setHeader:(k,v)=>headers[k]=v,end:value=>{res.body=value},statusCode:0};
+  try{await handler({headers:{range:'bytes=0-11'},query:{path:'papers/bem/2025/math.pdf'}},res);assert.equal(receivedRange,'bytes=0-11');assert.equal(res.statusCode,206);assert.equal(headers['Content-Range'],'bytes 0-11/100');assert.equal(headers['Accept-Ranges'],'bytes');assert.ok(Buffer.isBuffer(res.body))}finally{globalThis.fetch=originalFetch}
+});
