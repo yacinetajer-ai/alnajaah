@@ -131,7 +131,7 @@ test('homepage shows the introduction and four navigation actions; destination p
 test('super-admin sees the normal public homepage until the account button is pressed', async ({ page }) => {
   await loginAiTestStudent(page, '88888888-8888-4888-8888-888888888888', 'super_admin');
   await page.goto('/');
-  await expect(page.locator('h1')).toContainText('طريقك إلى');
+  await expect(page.locator('.hero h1')).toContainText('طريقك إلى');
   await expect(page.locator('#platformQuickBar a')).toHaveCount(4);
   await expect(page.locator('#adminModal')).toBeHidden();
   await expect(page.locator('#adminQuickNav')).toBeHidden();
@@ -447,7 +447,9 @@ test('AI tutor stop button cancels a pending response and leaves the question vi
 test('super-admin-only assistant header and role-specific user explorer are present and guarded', async () => {
   const { readFile } = await import('node:fs/promises');
   const [html, js] = await Promise.all([readFile(new URL('../index.html', import.meta.url), 'utf8'), readFile(new URL('../src/main.js', import.meta.url), 'utf8')]);
-  expect(html).toContain('id="aiAdminOnlyHeader" class="hidden');
+  expect(html).not.toContain('id="aiAdminOnlyHeader"');
+  expect(html).not.toContain('النجاح · محرك ذكاء اصطناعي متعدد النماذج');
+  expect(html).toContain('النجاح – مساعدك الدراسي');
   expect(js).toContain("const isSuperAdmin=profile?.role==='super_admin'");
   expect(js).toContain("['adminOverview','adminQuickNav','aiAdminPanel','adminGroupPanel','lessonAdminPanel']");
   expect(js).toContain("'/lessons':{selector:'#lessons'");
