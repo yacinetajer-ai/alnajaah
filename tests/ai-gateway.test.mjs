@@ -76,3 +76,15 @@ test('from-scratch identity questions return the intended affirmative answer', a
  assert.equal(isFromScratchQuestion.test('أريد تعلم الرياضيات من الصفر'),false);
  assert.match(gateway,/if\(fromScratchQuestion\)return json\(\{ok:true,content:"نعم\."/);
 });
+
+
+test('creator identity questions return the configured platform creator', async () => {
+ const gateway=await read('supabase/functions/ai-gateway/index.ts');
+ const line=gateway.split('\n').find(x=>x.includes('const creatorQuestion='));
+ assert.ok(line);
+ const match=line.match(/const creatorQuestion=\/(.+)\/i\.test\(latestUserText\);/);
+ assert.ok(match);
+ const isCreatorQuestion=new RegExp(match[1],'i');
+ for(const q of ['من صنعك؟','من صنع منصة النجاح؟','من برمجك؟','Who made you?','Who created the platform?','Qui a créé la plateforme ?']) assert.equal(isCreatorQuestion.test(q),true,q);
+ assert.match(gateway,/if\(creatorQuestion\)return json\(\{ok:true,content:"أسامة باهي"/);
+});
