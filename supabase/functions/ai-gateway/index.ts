@@ -44,7 +44,7 @@ async function callProvider(p: any, key: string, messages: any[], maxTokens = 80
     const system = prompt.filter((m:any)=>m.role==="system").map((m:any)=>m.content).join("\n");
     body = { model: p.model_id, max_tokens: maxTokens, ...(system ? {system} : {}), messages: prompt.filter((m:any)=>m.role!=="system").map((m:any)=>({role:m.role==="assistant"?"assistant":"user",content:Array.isArray(m.content)?m.content.map((part:any)=>part.type==="image_url"?{type:"image_url",image_url:{url:part.image_url.url}}:{type:"text",text:String(part.text||"")}):String(m.content)})), ...(streamMode ? {stream:true} : {}) };
   } else if (p.provider_type === "google_gemini") {
-    url = base + "/v1beta/models/" + encodeURIComponent(p.model_id) + "(streamMode ? ":streamGenerateContent?alt=sse&key=" : ":generateContent?key=") +" + encodeURIComponent(key);
+    url = base + "/v1beta/models/" + encodeURIComponent(p.model_id) + (streamMode ? ":streamGenerateContent?alt=sse&key=" : ":generateContent?key=") + encodeURIComponent(key);
     const system = prompt.filter((m:any)=>m.role==="system").map((m:any)=>m.content).join("\n");
     body = { ...(system ? {systemInstruction:{parts:[{text:system}]}} : {}), contents: prompt.filter((m:any)=>m.role!=="system").map((m:any)=>({role:m.role==="assistant"?"model":"user",parts:Array.isArray(m.content)?m.content.map((part:any)=>part.type==="image_url"?{inline_data:{mime_type:String(part.image_url.url).match(/^data:([^;]+)/)?.[1]||"image/jpeg",data:String(part.image_url.url).split(",")[1]||""}}:{text:String(part.text||"")}):[{text:String(m.content)}]})), generationConfig:{maxOutputTokens:maxTokens,temperature:0.2} };
   } else if (p.provider_type === "cloudflare_workers_ai") {
