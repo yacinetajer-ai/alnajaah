@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 const SUPABASE_URL = 'https://znmlvcgtjnafnzditbhn.supabase.co';
 const ALLOWED_PREFIXES = ['papers/','solutions/'];
 const EXTERNAL_PDF_HOSTS = new Set([
@@ -57,7 +55,6 @@ export default async function handler(req,res) {
   try {
     const range = String(req.headers?.range || '');
     if (range && !/^bytes=\d*-\d*(,\d*-\d*)*$/.test(range)) { res.statusCode=416; return res.end('Invalid byte range'); }
-    if (String(req.query?.inspect||'')==='1' && range) { res.statusCode=400; return res.end('Inspection requires a full PDF response'); }
     let upstream, filename;
     if (externalUrl) {
       const result = await fetchAllowedExternalPdf(externalUrl, range);
@@ -80,21 +77,6 @@ export default async function handler(req,res) {
       res.statusCode=415; return res.end('File signature is not PDF');
     }
     if (type.includes('octet-stream') && !rangeStartsAtZero) { res.statusCode=415; return res.end('Unverified PDF content type'); }
-    if (String(req.query?.inspect||'')==='1') {
-      try {
-        const task=getDocument({data:new Uint8Array(bytes),isEvalSupported:false,useSystemFonts:true,disableFontFace:true,verbosity:0});
-        const pdf=await task.promise;
-        const pageCount=pdf.numPages;
-        await pdf.destroy();
-        const metadata={ok:true,filename,size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),pageCount,sourceUrl:externalUrl?.toString()||null,pdfSignature:true};
-        res.setHeader('Content-Type','application/json; charset=utf-8');
-        res.setHeader('Cache-Control','no-store');
-        res.statusCode=200;return res.end(JSON.stringify(metadata));
-      } catch (error) {
-        console.error('exam PDF inspection failed',error?.message||error);
-        res.statusCode=415;return res.end('PDF structure could not be verified');
-      }
-    }
     const asciiFilename = filename.replace(/[^\x20-\x7E]/g,'_').replace(/[\r\n"]/g,'_');
     res.setHeader('Content-Type','application/pdf');
     res.setHeader('Content-Length',String(bytes.length));
