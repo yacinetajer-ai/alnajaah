@@ -452,7 +452,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
   [...wrapper.children].forEach(child=>{
    child.classList.toggle('admin-route-hidden',child!==header&&child!==nav&&!targets.has(child));
   });
-  ['institutionForm','lessonForm','examForm','newsForm'].forEach(id=>{
+  ['institutionForm','lessonForm','examForm','newsForm','contactChannelsForm'].forEach(id=>{
    const form=$(id);if(form)form.classList.toggle('admin-route-hidden',!config.ids.includes(id));
   });
   const conversationOnly=config.conversations===true;
