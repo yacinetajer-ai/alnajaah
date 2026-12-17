@@ -427,7 +427,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
   '/admin/conversations':{title:'محادثات المستخدمين | لوحة المسؤول الأعلى',ids:['adminOverview'],conversations:true},
   '/admin/institutions':{title:'المؤسسات | لوحة المسؤول الأعلى',ids:['institutionForm']},
   '/admin/lessons':{title:'إدارة الدروس | لوحة المسؤول الأعلى',ids:['lessonForm','lessonAdminPanel']},
-  '/admin/exams':{title:'إدارة الامتحانات | لوحة المسؤول الأعلى',ids:['examForm']},
+  '/admin/exams':{title:'إدارة الامتحانات | لوحة المسؤول الأعلى',ids:['examForm','examBulkZipForm']},
   '/admin/announcements':{title:'الإعلانات | لوحة المسؤول الأعلى',ids:['newsForm']},
   '/admin/contact':{title:'وسائل التواصل | لوحة المسؤول الأعلى',ids:['contactChannelsForm']},
   '/admin/models':{title:'النماذج الذكية | لوحة المسؤول الأعلى',ids:['aiAdminPanel']},
@@ -461,7 +461,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
   [...wrapper.children].forEach(child=>{
    child.classList.toggle('admin-route-hidden',child!==header&&child!==nav&&!targets.has(child));
   });
-  ['institutionForm','lessonForm','examForm','newsForm','contactChannelsForm'].forEach(id=>{
+  ['institutionForm','lessonForm','examForm','examBulkZipForm','newsForm','contactChannelsForm'].forEach(id=>{
    const form=$(id);if(form)form.classList.toggle('admin-route-hidden',!config.ids.includes(id));
   });
   const conversationOnly=config.conversations===true;
