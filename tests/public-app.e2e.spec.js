@@ -581,7 +581,7 @@ test('super-admin dashboard remains usable without horizontal overflow on a phon
 test('contact page is directly navigable and public contact channels render', async ({ page }) => {
   await mockPublicSupabase(page);
   await page.goto('/contact');
-  await expect(page.locator('#contactPage')).toBeVisible();
+  await expect(page.locator('#contactChannelsPublic')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'اتصل بنا' })).toBeVisible();
   await expect(page.locator('#contactChannelsPublic')).toContainText('لم تُضف إدارة المنصة وسائل تواصل بعد');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index,follow');
