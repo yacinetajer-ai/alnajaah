@@ -31,3 +31,15 @@ test('external BEM PDF preview URLs use the same-site allowlisted proxy', async 
   assert.match(api, /PDF source redirected outside the allowlist/);
   assert.match(api, /File signature is not PDF/);
 });
+
+
+test('external PDF intake inspects metadata and creates unpublished pending records', async () => {
+  const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="examSourceLinkForm"/);
+  assert.match(main, /examSourceLinkForm.*addEventListener\('submit'/s);
+  assert.match(main, /fetch\(proxy\+'&inspect=1'/);
+  assert.match(main, /verification_status:'pending'/);
+  assert.match(main, /is_published:false/);
+  assert.match(main, /examSourceLinkForm'\)\?\.classList\.toggle\('hidden',!isRoot\)/);
+});
