@@ -5,7 +5,7 @@
 - Branch: `main`
 - Vercel project: `alnajaah-git`
 - Stable production hostname: https://alnajaah-git.vercel.app
-- Latest verified production deployment at the time of this audit: READY, commit `2055ab2e56701c66854fda98cc80d9e9b03b44b4` (`Add regression tests for provider AI streaming`). Newer commits are still in CI/deployment queue; production must not be described as matching the latest branch until Vercel reports the newer commit READY.
+- Latest verified production deployment at the time of this audit: READY, commit `2055ab2e56701c66854fda98cc80d9e9b03b44b4` (`Add regression tests for provider AI streaming`). A manual deployment of newer main was rejected by Vercel with HTTP 402: free-plan API deployment quota exceeded (>100/day), retry-after 86400 seconds. Do not retry before quota reset; production does not match current main.
 - Vercel runtime error query for the last hour: no runtime errors found.
 - The separate hostname `alnajaah.vercel.app` belongs to an older Vercel project; use `alnajaah-git.vercel.app`.
 
@@ -45,7 +45,7 @@ The active curriculum remains restricted to nine subjects: Arabic, mathematics, 
 - Server normalizes provider streams into SSE/ReadableStream; the browser renders deltas as they arrive, supports AbortController stop, and retains partial answers with a partial/interrupted marker.
 - Routing classifies vision, coding, math, writing, and general tasks; vision-capable models are prioritized, then provider priority is applied.
 - 429/5xx and quota exhaustion can fall through to another enabled provider with bounded backoff; 401/403 is surfaced as an authentication failure and does not silently hop to another key.
-- The 7 enabled provider configurations were last marked healthy, but all have a last-test timestamp older than 24 hours at this audit. No fresh live request was run for each provider because no separate authenticated test session or disposable test key was available. Do not interpret the stored status as a live test performed during this release.
+- The 7 enabled provider configurations were last marked healthy, but all have a last-test timestamp older than 24 hours at this audit. The admin UI now labels these as historical results rather than currently healthy. No fresh live request was run for each provider because no separate authenticated test session or disposable test key was available.
 - Saved conversations, message copy/edit/retry controls, stop generation, and Arabic voice dictation/voice notes remain in the client. Static and unit tests cover stream normalization and routing; live provider throughput/latency tests remain pending.
 
 ## Exam archive and PDF
@@ -55,11 +55,11 @@ The active curriculum remains restricted to nine subjects: Arabic, mathematics, 
 - The super-admin can import a ZIP, inspect PDFs, and send records to a review queue. Approval requires a separate rights confirmation; only verified official BEM records can be published.
 - A same-origin proxy was added for a strict allowlist of education-source domains, with HTTPS/host checks, redirect validation, byte-range forwarding, PDF signature checks, and PDF.js metadata inspection.
 - A real candidate was identified on `onec-dz.net`: the indexed PDF content carries the Ministry/ONEC heading and states BEM mathematics, session 2024, two pages, although the filename path contains 2025. It has not been added or published because the host is not an official government domain and explicit republication rights were not established.
-- First production inspection of that external PDF failed because Vercel did not bundle the PDF.js worker. The worker is now explicitly listed in `vercel.json`; a new deployment and live retest are pending. Do not count the candidate as an added or verified archive record yet.
+- First production inspection of that external PDF failed because Vercel did not bundle the PDF.js worker. The worker is now explicitly listed in `vercel.json`, and a regression test covers the packaging configuration. A new deployment and live retest are blocked by the Vercel quota error. Do not count the candidate as an added or verified archive record yet.
 
 ## Database migrations
-- Supabase reports 43 applied migrations.
-- Repository contains 16 local migration files: 12 exact version matches, 4 historical version mismatches, and 27 applied historical migrations still without a matching local file.
+- Supabase reports 44 applied migrations.
+- Repository contains 17 local migration files: 13 exact version matches, 4 historical version mismatches, and 27 applied historical migrations still without a matching local file.
 - The mismatch is documented in `docs/database/migration-reconciliation-2026-12-17.md`.
 - Do not run `supabase db push`, reset, or rewrite migration history until the remaining historical migrations are recovered or a separately tested baseline is prepared.
 
@@ -72,7 +72,7 @@ The active curriculum remains restricted to nine subjects: Arabic, mathematics, 
 - Group-name normalization and invite-code uniqueness reject duplicates; students can join an active group and are rejected from inactive groups.
 - Account deletion preview and role-filtered super-admin delete control are implemented; no real account was deleted. Reversible account deactivation is also exposed in the role-filtered admin list.
 - Storage: `learning-assets` is public but currently empty; `class-chat-files` is private and empty; `ai-voice-notes` is private and has two objects.
-- Security Advisor still reports 3 anon-callable identity helper functions used by public policies, 14 authenticated SECURITY DEFINER functions, 2 RLS-enabled service-role-only AI tables without policies, and 45 multiple-permissive-policy warnings. Performance Advisor reports 6 auth_rls_initplan warnings and 8 unused indexes. The three anon helpers were not revoked because doing so without policy redesign would break public reads.
+- Security Advisor still reports 3 anon-callable identity helper functions used by public policies, 14 authenticated SECURITY DEFINER functions, 2 RLS-enabled service-role-only AI tables without policies, and 45 multiple-permissive-policy warnings. A new migration converted the 6 active-profile `auth_rls_initplan` policies to initplan-safe expressions; those 6 warnings disappeared. Performance Advisor still reports 45 multiple-permissive-policy warnings and 8 unused indexes. The three anon helpers were not revoked because doing so without policy redesign would break public reads.
 - Supabase Auth leaked-password protection remains disabled and could not be changed through the available project tools.
 
 ## Current release blockers
