@@ -589,6 +589,6 @@ test('contact page is directly navigable and public contact channels render', as
 
 test('super-admin navigation includes contact channel management', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#adminQuickNav [data-admin-jump="contactChannelsForm"]')).toHaveText('وسائل التواصل');
+  await expect(page.locator('#adminQuickNav a[href="/admin/contact"]')).toHaveText('وسائل التواصل');
   await expect(page.locator('#contactChannelsForm')).toHaveCount(1);
 });
