@@ -1,8 +1,8 @@
 # Alnajaah 4.0 — Execution Tracker
 
-Last refreshed: 2026-12-17 20:48 UTC  
+Last refreshed: 2026-12-17 20:49 UTC  
 Repository: `yacinetajer-ai/alnajaah` · branch: `main`  
-Latest documentation HEAD: `596897a4ad8615f65c513736dc8ff835053b5bdc`  
+Latest report commit: `7ac13b8dfa509c54684f270e210d0b2231220992`  
 Supabase: `znmlvcgtjnafnzditbhn` · Vercel project: `alnajaah-git`
 
 **State definitions:** NOT_STARTED · IN_PROGRESS · BLOCKED · IMPLEMENTED · TESTED · VERIFIED_IN_PRODUCTION. A task is VERIFIED_IN_PRODUCTION only after a production check against the deployed commit.
@@ -31,7 +31,7 @@ Supabase: `znmlvcgtjnafnzditbhn` · Vercel project: `alnajaah-git`
 | 9.1 | Super-admin analytics and quality dashboard | App + Supabase | IN_PROGRESS | Existing metrics/admin UI require role-based production verification and coverage for new learning features. |
 | 10.1 | PWA/offline/performance | Build + browser | IN_PROGRESS | Manifest and offline registration exist; offline content correctness, private cache exclusion and update behavior need real device tests. |
 | 10.2 | Accessibility and SEO | Build + browser | IN_PROGRESS | SEO build verification exists; full keyboard/screen-reader and private-route indexing audit remains. |
-| 12.1 | Regression and release acceptance | GitHub Actions + Vercel + Supabase | IN_PROGRESS | Run `50153457170` on commit `71f87e1`: 66/66 Node tests, browser integration, production build, app-shell verification and source artifact all passed. Run `50153905472` includes the added PDF-worker packaging test; smoke tests passed and browser integration was running at last check. Production deployment is blocked by Vercel quota. |
+| 12.1 | Regression and release acceptance | GitHub Actions + Vercel + Supabase | IN_PROGRESS | Run `50153457170` on commit `71f87e1`: 66/66 Node tests, browser integration, production build, app-shell verification and source artifact all passed. Run `50153905472` on commit `b01a823b1515429d2c73523f8e67f265b40cde2b` completed SUCCESS: 68/68 Node tests, 30 Playwright browser tests, production build, app-shell verification and source artifact upload all passed. This run predates only subsequent documentation commits. Production deployment is blocked by Vercel quota. |
 
 ## Current release blockers
 1. Vercel rejected the production deployment request due to its free-plan API deployment limit (>100/day); wait for quota reset or user-side plan/limit resolution. Do not alter billing automatically.
