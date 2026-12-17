@@ -11,7 +11,7 @@ Updated: 2026-12-17 20:50 UTC
 - Supabase project: `znmlvcgtjnafnzditbhn` (`alnajaah`, ACTIVE_HEALTHY, eu-central-1). The separate legacy project `nldkdkrabgwjpsjxcefe` was not used.
 - Vercel project: `alnajaah-git`, ID `prj_hAl9asF5X9hIVVnH2n3A1xz1YD2w`; production alias `https://alnajaah-git.vercel.app`.
 - Latest READY production deployment inspected: `dpl_CnC2sHHP7KDGJKdhjr1dkFXEvJ6e`, commit `2055ab2e56701c66854fda98cc80d9e9b03b44b4`. It is behind current main.
-- A manual production deployment for main commit `71f87e106aa20d33160a9ace742f81ec4b6d4d8f` was attempted after CI passed. Vercel rejected it with HTTP 402 `payment_required`: free-plan API deployment limit exceeded (>100/day), retry-after 86400 seconds. No billing or plan setting was changed. Production remains on the older commit; do not claim the latest CSS/PDF worker configuration is live.
+- A manual production deployment for main commit `71f87e106aa20d33160a9ace742f81ec4b6d4d8f` was attempted after CI passed. Vercel rejected it with HTTP 402 `payment_required`: free-plan API deployment limit exceeded (>100/day), retry-after 86400 seconds. No billing or plan setting was changed. Production remains on the older commit; do not claim the latest CSS, client-side PDF inspection, or security UI changes are live.
 
 ## Changes actually made in this execution
 
@@ -114,11 +114,9 @@ Migration reconciliation after the latest migration:
 ## PDF and BEM archive
 
 - The embedded PDF reader and byte-range proxy already exist in the project.
-- Latest main contains `vercel.json` configuration to include `node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs` in `api/exam-pdf.js`.
-- The inspected production deployment commit `2055ab2` did **not** yet contain this `includeFiles` setting. Its runtime log showed a PDF inspection error because the PDF.js worker module was not packaged.
-- Regression tests now assert that PDF inspection uses the browser worker and that the serverless proxy does not import PDF.js.
-- The source-intake form now fetches the allowlisted PDF through the same-site proxy and inspects the file in the browser using the existing PDF.js runtime; SHA-256, byte size and page count are then attached to an unpublished pending record. This avoids importing PDF.js in the Vercel serverless function. The build produced a separate 2.35 MB PDF worker asset. Production verification is still blocked by the deployment quota and must be performed after the current main commit is deployed.
-- Live BEM archive is empty: 0 exam records, 0 official PDFs, 0 correction PDFs. No exams were fabricated or uploaded. The BEM verification migration prevents publication without source/rights and validated file metadata.
+- The inspected production deployment commit `2055ab2` did **not** contain the client-side inspection change. Its old `?inspect=1` route returned HTTP 415 because the server-side PDF.js worker was not packaged.
+- Current main removes PDF.js from the serverless proxy and uses the existing browser PDF.js runtime to compute SHA-256, byte size and page count after fetching the allowlisted PDF through the same-origin proxy. Regression tests cover this path.
+- The production proxy itself returned HTTP 200 for the 2024 mathematics candidate (222,166 bytes, PDF 1.6, byte-range support, two pages). One candidate is stored as `pending`, `is_official=false`, `is_published=false`; it is visible to the super-admin only. SHA-256 remains missing, so the approval action is disabled. Published exams: 0; corrections: 0.
 
 ## Visual work
 
@@ -140,9 +138,9 @@ Migration reconciliation after the latest migration:
 
 ### Latest main state
 - Current main HEAD at this refresh: `e8cea451e051f88e1fdfec2be2b4e1818dcc3b78`.
-- Latest application-code commit: `bafb0cdc0dc011ddb59df60680dfba8d293b726d`.
+- Latest application-code commits: `df3f930449586dedcc48b97226b5eb83d354c7f8` (client-side PDF inspection) and `450443fd597efd5c3f60553f3587948e4cac4b35` (server-side PDF.js removal).
 - Starting HEAD at the beginning of this execution remains `b8078190f10ac8ff2918ffedaf9655308e4d836e`.
-- The most recent production deployment is still `2055ab2e56701c66854fda98cc80d9e9b03b44b4`; it does not include the worker-packaging fix or later UI/security changes.
+- The most recent production deployment is still `2055ab2e56701c66854fda98cc80d9e9b03b44b4`; it does not include client-side PDF inspection, later security UI changes, or the newest dependency versions.
 
 ### Additional code and database work
 - `src/main.js`: added the BEM external-PDF source intake form (super-admin only), the pending verification/rejection queue, PDF preview actions in the queue, source/rights display on public exam cards, reversible account deactivation in the role-filtered admin list, and stale AI-provider health labeling.
@@ -175,3 +173,10 @@ Migration reconciliation after the latest migration:
 
 ### Isolated migration test environment cost gate
 - Supabase quoted a database branch at **$0.01344/hour**. No branch was created and no cost was incurred because explicit user cost approval is required. The 27 missing historical SQL files were not recovered from the GitHub path history. Production schema changes continue to be tested in rollback-only transactions; a clean isolated rebuild remains unverified.
+
+
+### Dependency audit and CI hardening
+- Direct development dependency advisories were fixed: Vite upgraded from 6.4.1 to 6.4.6 and PostCSS from 8.5.6 to 8.5.35.
+- The lockfile was refreshed; `npm ci` and `npm audit --audit-level=high` returned 0 vulnerabilities in the Vercel sandbox.
+- GitHub Actions now uses `npm ci` and fails on high/critical dependency advisories.
+- Latest code-validation run `50155068585` on `1f54cea2bde652da5cefc2b6cb9e59c10b97d59`: 65/65 Node tests and 30/30 Playwright tests passed; production build and app-shell verification passed. The later current-main run `50155347424` was still in progress at this report refresh.
