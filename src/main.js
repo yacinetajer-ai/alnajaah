@@ -37,9 +37,9 @@ async function renderExamResults(){
  const publicPdfUrl=path=>{const value=String(path||'');if(!value||value.startsWith('http://')||value.startsWith('https://')||!value.toLowerCase().endsWith('.pdf')||value.split('/').some(part=>!part||part==='..'))return null;return '/files/exams/'+value.split('/').map(encodeURIComponent).join('/')};
  const makeCards=items=>items.map(x=>{
   const paths=(x.image_paths||[]).filter(Boolean),sol=(x.solution_paths||[]).filter(Boolean);
-  const files=paths.filter(p=>String(p).toLowerCase().endsWith('.pdf')).map(p=>{const url=publicPdfUrl(p);return url?'<a class="btn soft text-xs" href="'+esc(url)+'" target="_blank" rel="noopener">👁️ معاينة الموضوع</a><a class="btn soft text-xs" href="'+esc(url)+'?download=1">⬇️ تحميل PDF</a>':''}).join('');
+  const files=paths.filter(p=>String(p).toLowerCase().endsWith('.pdf')).map(p=>{const url=publicPdfUrl(p);return url?'<button type="button" class="btn soft text-xs" data-open-exam-pdf="'+esc(url)+'" data-exam-title="'+esc(x.title)+'">👁️ عرض الموضوع داخل المنصة</button><a class="btn soft text-xs" href="'+esc(url)+'?download=1" download>⬇️ تحميل PDF</a>':''}).join('');
   const images=paths.filter(p=>!String(p).toLowerCase().endsWith('.pdf')&&!String(p).startsWith('http')).map(p=>{const url=publicPdfUrl(p);return url?'<a href="'+esc(url)+'" target="_blank" rel="noopener"><img src="'+esc(url)+'" alt="صفحة من '+esc(x.title)+'" loading="lazy" class="w-full rounded-xl border mt-2"></a>':''}).join('');
-  const solutions=sol.filter(p=>String(p).toLowerCase().endsWith('.pdf')).map(p=>{const url=publicPdfUrl(p);return url?'<a class="btn soft text-xs" href="'+esc(url)+'" target="_blank" rel="noopener">👁️ معاينة التصحيح</a><a class="btn soft text-xs" href="'+esc(url)+'?download=1">⬇️ تحميل التصحيح PDF</a>':''}).join('');
+  const solutions=sol.filter(p=>String(p).toLowerCase().endsWith('.pdf')).map(p=>{const url=publicPdfUrl(p);return url?'<button type="button" class="btn soft text-xs" data-open-exam-pdf="'+esc(url)+'" data-exam-title="تصحيح '+esc(x.title)+'">👁️ عرض التصحيح داخل المنصة</button><a class="btn soft text-xs" href="'+esc(url)+'?download=1" download>⬇️ تحميل التصحيح PDF</a>':''}).join('');
   const kind=String(x.exam_type||'BEM')==='BEM'?'شهادة التعليم المتوسط':String(x.exam_type);
   return '<article class="card p-5"><span class="badge">'+esc(subjectName(x.subject_id))+' · '+esc(kind)+' · '+x.year+'</span><h3 class="font-black mt-3">'+esc(x.title)+'</h3>'+(files||images||solutions?'<div class="flex flex-wrap gap-2 mt-3">'+files+solutions+'</div>'+images:'<p class="text-sm text-amber-800 bg-amber-50 rounded-xl p-3 mt-3">لا يتوفر لهذا السجل ملف PDF داخلي صالح للتحميل.</p>')+'</article>';
  });
@@ -48,6 +48,64 @@ async function renderExamResults(){
  if(qBox)qBox.innerHTML=makeCards(quarterly).join('')||'<div class="card p-5">لا توجد امتحانات فصلية منشورة بصيغة PDF في التخزين الداخلي.</div>';
  if(bemBox)bemBox.innerHTML=makeCards(bem).join('')||'<div class="card p-5">لا توجد مواضيع شهادة التعليم المتوسط بصيغة PDF مرفوعة في أرشيف المنصة بعد. لا نعرض روابط لمواقع خارجية بديلة.</div>';
 }
+
+let activeExamPdf=null,activeExamPage=1,activeExamScale=1,activeExamRender=null;
+function examPdfStatus(message,isError=false){const node=$('examPdfStatus');if(node){node.textContent=message||'';node.classList.toggle('text-rose-700',!!isError);node.classList.toggle('text-slate-500',!isError)}}
+async function renderActiveExamPage(){
+ if(!activeExamPdf)return;
+ if(activeExamRender){try{activeExamRender.cancel()}catch{}activeExamRender=null}
+ const host=$('examPdfCanvasHost');host.replaceChildren();examPdfStatus('جار تجهيز الصفحة...');
+ try{
+  const page=await activeExamPdf.getPage(activeExamPage),base=page.getViewport({scale:1});
+  const fit=$('examPdfFit')?.value||'width',available=Math.max(260,host.clientWidth-28);
+  const fitScale=fit==='height'?Math.max(.25,(host.clientHeight-28)/base.height):Math.max(.25,available/base.width);
+  const scale=fit==='actual'?1:fitScale;const viewport=page.getViewport({scale:scale*activeExamScale});
+  const canvas=document.createElement('canvas'),context=canvas.getContext('2d',{alpha:false});
+  canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);canvas.setAttribute('aria-label','صفحة '+activeExamPage+' من ملف الامتحان');
+  canvas.style.width=Math.min(viewport.width,available)+'px';canvas.style.height='auto';canvas.style.display='block';canvas.style.margin='0 auto 18px';canvas.style.background='#fff';canvas.style.boxShadow='0 2px 12px #0002';
+  host.append(canvas);activeExamRender=page.render({canvasContext:context,viewport});
+  await activeExamRender.promise;activeExamRender=null;
+  $('examPdfPageInfo').textContent=activeExamPage+' / '+activeExamPdf.numPages;
+  $('examPdfPrev').disabled=activeExamPage<=1;$('examPdfNext').disabled=activeExamPage>=activeExamPdf.numPages;
+  examPdfStatus('تم تحميل الصفحة '+activeExamPage+' بنجاح.');
+ }catch(error){if(error?.name!=='RenderingCancelledException')examPdfStatus('تعذر عرض الصفحة: '+(error?.message||'خطأ غير معروف'),true)}
+}
+async function openExamPdf(url,title){
+ const modal=$('examPdfModal');if(!modal)return toast('قارئ PDF غير متاح في هذه الصفحة.');
+ modal.classList.remove('hidden');modal.classList.add('flex');$('examPdfTitle').textContent=title||'ملف امتحان';$('examPdfPageInfo').textContent='—';$('examPdfCanvasHost').replaceChildren();$('examPdfDownload').href=url+(url.includes('?')?'&':'?')+'download=1';$('examPdfSearch').value='';activeExamPage=1;activeExamScale=1;
+ if(activeExamPdf){try{await activeExamPdf.destroy()}catch{}activeExamPdf=null}
+ examPdfStatus('جار تحميل ملف PDF...');
+ try{
+  const pdfjs=await loadPdfModules();
+  activeExamPdf=await pdfjs.getDocument({url,disableRange:false,disableStream:false,rangeChunkSize:65536,isEvalSupported:false}).promise;
+  $('examPdfPageInfo').textContent='1 / '+activeExamPdf.numPages;
+  await renderActiveExamPage();
+ }catch(error){examPdfStatus('تعذر تحميل ملف الامتحان. تحقق من الاتصال أو صلاحية الملف ثم أعد المحاولة. '+(error?.message||''),true)}
+}
+async function closeExamPdf(){
+ const modal=$('examPdfModal');modal.classList.add('hidden');modal.classList.remove('flex');
+ if(activeExamRender){try{activeExamRender.cancel()}catch{}activeExamRender=null}
+ if(activeExamPdf){try{await activeExamPdf.destroy()}catch{}activeExamPdf=null}
+ $('examPdfCanvasHost').replaceChildren();examPdfStatus('');
+}
+document.addEventListener('click',event=>{
+ const open=event.target.closest('[data-open-exam-pdf]');
+ if(open){event.preventDefault();openExamPdf(open.dataset.openExamPdf,open.dataset.examTitle).catch(error=>examPdfStatus(error.message,true))}
+});
+$('examPdfClose')?.addEventListener('click',closeExamPdf);
+$('examPdfModal')?.addEventListener('click',event=>{if(event.target===$('examPdfModal'))closeExamPdf()});
+$('examPdfPrev')?.addEventListener('click',()=>{if(activeExamPdf&&activeExamPage>1){activeExamPage--;renderActiveExamPage()}});
+$('examPdfNext')?.addEventListener('click',()=>{if(activeExamPdf&&activeExamPage<activeExamPdf.numPages){activeExamPage++;renderActiveExamPage()}});
+$('examPdfZoomOut')?.addEventListener('click',()=>{activeExamScale=Math.max(.5,activeExamScale-.15);renderActiveExamPage()});
+$('examPdfZoomIn')?.addEventListener('click',()=>{activeExamScale=Math.min(3,activeExamScale+.15);renderActiveExamPage()});
+$('examPdfFit')?.addEventListener('change',()=>renderActiveExamPage());
+$('examPdfFullscreen')?.addEventListener('click',()=>{const panel=$('examPdfPanel');if(!document.fullscreenElement)panel.requestFullscreen?.().catch(()=>{});else document.exitFullscreen?.()});
+$('examPdfSearchBtn')?.addEventListener('click',async()=>{
+ const query=$('examPdfSearch').value.trim().toLocaleLowerCase();if(!query||!activeExamPdf)return;
+ examPdfStatus('جار البحث داخل نص الملف...');
+ try{for(let pageNo=1;pageNo<=activeExamPdf.numPages;pageNo++){const page=await activeExamPdf.getPage(pageNo),content=await page.getTextContent(),text=content.items.map(item=>item.str||'').join(' ').toLocaleLowerCase();if(text.includes(query)){activeExamPage=pageNo;await renderActiveExamPage();examPdfStatus('عُثر على العبارة في الصفحة '+pageNo);return}}examPdfStatus('لم يُعثر على العبارة. قد يكون الملف مصوراً دون طبقة نصية.',true)}catch(error){examPdfStatus('تعذر البحث داخل الملف: '+error.message,true)}
+});
+
 async function loadPublic(){
   const safeQuery=async(label,build)=>{try{const r=await build();if(r.error){console.error('Public '+label+' query failed:',r.error);return {data:[],error:r.error}}return {data:r.data||[],error:null}}catch(error){console.error('Public '+label+' query threw:',error);return {data:[],error}}};
  const [s,l,e,n]=await Promise.all([
