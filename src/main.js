@@ -34,14 +34,14 @@ const bemSubjects=[{name:'اللغة العربية',slug:'arabic'},{name:'ال�
 async function renderExamResults(){
  const q=($('examSearch')?.value||'').trim().toLowerCase(),sid=$('examFilterSubject')?.value||'',year=$('examFilterYear')?.value||'',type=$('examFilterType')?.value||'';
  const rows=publicExams.filter(x=>(!sid||x.subject_id===sid)&&(!year||String(x.year)===year)&&(!type||String(x.exam_type||'BEM')===type)&&(!q||[x.title,x.year,subjectName(x.subject_id),x.exam_type].join(' ').toLowerCase().includes(q)));
- const publicPdfUrl=path=>{const value=String(path||'');if(!value||value.startsWith('http://')||value.startsWith('https://')||!value.toLowerCase().endsWith('.pdf')||value.split('/').some(part=>!part||part==='..'))return null;return '/files/exams/'+value.split('/').map(encodeURIComponent).join('/')};
+ const publicPdfUrl=path=>{const value=String(path||'');if(!value||!value.toLowerCase().endsWith('.pdf'))return null;if(value.startsWith('https://')){try{const u=new URL(value),allowed=['onec-dz.net','www.onec-dz.net','bem-algerie.net','www.bem-algerie.net','dzeducative.com','www.dzeducative.com','ency-education.net','www.ency-education.net','etudook.com','www.etudook.com','eddirasa.com','www.eddirasa.com'];if(!allowed.includes(u.hostname.toLowerCase()))return null;return '/api/exam-pdf?url='+encodeURIComponent(u.href)}catch{return null}}if(value.startsWith('http://')||value.split('/').some(part=>!part||part==='..'))return null;return '/files/exams/'+value.split('/').map(encodeURIComponent).join('/')};
  const makeCards=items=>items.map(x=>{
   const paths=(x.image_paths||[]).filter(Boolean),sol=(x.solution_paths||[]).filter(Boolean);
-  const files=paths.filter(p=>String(p).toLowerCase().endsWith('.pdf')).map(p=>{const url=publicPdfUrl(p);return url?'<button type="button" class="btn soft text-xs" data-open-exam-pdf="'+esc(url)+'" data-exam-title="'+esc(x.title)+'">👁️ عرض الموضوع داخل المنصة</button><a class="btn soft text-xs" href="'+esc(url)+'?download=1" download>⬇️ تحميل PDF</a>':''}).join('');
+  const files=paths.filter(p=>String(p).toLowerCase().endsWith('.pdf')).map(p=>{const url=publicPdfUrl(p);return url?'<button type="button" class="btn soft text-xs" data-open-exam-pdf="'+esc(url)+'" data-exam-title="'+esc(x.title)+'">👁️ عرض الموضوع داخل المنصة</button><a class="btn soft text-xs" href="'+esc(url+(url.includes('?')?'&':'?')+'download=1')+'" download>⬇️ تحميل PDF</a>':''}).join('');
   const images=paths.filter(p=>!String(p).toLowerCase().endsWith('.pdf')&&!String(p).startsWith('http')).map(p=>{const url=publicPdfUrl(p);return url?'<a href="'+esc(url)+'" target="_blank" rel="noopener"><img src="'+esc(url)+'" alt="صفحة من '+esc(x.title)+'" loading="lazy" class="w-full rounded-xl border mt-2"></a>':''}).join('');
-  const solutions=sol.filter(p=>String(p).toLowerCase().endsWith('.pdf')).map(p=>{const url=publicPdfUrl(p);return url?'<button type="button" class="btn soft text-xs" data-open-exam-pdf="'+esc(url)+'" data-exam-title="تصحيح '+esc(x.title)+'">👁️ عرض التصحيح داخل المنصة</button><a class="btn soft text-xs" href="'+esc(url)+'?download=1" download>⬇️ تحميل التصحيح PDF</a>':''}).join('');
+  const solutions=sol.filter(p=>String(p).toLowerCase().endsWith('.pdf')).map(p=>{const url=publicPdfUrl(p);return url?'<button type="button" class="btn soft text-xs" data-open-exam-pdf="'+esc(url)+'" data-exam-title="تصحيح '+esc(x.title)+'">👁️ عرض التصحيح داخل المنصة</button><a class="btn soft text-xs" href="'+esc(url+(url.includes('?')?'&':'?')+'download=1')+'" download>⬇️ تحميل التصحيح PDF</a>':''}).join('');
   const kind=String(x.exam_type||'BEM')==='BEM'?'شهادة التعليم المتوسط':String(x.exam_type);
-  return '<article class="card p-5"><span class="badge">'+esc(subjectName(x.subject_id))+' · '+esc(kind)+' · '+x.year+'</span><h3 class="font-black mt-3">'+esc(x.title)+'</h3>'+(files||images||solutions?'<div class="flex flex-wrap gap-2 mt-3">'+files+solutions+'</div>'+images:'<p class="text-sm text-amber-800 bg-amber-50 rounded-xl p-3 mt-3">لا يتوفر لهذا السجل ملف PDF داخلي صالح للتحميل.</p>')+'</article>';
+  const sourceLink=x.source_url&&/^https:\/\//i.test(x.source_url)?'<a class="text-xs underline text-blue-700" href="'+esc(x.source_url)+'" target="_blank" rel="noopener noreferrer">المصدر: '+esc(x.source_label||'فتح المصدر')+'</a>':(x.source_label?'<p class="text-xs muted">'+esc(x.source_label)+'</p>':'');const verification=x.verification_status==='verified'&&x.is_official?'<span class="badge bg-emerald-50 text-emerald-800">ملف موثّق</span>':'';return '<article class="card p-5"><span class="badge">'+esc(subjectName(x.subject_id))+' · '+esc(kind)+' · '+x.year+'</span><h3 class="font-black mt-3">'+esc(x.title)+'</h3>'+(verification?'<div class="mt-2">'+verification+'</div>':'')+(sourceLink?'<div class="mt-2">'+sourceLink+'</div>':'')+(files||images||solutions?'<div class="flex flex-wrap gap-2 mt-3">'+files+solutions+'</div>'+images:'<p class="text-sm text-amber-800 bg-amber-50 rounded-xl p-3 mt-3">لا يتوفر لهذا السجل ملف PDF داخلي صالح للتحميل.</p>')+'</article>';
  });
  const quarterly=rows.filter(x=>String(x.exam_type||'BEM')!=='BEM'),bem=rows.filter(x=>String(x.exam_type||'BEM')==='BEM');
  const qBox=$('quarterlyExamList'),bemBox=$('examList');
@@ -189,17 +189,67 @@ async function joinGroup(e){e.preventDefault();const r=await db.rpc('join_class_
 async function loadNotifications(){const r=await db.from('user_notifications').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(30);if(r.error)return;const rows=r.data||[];$('notifyCount').textContent=rows.filter(x=>!x.is_read).length;$('notificationList').innerHTML=rows.map(x=>'<button class="w-full text-right p-3 rounded-xl border mb-2 '+(x.is_read?'bg-white':'bg-emerald-50')+'" data-notif="'+x.id+'"><b class="block">'+esc(x.title)+'</b><span class="text-xs">'+esc(x.body)+'</span></button>').join('')||'<p class="muted text-sm">لا توجد إشعارات.</p>'}
 function subscribeNotifications(){if(notificationChannel)db.removeChannel(notificationChannel);notificationChannel=db.channel('notifications-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'user_notifications',filter:'user_id=eq.'+user.id},loadNotifications).subscribe()}
 async function openAdmin(){if(!['super_admin','institution_admin','teacher'].includes(profile?.role))return toast('غير مصرح');$('adminModal').classList.remove('hidden');await refreshAdmin()}
+function examReviewPdfUrl(path){
+ const value=String(path||'');
+ if(!value||!value.toLowerCase().endsWith('.pdf'))return null;
+ if(value.startsWith('https://')){
+  try{const u=new URL(value),allowed=['onec-dz.net','www.onec-dz.net','bem-algerie.net','www.bem-algerie.net','dzeducative.com','www.dzeducative.com','ency-education.net','www.ency-education.net','etudook.com','www.etudook.com','eddirasa.com','www.eddirasa.com'];return allowed.includes(u.hostname.toLowerCase())?'/api/exam-pdf?url='+encodeURIComponent(u.href):null}catch{return null}
+ }
+ if(value.startsWith('http://')||value.split('/').some(part=>!part||part==='..'))return null;
+ return '/files/exams/'+value.split('/').map(encodeURIComponent).join('/');
+}
+async function loadBemReviewQueue(){
+ const queue=$('bemReviewQueue'),list=$('bemReviewList');
+ if(!queue||!list)return;
+ if(profile?.role!=='super_admin'){queue.classList.add('hidden');return}
+ queue.classList.remove('hidden');
+ list.innerHTML='<p class="text-sm muted">جار تحميل قائمة المراجعة...</p>';
+ const result=await db.from('exam_papers').select('id,title,year,session,subject_id,source_label,source_url,license_note,verification_status,is_official,image_paths,solution_paths,paper_sha256s,solution_sha256s,paper_sizes,solution_sizes,paper_page_counts,solution_page_counts,created_at').eq('exam_type','BEM').eq('is_published',false).in('verification_status',['pending','rejected']).order('created_at',{ascending:false});
+ if(result.error){list.innerHTML='<p class="text-sm text-rose-700">تعذر تحميل قائمة المراجعة: '+esc(result.error.message)+'</p>';return}
+ const rows=result.data||[];
+ if(!rows.length){list.innerHTML='<p class="text-sm muted">لا توجد ملفات بانتظار المراجعة حالياً. لا يُنشر أي امتحان تلقائياً.</p>';return}
+ list.innerHTML=rows.map(x=>{
+  const papers=(x.image_paths||[]).map((p,i)=>{const url=examReviewPdfUrl(p);return url?'<button type="button" class="btn soft text-xs" data-open-exam-pdf="'+esc(url)+'" data-exam-title="'+esc(x.title)+' — الموضوع '+(i+1)+'">معاينة الموضوع '+(i+1)+'</button>':''}).join('');
+  const solutions=(x.solution_paths||[]).map((p,i)=>{const url=examReviewPdfUrl(p);return url?'<button type="button" class="btn soft text-xs" data-open-exam-pdf="'+esc(url)+'" data-exam-title="تصحيح '+esc(x.title)+' — '+(i+1)+'">معاينة التصحيح '+(i+1)+'</button>':''}).join('');
+  const pages=(x.paper_page_counts||[]).reduce((a,b)=>a+Number(b||0),0);
+  const size=(x.paper_sizes||[]).reduce((a,b)=>a+Number(b||0),0);
+  const metadataReady=(x.image_paths||[]).length>0&&(x.paper_sha256s||[]).length===(x.image_paths||[]).length&&(x.paper_sizes||[]).length===(x.image_paths||[]).length&&(x.paper_page_counts||[]).length===(x.image_paths||[]).length;
+  const canVerify=metadataReady&&String(x.source_label||'').trim()&&String(x.license_note||'').trim();
+  const source=x.source_url&&/^https:\/\//i.test(x.source_url)?'<a class="underline text-blue-700" href="'+esc(x.source_url)+'" target="_blank" rel="noopener noreferrer">فتح رابط المصدر الأصلي</a>':'<span class="muted">لم يسجل رابط مصدر مباشر</span>';
+  const status=x.verification_status==='rejected'?'مرفوض سابقاً — يحتاج مراجعة جديدة':'بانتظار التحقق';
+  return '<article class="border rounded-2xl p-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><b>'+esc(x.title)+'</b><p class="text-xs muted">'+esc(subjectName(x.subject_id))+' · '+x.year+' · '+esc(x.session||'الدورة العادية')+' · '+status+'</p></div><span class="badge">'+(metadataReady?'بيانات PDF مكتملة':'بيانات PDF ناقصة')+'</span></div><div class="flex flex-wrap gap-2">'+papers+solutions+'</div><div class="text-xs muted">عدد الصفحات: '+(pages||'—')+' · الحجم: '+(size?((size/1048576).toFixed(2)+' MB'):'—')+' · ملفات التصحيح: '+(x.solution_paths||[]).length+'</div><div class="text-sm"><b>المصدر:</b> '+esc(x.source_label||'غير محدد')+' · '+source+'</div><p class="text-xs whitespace-pre-wrap">'+esc(x.license_note||'لا يوجد بيان حقوق إعادة نشر.')+'</p><div class="flex flex-wrap gap-2"><button type="button" class="btn primary text-xs" data-verify-bem="'+x.id+'" '+(canVerify?'':'disabled')+'>اعتماد ونشر بعد تأكيد الحقوق</button><button type="button" class="btn soft text-xs" data-reject-bem="'+x.id+'">رفض مع تسجيل السبب</button></div></article>';
+ }).join('');
+}
+$('bemReviewList')?.addEventListener('click',async event=>{
+ const verify=event.target.closest('[data-verify-bem]'),reject=event.target.closest('[data-reject-bem]');
+ if(profile?.role!=='super_admin')return toast('اعتماد امتحانات البيام متاح للمسؤول الأعلى فقط');
+ if(verify){
+  if(!confirm('أؤكد أنني راجعت الملف والمصدر، وأن إعادة نشره مسموحة قانونياً؟ لن يُنشر دون هذا الإقرار.'))return;
+  verify.disabled=true;
+  const result=await db.rpc('admin_verify_bem_exam',{p_exam_id:verify.dataset.verifyBem,p_rights_confirmed:true});
+  if(result.error)toast('تعذر اعتماد الملف: '+result.error.message);else toast('تم اعتماد الامتحان ونشره بعد التحقق.');
+  await loadPublic();await loadBemReviewQueue();return;
+ }
+ if(reject){
+  const reason=prompt('اكتب سبب الرفض (خمسة أحرف على الأقل):')||'';
+  if(reason.trim().length<5)return toast('سبب الرفض قصير جداً.');
+  reject.disabled=true;
+  const result=await db.rpc('admin_reject_bem_exam',{p_exam_id:reject.dataset.rejectBem,p_reason:reason.trim()});
+  if(result.error)toast('تعذر رفض الملف: '+result.error.message);else toast('تم رفض الملف وتسجيل السبب.');
+  await loadBemReviewQueue();
+ }
+});
 async function refreshAdmin(){
  const role=profile?.role,isRoot=role==='super_admin',isInstitutionAdmin=role==='institution_admin',isTeacher=role==='teacher';
  $('aiAdminOnlyHeader')?.classList.toggle('hidden',!isRoot);
  $('institutionForm').classList.toggle('hidden',!isRoot);
  $('lessonForm').classList.toggle('hidden',!(isRoot||isInstitutionAdmin||isTeacher));
- $('examForm').classList.toggle('hidden',!(isRoot||isInstitutionAdmin));
+ $('examForm').classList.toggle('hidden',!(isRoot||isInstitutionAdmin));$('examBulkZipForm')?.classList.toggle('hidden',!isRoot);$('bemReviewQueue')?.classList.toggle('hidden',!isRoot);
  $('newsForm').classList.toggle('hidden',!(isRoot||isInstitutionAdmin));
  $('adminUsers').parentElement.classList.toggle('hidden',isTeacher);
  $('adminModal').querySelector('h2').textContent=isTeacher?'فضاء الأستاذ':isInstitutionAdmin?'لوحة إدارة المؤسسة':'لوحة الإدارة المركزية';
  const lessonPicker=$('existingLessonId');if(lessonPicker){lessonPicker.innerHTML='<option value="">إضافة درس جديد</option>'+publicLessons.map(x=>'<option value="'+x.id+'">'+esc(subjectName(x.subject_id))+' — '+esc(x.title)+'</option>').join('')}
- $('aiAdminPanel').classList.toggle('hidden',!isRoot);$('adminOverview')?.classList.toggle('hidden',!isRoot);$('adminQuickNav')?.classList.toggle('hidden',!isRoot);$('adminGroupPanel')?.classList.toggle('hidden',!isRoot);$('lessonAdminPanel')?.classList.toggle('hidden',!isRoot);if(isRoot){await loadAiProviders();await loadAdminOverview()}
+ $('aiAdminPanel').classList.toggle('hidden',!isRoot);$('adminOverview')?.classList.toggle('hidden',!isRoot);$('adminQuickNav')?.classList.toggle('hidden',!isRoot);$('adminGroupPanel')?.classList.toggle('hidden',!isRoot);$('lessonAdminPanel')?.classList.toggle('hidden',!isRoot);if(isRoot){await loadAiProviders();await loadAdminOverview();await loadBemReviewQueue()}
  if(isRoot){const all=await db.from('lessons').select('id,title,subject_id,term,is_published,lesson_order,content,detailed_content,examples,exercises,youtube_url').order('title');if(all.error)return toast(all.error.message);adminLessons=all.data||[];$('lessonAdminPanel').classList.remove('hidden');const ready=adminLessons.filter(x=>String(x.detailed_content||'').trim().length>=120&&Array.isArray(x.examples)&&x.examples.length>0&&Array.isArray(x.exercises)&&x.exercises.length>0).length;$('lessonAdminPanel').querySelector('h3').textContent='إدارة الدروس · '+ready+' من '+adminLessons.length+' مستوفية للشرح والأمثلة والتمرينات';$('lessonAdminList').innerHTML=adminLessons.map(x=>{const detail=String(x.detailed_content||'').trim().length>=120,examples=Array.isArray(x.examples)&&x.examples.length>0,exercises=Array.isArray(x.exercises)&&x.exercises.length>0,video=!!x.youtube_url;return '<div class="border rounded-xl p-3 flex items-center justify-between gap-2"><div class="min-w-0 flex-1"><b class="block truncate">'+esc(x.title)+'</b><small class="muted">'+esc(subjectName(x.subject_id))+' · '+esc(x.term||'غير محدد')+' · ترتيب '+(Number(x.lesson_order)||0)+'</small><div class="flex flex-wrap gap-1 mt-2"><span class="badge '+(detail?'':'bg-amber-50 text-amber-800')+'">'+(detail?'شرح مفصل':'شرح ناقص')+'</span><span class="badge '+(examples?'':'bg-amber-50 text-amber-800')+'">'+(examples?'أمثلة '+x.examples.length:'لا أمثلة')+'</span><span class="badge '+(exercises?'':'bg-amber-50 text-amber-800')+'">'+(exercises?'تمرينات '+x.exercises.length:'لا تمرينات')+'</span><span class="badge '+(video?'':'bg-slate-100 text-slate-600')+'">'+(video?'فيديو محدد':'بحث يوتيوب')+'</span></div></div><div class="flex flex-col gap-2 shrink-0"><button class="btn soft text-xs" data-edit-lesson="'+x.id+'">تحرير</button><button class="btn text-xs bg-rose-50 text-rose-700" data-delete-lesson="'+x.id+'">حذف</button></div></div>'}).join('')||'<p class="muted">لا توجد دروس.</p>'}else $('lessonAdminPanel').classList.add('hidden');if(isTeacher){$('adminUsers').innerHTML='';return}
  const [p,i]=await Promise.all([
   db.from('profiles').select('id,username,full_name,role,institution_id,is_active,can_use_personal_ai_key').order('created_at',{ascending:false}),
