@@ -47,3 +47,18 @@ Supabase: `znmlvcgtjnafnzditbhn` · Vercel project: `alnajaah-git`
 - Verified lockfile consistency with `git diff --exit-code` against fetched `main`, then ran `npm ci`, `npm audit --audit-level=high`, `npm test` and `npm run build`: audit 0 vulnerabilities; 69 tests and build passed in the sandbox. The latest CI after the client-side PDF migration passed 65 Node tests and 30 Playwright tests.
 - CI now installs with `npm ci` and runs the high-severity audit gate.
 - PDF.js inspection now runs client-side; the serverless PDF proxy no longer imports PDF.js. Production still awaits a new deployment.
+
+
+## Live verification addendum — 2026-12-17 21:45 UTC
+This addendum supersedes older deployment/runtime statements above where they conflict.
+
+- Current main HEAD: `6db98f0b8edc3afa7bde510dcfde2b4fb89341f2`.
+- Latest GitHub Actions run: `50156397494`, head `6db98f0`, conclusion `success`.
+- Current READY production deployment: `dpl_CEdm9pWW4VXxyRZu2b4jSbdbq2uk`, alias `https://alnajaah-git.vercel.app`, deployed commit `7b019a2ac6dcd9d2e04cbdf93183458031d759bd`. Main has newer documentation-only commits; production includes the current application-code release.
+- Live read-only database counts reconfirmed: 13 subject rows / 9 active; 99 lesson rows / 84 linked to active subjects; 1 exam_papers row; 4 AI conversations / 16 messages; 7 enabled provider configs. The single exam row is not a published, verified exam.
+- Migration history query reconfirmed 44 applied versions, latest `20261217204423`.
+- Vercel runtime error aggregation over 24h found one historical PDF inspection worker error on older deployment `dpl_CnC2sHHP7KDGJKdhjr1dkFXEvJ6e` at 20:44 UTC. The current production deployment is newer; no error/fatal runtime logs were returned for the most recent 30-minute query. Hobby retention does not permit a reliable wider runtime-log query.
+- Supabase Security Advisor reconfirmed 3 anon-callable SECURITY DEFINER helper functions, 14 authenticated-callable SECURITY DEFINER functions, 2 RLS-enabled AI configuration tables with no policies (their access is intended to be restricted by grants), and 45 multiple-permissive-policy findings. No policy or privilege was changed during this verification.
+- Supabase Health Advisor returned no findings. Performance Advisor still reports multiple-permissive-policy and unused-index notices; unused indexes were not dropped because workload history is limited.
+- Live production HTTP browser inspection through the web viewer was unavailable in this session; prior production smoke-test evidence remains in the technical report. Do not claim new browser/device acceptance from this check.
+- No database schema, data, secret, provider configuration, or production deployment was modified during this verification.
