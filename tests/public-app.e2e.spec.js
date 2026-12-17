@@ -211,6 +211,21 @@ test('BEM PDF cards link only to files stored in the platform bucket', async ({ 
   await expect(page.locator('#examList a[href*="external.example"]')).toHaveCount(0);
 });
 
+test('assistant plus menu opens searchable lesson picker and keeps attachment inputs hidden by default', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.goto('/assistant');
+  await expect(page.locator('#aiAttachBtn')).toBeVisible();
+  await expect(page.locator('#aiAttachMenu')).toBeHidden();
+  await expect(page.locator('#aiAttachment')).toBeHidden();
+  await page.locator('#aiAttachBtn').click();
+  await expect(page.locator('#aiAttachMenu')).toBeVisible();
+  await page.locator('[data-ai-attach="lesson"]').click();
+  await expect(page.locator('#aiLessonPicker')).toBeVisible();
+  await expect(page.locator('#aiLessonSelect option')).toHaveCount(2, { timeout: 10000 });
+  await page.locator('#aiLessonSearch').fill('التوكيد');
+  await expect(page.locator('#aiLessonSelect option:not([hidden])')).toHaveCount(2);
+});
+
 test('AI history opens as an overlay drawer and chat fills the phone viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockPublicSupabase(page);
