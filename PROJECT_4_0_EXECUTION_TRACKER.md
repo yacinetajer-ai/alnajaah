@@ -2,14 +2,14 @@
 
 Last refreshed: 2026-12-17 20:52 UTC  
 Repository: `yacinetajer-ai/alnajaah` · branch: `main`  
-Latest report commit: `302b0daad83eb6f9be21081966e24a0ab3698296`  
+Latest report commit: `2e64d7f5a7d63b80de09302bf40d30acf92fc06c`  
 Supabase: `znmlvcgtjnafnzditbhn` · Vercel project: `alnajaah-git`
 
 **State definitions:** NOT_STARTED · IN_PROGRESS · BLOCKED · IMPLEMENTED · TESTED · VERIFIED_IN_PRODUCTION. A task is VERIFIED_IN_PRODUCTION only after a production check against the deployed commit.
 
 | ID | Work item | Files / systems | State | Evidence / acceptance still required |
 |---|---|---|---|---|
-| 0.1 | Verify repository and branch | GitHub | TESTED | Correct repo and `main`; starting HEAD was `b807819`. Latest application-code commits `df3f9304` (client-side PDF inspection) and `450443fd` (remove server PDF.js worker); latest report commit `302b0daa`. |
+| 0.1 | Verify repository and branch | GitHub | TESTED | Correct repo and `main`; starting HEAD was `b807819`. Latest application-code commits `df3f9304` (client-side PDF inspection) and `450443fd` (remove server PDF.js worker); latest report commit `2e64d7f5`. |
 | 0.2 | Production deployment matches main | Vercel | BLOCKED | Latest READY production deployment is still `dpl_CnC2sHHP7KDGJKdhjr1dkFXEvJ6e` from commit `2055ab2`, not current main. Manual production deployment was rejected with HTTP 402: Vercel free-plan API deployment quota exceeded (>100/day), retry-after 86400 seconds. Do not retry before quota reset. |
 | 0.3 | Migration history and local source reconciliation | Supabase + `supabase/migrations` | IN_PROGRESS | Live: 44 applied migrations; local: 17 files; 13 exact version matches, 4 version mismatches, 27 applied versions without same-name local files. Latest migration `20261217204423_optimize_active_profile_rls_initplans` is applied and committed locally. No `db push`, reset, or migration-history rewrite. A clean isolated rebuild remains unverified. Supabase branch pricing was checked at $0.01344/hour; creating a branch requires user cost approval, so no branch was created. |
 | 0.4 | Execution tracker and technical report | This file; `PROJECT_4_0_TECHNICAL_REPORT.md` | TESTED | Both documents committed; keep synchronized with each release. |
