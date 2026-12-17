@@ -139,3 +139,15 @@ test('PDF inspection returns a verified SHA-256, byte size and parsed page count
     assert.equal(metadata.pdfSignature,true);
   }finally{globalThis.fetch=originalFetch;}
 });
+
+
+test('PDF metadata inspection rejects partial byte-range requests', async()=>{
+  const originalFetch=globalThis.fetch;let calls=0;
+  globalThis.fetch=async()=>{calls++;return new Response('%PDF-1.4',{status:200,headers:{'content-type':'application/pdf'}})};
+  const res={setHeader:()=>{},end:()=>{},statusCode:0};
+  try{
+    await handler({query:{url:'https://www.onec-dz.net/paper.pdf',inspect:'1'},headers:{range:'bytes=0-5'}},res);
+    assert.equal(res.statusCode,400);
+    assert.equal(calls,0);
+  }finally{globalThis.fetch=originalFetch;}
+});
