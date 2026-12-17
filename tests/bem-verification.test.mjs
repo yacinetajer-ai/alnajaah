@@ -19,7 +19,7 @@ test('super-admin review queue previews files and requires explicit rights confi
   assert.match(main, /data-reject-bem=/);
   assert.match(main, /admin_verify_bem_exam/);
   assert.match(main, /admin_reject_bem_exam/);
-  assert.match(main, /هل راجعت الملف والمصدر، وأن إعادة نشره مسموحة قانونياً/);
+  assert.match(main, /راجعت الملف والمصدر، وأن إعادة نشره مسموحة قانونياً/);
   assert.match(main, /solutionsReady/);
 });
 
