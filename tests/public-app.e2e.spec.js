@@ -189,7 +189,7 @@ test('BEM archive exposes only platform-hosted PDF files, never external platfor
   expect(pageErrors).toEqual([]);
 });
 
-test('BEM PDF cards link only to files stored in the platform bucket', async ({ page }) => {
+test('BEM PDF cards open the embedded viewer and offer optional downloads only for platform files', async ({ page }) => {
   await mockPublicSupabase(page);
   await page.route('**/rest/v1/exam_papers**', route => route.fulfill({
     status: 200,
@@ -205,12 +205,17 @@ test('BEM PDF cards link only to files stored in the platform bucket', async ({ 
       is_published: true
     }])
   }));
+  await page.route('**/files/exams/**', route => route.fulfill({status:404,contentType:'text/plain',body:'PDF unavailable'}));
   await page.goto('/exams');
   await expect(page.locator('#examList')).toContainText('امتحان الرياضيات 2025');
-  await expect(page.locator('#examList a[href^="/files/exams/"]')).toHaveCount(4);
-  await expect(page.locator('#examList a[href^="/files/exams/"][href$=".pdf"]')).toHaveCount(2);
+  await expect(page.locator('#examList [data-open-exam-pdf]')).toHaveCount(2);
+  await expect(page.locator('#examList a[href^="/files/exams/"]')).toHaveCount(2);
   await expect(page.locator('#examList a[href*="?download=1"]')).toHaveCount(2);
   await expect(page.locator('#examList a[href*="external.example"]')).toHaveCount(0);
+  await page.locator('#examList [data-open-exam-pdf]').first().click();
+  await expect(page.locator('#examPdfModal')).toBeVisible();
+  await expect(page.locator('#examPdfStatus')).toContainText('تعذر تحميل ملف الامتحان');
+  await expect(page).toHaveURL(/\\/exams$/);
 });
 
 test('assistant plus menu opens searchable lesson picker and keeps attachment inputs hidden by default', async ({ page }) => {
