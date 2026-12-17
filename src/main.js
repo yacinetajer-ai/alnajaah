@@ -475,11 +475,11 @@ async function aiGatewayStream(payload,signal,onDelta){
  catch(error){if(signal?.aborted)throw error;if(error?.name==='TimeoutError'||error?.name==='AbortError')throw new Error('انتهت مهلة الاتصال بالمساعد. حاول مجددًا.');throw new Error('تعذر الاتصال بخدمة الذكاء الاصطناعي.');}
  if(!response.ok){let data={};try{data=await response.json()}catch{}const details=Array.isArray(data.fallback_errors)?data.fallback_errors.join(' | '):'';throw new Error((data.error||'تعذر تنفيذ الطلب.')+(details?' — '+details:''));}
  if(response.headers.get('content-type')?.includes('application/json')){const data=await response.json();const content=String(data.content||'');if(content)onDelta(content);return {received:content.length,model:data.model||'النجاح',provider:data.provider||'النجاح',fallback:false,personal:false}}if(!response.body)throw new Error('المزود لم يُرجع قناة بث قابلة للقراءة.');
- const reader=response.body.getReader(),decoder=new TextDecoder();let pending='',received=0;
- try{while(true){const {value,done}=await reader.read();pending+=decoder.decode(value||new Uint8Array(),{stream:!done});const lines=pending.split(/\r?\n/);pending=lines.pop()||'';for(const line of lines){if(!line.startsWith('data:'))continue;const raw=line.slice(5).trim();if(!raw||raw==='[DONE]')continue;let item;try{item=JSON.parse(raw)}catch{continue}const delta=String(item.delta||'');if(delta){received+=delta.length;onDelta(delta)}}if(done)break;}
- if(pending.startsWith('data:')){const raw=pending.slice(5).trim();try{const item=JSON.parse(raw),delta=String(item.delta||'');if(delta){received+=delta.length;onDelta(delta)}}catch{}}
+ const reader=response.body.getReader(),decoder=new TextDecoder();let pending='',received=0,partial=false;
+ try{while(true){const {value,done}=await reader.read();pending+=decoder.decode(value||new Uint8Array(),{stream:!done});const lines=pending.split(/\r?\n/);pending=lines.pop()||'';for(const line of lines){if(!line.startsWith('data:'))continue;const raw=line.slice(5).trim();if(!raw||raw==='[DONE]')continue;let item;try{item=JSON.parse(raw)}catch{continue}if(item.partial){partial=true;continue}const delta=String(item.delta||'');if(delta){received+=delta.length;onDelta(delta)}}if(done)break;}
+ if(pending.startsWith('data:')){const raw=pending.slice(5).trim();try{const item=JSON.parse(raw);if(item.partial)partial=true;const delta=String(item.delta||'');if(delta){received+=delta.length;onDelta(delta)}}catch{}}
  }finally{try{reader.releaseLock()}catch{}}
- return {received,model:response.headers.get('X-AI-Model')||'',provider:response.headers.get('X-AI-Provider')||'',fallback:response.headers.get('X-AI-Fallback')==='true',personal:response.headers.get('X-AI-Personal')==='true'};
+ return {received,partial,model:response.headers.get('X-AI-Model')||'',provider:response.headers.get('X-AI-Provider')||'',fallback:response.headers.get('X-AI-Fallback')==='true',personal:response.headers.get('X-AI-Personal')==='true'};
 }
 
 async function loadAiProviders(){
