@@ -88,3 +88,12 @@ test('creator identity questions return the configured platform creator', async 
  for(const q of ['من صنعك؟','من صنع منصة النجاح؟','من برمجك؟','Who made you?','Who created the platform?','Qui a créé la plateforme ?']) assert.equal(isCreatorQuestion.test(q),true,q);
  assert.match(gateway,/if\(creatorQuestion\)return json\(\{ok:true,content:"أسامة باهي"/);
 });
+
+
+test('stale AI provider health is displayed as historical rather than current', async () => {
+ const main=await read('src/main.js');
+ assert.match(main,/p\.last_tested_at\?new Date\(p\.last_tested_at\)/);
+ assert.match(main,/نجح اختبار سابق \(قديم\)/);
+ assert.match(main,/نجح اختبار حديث/);
+ assert.match(main,/آخر اختبار:/);
+});
