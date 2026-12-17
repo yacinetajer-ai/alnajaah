@@ -27,7 +27,9 @@ function deltas(text) {
   return text.split(/\r?\n/).filter((line) => line.startsWith("data:"))
     .map((line) => line.slice(5).trim())
     .filter((line) => line && line !== "[DONE]")
-    .map((line) => JSON.parse(line).delta);
+    .map((line) => JSON.parse(line))
+    .filter((item) => typeof item.delta === "string")
+    .map((item) => item.delta);
 }
 
 test("OpenAI-compatible and NVIDIA SSE chunks are normalized, including split frames", async () => {
