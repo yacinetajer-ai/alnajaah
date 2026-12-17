@@ -46,7 +46,7 @@ Updated: 2026-12-17 20:49 UTC
   - Production build passed.
   - Built app shell verification passed.
   - Source review artifact uploaded successfully.
-- A follow-up run `50153905472` includes the added PDF-worker packaging test. At the last observation, JavaScript syntax and automated smoke tests had passed and browser integration was still running; its final result must be checked before marking that test batch complete.
+- Follow-up run `50153905472` on commit `b01a823b1515429d2c73523f8e67f265b40cde2b` completed SUCCESS: 68/68 Node tests passed, 30 Playwright browser tests passed, production build passed, built app shell verification passed and source artifact upload succeeded. This includes the PDF-worker packaging regression test. Subsequent commits only refreshed documentation.
 - One earlier run `50152856107` failed 1/66 tests because the newly written test expected the wrong ordering between two vision-capable providers with different priorities. The assertion was corrected in commit `5d23f4b1`; the later 66-test run passed.
 - The new tests exercise SSE delta ordering, split UTF-8 chunks, partial stream signaling, Anthropic completion, cancellation propagation, task classification, provider prioritization and Vercel PDF worker configuration. They do not constitute a live provider/API test.
 
