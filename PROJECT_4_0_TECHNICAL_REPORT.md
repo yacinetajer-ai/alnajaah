@@ -127,7 +127,7 @@ Migration reconciliation after the latest migration:
 
 1. Vercel production deployment API quota: wait for quota reset or resolve plan/limit from the Vercel account owner. Do not alter billing or security settings automatically.
 2. After a new production deploy, test `/api/exam-pdf?inspect=1` against a real, legally reusable PDF and confirm PDF.js worker packaging, HTTP Range, mobile and slow-network behavior.
-3. Provide/obtain legally reusable original BEM PDFs and correction files; until then the archive count must remain zero.
+3. Resolve the pending candidate's year/material discrepancy and establish official provenance and redistribution rights; then add legally reusable original BEM PDFs and correction files.
 4. Complete migration parity and clean isolated rebuild without changing production migration history.
 5. Complete independent PostgREST tests for visitor/student/teacher/institution-admin/super-admin and real provider-backed AI streaming.
 6. Implement the question bank, diagnostic assessments, BEM simulator, adaptive mastery, study plans, flashcards/spaced revision, guardian area and full admin analytics.
