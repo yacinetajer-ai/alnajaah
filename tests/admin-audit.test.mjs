@@ -50,3 +50,16 @@ test('student deletion is visible in the role-filtered super-admin list', async 
   assert.match(renderer, /role==='student'\?'<button[^']*data-delete-student=/);
   assert.match(main, /profile\?\.role!=='super_admin'\)return toast\('حذف حسابات التلاميذ متاح للمسؤول الأعلى فقط'\)/);
 });
+
+
+test('role-filtered user management exposes reversible deactivation without deleting data', async () => {
+  const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  const start = main.indexOf('function renderAdminRoleUsers()');
+  const end = main.indexOf('async function showAdminUserDetail', start);
+  const renderer = main.slice(start, end);
+  assert.match(renderer, /data-toggle-user=/);
+  assert.match(renderer, /data-active=/);
+  assert.match(main, /p_is_active:nextActive/);
+  assert.match(main, /تم تعطيل الحساب/);
+  assert.match(main, /تم تفعيل الحساب/);
+});
