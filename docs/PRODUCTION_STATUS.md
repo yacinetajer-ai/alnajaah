@@ -1,75 +1,86 @@
-# Production status — 2026-12-07
+# Production status — 2026-12-17
 
-## Deployment
-- GitHub repository: yacinetajer-ai/alnajaah
-- Branch: main
-- Vercel project: alnajaah-git
-- Production deployment is linked to the GitHub main branch and auto-deploys on pushes.
-- Stable project hostname: https://alnajaah-git.vercel.app
-- The latest production deployment is verified READY. See Vercel deployment history for the current commit and deployment ID.
-- The separate hostname https://alnajaah.vercel.app belongs to an older Vercel project and is not the recommended production hostname.
+## Repository and deployment
+- GitHub repository: `yacinetajer-ai/alnajaah`
+- Branch: `main`
+- Vercel project: `alnajaah-git`
+- Stable production hostname: https://alnajaah-git.vercel.app
+- Latest verified production deployment at the time of this audit: READY, commit `2055ab2e56701c66854fda98cc80d9e9b03b44b4` (`Add regression tests for provider AI streaming`). Newer commits are still in CI/deployment queue; production must not be described as matching the latest branch until Vercel reports the newer commit READY.
+- Vercel runtime error query for the last hour: no runtime errors found.
+- The separate hostname `alnajaah.vercel.app` belongs to an older Vercel project; use `alnajaah-git.vercel.app`.
 
 ## Supabase database
-Project ref: znmlvcgtjnafnzditbhn
+Project ref: `znmlvcgtjnafnzditbhn`
 
-| Resource | Current records |
+| Resource | Current records / state |
 |---|---:|
 | Active curriculum subjects | 9 |
-| Published lessons attached to active subjects | 79 (73 readable anonymously; remaining records are tenant-scoped) |
+| Total lesson records | 99 |
+| Published lessons under active subjects | 84 |
+| Publicly readable lessons as anon | 78 |
+| Preserved lessons under inactive subjects, unpublished | 15 |
+| Exam records | 0 |
 | Published exam papers | 0 |
 | Institutions | 1 |
-| Profiles | 1 (super_admin) |
-| Class groups | 0 |
-| Class group members | 0 |
-| Class messages | 0 |
-| Storage objects | 0 |
+| Profiles | 4 (2 students, 1 teacher, 1 super-admin) |
+| Class groups / members / messages | 0 / 0 / 0 |
+| Storage objects | 2 (private AI voice notes) |
 | Announcements | 1 |
+| AI provider configurations | 18 (7 enabled, 11 disabled) |
 
-The active fourth-year middle-school curriculum is restricted to nine subjects: Arabic, mathematics, French, English, natural and life sciences, physical sciences and technology, history and geography, Islamic education, and civic education. Amazigh, IT, arts, and music remain in the database but are inactive in this platform's curriculum, preserving their existing lesson records.
+The active curriculum remains restricted to nine subjects: Arabic, mathematics, French, English, natural and life sciences, physical sciences and technology, history and geography, Islamic education, and civic education. The 15 lessons attached to inactive subjects (IT, arts, music, Amazigh) were unpublished, not deleted, and remain recoverable.
 
-The lesson entries are concise study notes, not a verified complete transcription of every lesson in the official annual progression. Coverage depth differs by subject.
+### Curriculum quality audit
+- All 84 published lessons attached to active subjects have a non-empty source label.
+- Minimum detailed-content length: 657 characters; average: 902 characters.
+- Every active lesson has at least one example and three exercises.
+- All active lessons have a specified term; no duplicate normalized lesson titles were found within the same subject.
+- No active lesson currently has a YouTube URL.
+- These are structural checks, not a scientific review by subject specialists or proof of complete alignment with the latest annual progression.
 
-## Public data loading incident — fixed
-- Root cause: public RLS policies called SECURITY DEFINER helper functions, but EXECUTE had been revoked from the Supabase anon role. Anonymous reads of subjects failed, causing the frontend's initial data load to abort and leave the lesson/exam placeholders visible.
-- Applied migration `20261207171000_fix_public_read_helpers_and_limit_curriculum_to_nine_subjects` to grant anon execution only on the identity-scoped helpers `is_super_admin()`, `current_profile_role()`, and `current_institution_id()`. Anonymous callers receive false/null for identity checks; authenticated role grants remain in place.
-- Deactivated four non-core subject rows without deleting their records.
-- Updated `loadPublic()` to validate all four public queries, filter lessons/exams to active subjects, and show actionable error text instead of an endless loading placeholder.
-- Verified the database under the Supabase `anon` role: 9 active subjects, 73 publicly readable published lessons, 0 published exams.
-- GitHub Actions inline JavaScript syntax validation passed for the frontend repair commit.
-- Vercel production deployment for the frontend repair is READY.
+## AI assistant and model routing
+- `ai-gateway`: ACTIVE, version 30; deployed files `index.ts`, `streaming.js`, `routing.js` match the repository.
+- `username-login`: ACTIVE, version 9.
+- `username-register`: ACTIVE, version 6.
+- Server normalizes provider streams into SSE/ReadableStream; the browser renders deltas as they arrive, supports AbortController stop, and retains partial answers with a partial/interrupted marker.
+- Routing classifies vision, coding, math, writing, and general tasks; vision-capable models are prioritized, then provider priority is applied.
+- 429/5xx and quota exhaustion can fall through to another enabled provider with bounded backoff; 401/403 is surfaced as an authentication failure and does not silently hop to another key.
+- The 7 enabled provider configurations were last marked healthy, but all have a last-test timestamp older than 24 hours at this audit. No fresh live request was run for each provider because no separate authenticated test session or disposable test key was available. Do not interpret the stored status as a live test performed during this release.
+- Saved conversations, message copy/edit/retry controls, stop generation, and Arabic voice dictation/voice notes remain in the client. Static and unit tests cover stream normalization and routing; live provider throughput/latency tests remain pending.
 
-## Auth and storage
-- username-login: ACTIVE, version 6
-- username-register: ACTIVE, version 6
-- Auth remains username/password based; the UI does not require the user to type an email address.
-- learning-assets bucket: public read, 20 MiB per file, allowed JPEG/PNG/WebP/PDF.
-- class-chat-files bucket: private, 10 MiB per file, allowed JPEG/PNG/WebP/PDF.
-- Realtime publication includes class_messages, announcements, exam_papers, lessons, and user_notifications.
-- RLS is enabled on the public application tables. Group membership policies scope group messages and private chat files.
+## Exam archive and PDF
+- `exam_papers` currently contains **0 records** and 0 published exams. No real BEM papers or correction files have been inserted.
+- The internal PDF.js reader remains the default preview path and supports page navigation, zoom, fit, text search when the PDF has text, and optional download.
+- Migration `20261217203333_bem_exam_verification_workflow` adds source URL, rights note, verification status, official marker, verification timestamp, SHA-256, byte size, and page counts.
+- The super-admin can import a ZIP, inspect PDFs, and send records to a review queue. Approval requires a separate rights confirmation; only verified official BEM records can be published.
+- A same-origin proxy was added for a strict allowlist of education-source domains, with HTTPS/host checks, redirect validation, byte-range forwarding, PDF signature checks, and PDF.js metadata inspection.
+- A real candidate was identified on `onec-dz.net`: the indexed PDF content carries the Ministry/ONEC heading and states BEM mathematics, session 2024, two pages, although the filename path contains 2025. It has not been added or published because the host is not an official government domain and explicit republication rights were not established.
+- First production inspection of that external PDF failed because Vercel did not bundle the PDF.js worker. The worker is now explicitly listed in `vercel.json`; a new deployment and live retest are pending. Do not count the candidate as an added or verified archive record yet.
 
-## Code repairs and verification
-- Corrected invalid escaped property access in the frontend's asset and realtime handlers.
-- Enabled role-specific admin access: super_admin manages platform institutions and users; institution_admin manages scoped users and content; teacher can manage class groups and add lessons.
-- Updated auth Edge Function CORS allowlist for both Vercel hostnames.
-- Version-controlled both Edge Function sources and Supabase config in the repository.
-- GitHub Actions JavaScript syntax validation: SUCCESS for the public-loader repair commit.
-- Vercel production deployment: READY.
-- Vercel runtime error query for the recent 30-minute window returned no errors. This is not a substitute for a real interactive browser test.
+## Database migrations
+- Supabase reports 43 applied migrations.
+- Repository contains 16 local migration files: 12 exact version matches, 4 historical version mismatches, and 27 applied historical migrations still without a matching local file.
+- The mismatch is documented in `docs/database/migration-reconciliation-2026-12-17.md`.
+- Do not run `supabase db push`, reset, or rewrite migration history until the remaining historical migrations are recovered or a separately tested baseline is prepared.
 
-## Not yet verified / incomplete
-1. Exam archive is not populated: no exam paper images, correction scans, or storage objects exist yet.
-2. No teacher or student accounts exist, so role-based end-to-end login tests have not been completed.
-3. No class groups or messages exist, so live chat cannot yet be demonstrated with real participants.
-4. A live interactive browser/console test was not available through the connected deployment API.
-5. The branded alias alnajaah.vercel.app is separate from the Git-connected Vercel project; use https://alnajaah-git.vercel.app.
+## Security and role checks
+- Two migrations were applied to require active profiles in class-group access and personal-data RLS policies.
+- Verified in rollback-only database tests: visitor cannot select profiles; student and teacher see their own profile only; a simulated institution admin sees only same-institution profiles; super-admin sees all four profiles.
+- Authenticated has no table-wide UPDATE grant on profiles and cannot directly update `role`, `is_active`, or `institution_id`; only the permitted name column is updatable.
+- A deactivated super-admin sees zero private voice notes and zero own AI conversations and cannot update contact channels.
+- A deactivated teacher loses class-group management and membership checks.
+- Group-name normalization and invite-code uniqueness reject duplicates; students can join an active group and are rejected from inactive groups.
+- Account deletion preview and role-filtered super-admin delete control are implemented; no real account was deleted. Reversible account deactivation is also exposed in the role-filtered admin list.
+- Storage: `learning-assets` is public but currently empty; `class-chat-files` is private and empty; `ai-voice-notes` is private and has two objects.
+- Security Advisor still reports 3 anon-callable identity helper functions used by public policies, 14 authenticated SECURITY DEFINER functions, 2 RLS-enabled service-role-only AI tables without policies, and 45 multiple-permissive-policy warnings. Performance Advisor reports 6 auth_rls_initplan warnings and 8 unused indexes. The three anon helpers were not revoked because doing so without policy redesign would break public reads.
+- Supabase Auth leaked-password protection remains disabled and could not be changed through the available project tools.
 
-Do not announce this platform as a complete exam archive until exam images and correction files are uploaded and verified, and teacher/student and chat flows have been exercised with real accounts.
+## Current release blockers
+1. Populate the BEM archive with genuine, rights-cleared PDF papers and corrections; the count is still zero.
+2. Finish production retest of the PDF.js external inspection endpoint after the worker-bundling deployment.
+3. Perform fresh live connection tests for all enabled AI providers using a dedicated test session; no model should be considered freshly tested based only on stored status.
+4. Complete Playwright/real-browser role tests with independent visitor, student, teacher, institution-admin, and super-admin sessions. There is no real institution-admin account and no real class group in the database.
+5. Complete subject-specialist review of the 84 active lessons and add verified learning-video links.
+6. Continue migration-history reconciliation; never use `db push` while 27 applied migrations lack matching local files.
 
-
-## تحديثات 7 ديسمبر 2026
-- أضيف بناء Vite وتقسيم حزمة Supabase، وملفات PWA للتثبيت والتخزين المؤقت لهيكل التطبيق وبعض قراءات المحتوى العامة بعد الاتصال.
-- أضيف فلتر وتجميع حسب الفصل الدراسي، وترتيب يدوي للدروس، وروابط مباشرة قابلة للمشاركة.
-- أضيف حذف الدروس للمسؤول الأعلى فقط، مع حذف سجلات التقدم والمفضلة التابعة عند حذف الدرس.
-- آخر فحص CI: فحص الصياغة والاختبارات الآلية وبناء Vite والتحقق من ملفات `dist` وتوليد أرشيف المصدر.
-- لا تزال حقول الشرح المفصل والأمثلة والتمرينات فارغة للدروس القديمة، كما أن أرشيف الامتحانات المصورة لم يُرفع إلى Storage بعد. روابط الأرشيف الخارجي في الواجهة مساعدة مؤقتة وليست بديلاً عن استضافة الصور والملفات داخل المنصة.
-- الفصل الدراسي للدروس القديمة «غير محدد» إلى أن يراجع التوزيع السنوي ويُدخل الفصل الصحيح؛ لم تُسنَد الفصول بالتخمين.
+Do not describe the platform as a complete national BEM archive or nationally launch-ready until these blockers have been cleared.
