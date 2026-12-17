@@ -1,13 +1,13 @@
 # Alnajaah 4.0 — Technical Execution Report
 
-Updated: 2026-12-17 20:49 UTC
+Updated: 2026-12-17 20:50 UTC
 
 ## Repository and deployment state
 
 - Repository: `yacinetajer-ai/alnajaah`, default branch `main`.
 - HEAD at the start of this execution: `b8078190f10ac8ff2918ffedaf9655308e4d836e`.
-- Latest implementation commit: `b01a823b1515429d2c73523f8e67f265b40cde2b` (PDF.js worker packaging regression test).
-- Latest documentation commit before this report refresh: `77de0268427e7cc0889ed47f2b250861f9417480` (execution tracker update; this report update follows).
+- Latest implementation commit: `bafb0cdc0dc011ddb59df60680dfba8d293b726d` (stale AI health checks are now displayed as historical rather than currently healthy).
+- Latest documentation commit before this report refresh: `01c335e273c8a6456bebfad552e4b1f7e3f284d6` (performance advisor audit update; this report update follows).
 - Supabase project: `znmlvcgtjnafnzditbhn` (`alnajaah`, ACTIVE_HEALTHY, eu-central-1). The separate legacy project `nldkdkrabgwjpsjxcefe` was not used.
 - Vercel project: `alnajaah-git`, ID `prj_hAl9asF5X9hIVVnH2n3A1xz1YD2w`; production alias `https://alnajaah-git.vercel.app`.
 - Latest READY production deployment inspected: `dpl_CnC2sHHP7KDGJKdhjr1dkFXEvJ6e`, commit `2055ab2e56701c66854fda98cc80d9e9b03b44b4`. It is behind current main.
@@ -46,7 +46,7 @@ Updated: 2026-12-17 20:49 UTC
   - Production build passed.
   - Built app shell verification passed.
   - Source review artifact uploaded successfully.
-- Follow-up run `50153905472` on commit `b01a823b1515429d2c73523f8e67f265b40cde2b` completed SUCCESS: 68/68 Node tests passed, 30 Playwright browser tests passed, production build passed, built app shell verification passed and source artifact upload succeeded. This includes the PDF-worker packaging regression test. Subsequent commits only refreshed documentation.
+- Follow-up run `50153905472` on commit `b01a823b1515429d2c73523f8e67f265b40cde2b` completed SUCCESS: 68/68 Node tests passed, 30 Playwright browser tests passed, production build passed, built app shell verification passed and source artifact upload succeeded. This includes the PDF-worker packaging regression test. Subsequent commits include BEM external-source intake and review-queue UI, a server-side PDF metadata inspection endpoint, PDF.js worker packaging configuration, reversible account deactivation in the role-filtered user list, active-profile RLS fixes, and stale AI health-check labeling. The latest CI run for the current main head is still in progress; do not treat the earlier green run as proof that all later commits have passed.
 - One earlier run `50152856107` failed 1/66 tests because the newly written test expected the wrong ordering between two vision-capable providers with different priorities. The assertion was corrected in commit `5d23f4b1`; the later 66-test run passed.
 - The new tests exercise SSE delta ordering, split UTF-8 chunks, partial stream signaling, Anthropic completion, cancellation propagation, task classification, provider prioritization and Vercel PDF worker configuration. They do not constitute a live provider/API test.
 
@@ -121,3 +121,40 @@ Migration reconciliation after the latest migration:
 5. Complete independent PostgREST tests for visitor/student/teacher/institution-admin/super-admin and real provider-backed AI streaming.
 6. Implement the question bank, diagnostic assessments, BEM simulator, adaptive mastery, study plans, flashcards/spaced revision, guardian area and full admin analytics.
 7. Review the 45 overlapping RLS policies and 8 unused indexes using per-table behavior/performance evidence; keep existing security semantics.
+
+
+## Incremental execution update — 2026-12-17 20:50 UTC
+
+### Latest main state
+- Current main HEAD at this refresh: `01c335e273c8a6456bebfad552e4b1f7e3f284d6`.
+- Latest application-code commit: `bafb0cdc0dc011ddb59df60680dfba8d293b726d`.
+- Starting HEAD at the beginning of this execution remains `b8078190f10ac8ff2918ffedaf9655308e4d836e`.
+- The most recent production deployment is still `2055ab2e56701c66854fda98cc80d9e9b03b44b4`; it does not include the worker-packaging fix or later UI/security changes.
+
+### Additional code and database work
+- `src/main.js`: added the BEM external-PDF source intake form (super-admin only), the pending verification/rejection queue, PDF preview actions in the queue, source/rights display on public exam cards, reversible account deactivation in the role-filtered admin list, and stale AI-provider health labeling.
+- `index.html`: added the external source PDF intake form; the form only creates unpublished pending records.
+- `api/exam-pdf.js`: added an allowlisted HTTPS external-PDF proxy, redirect-host validation, PDF signature validation, Range forwarding, and metadata inspection (SHA-256, byte size, parsed page count).
+- `vercel.json`: added `includeFiles` for `pdfjs-dist/legacy/build/pdf.worker.mjs`.
+- BEM migration `20261217203333_bem_exam_verification_workflow`: applied. Publication requires a verified official record, source/rights metadata and file metadata. The super-admin review RPCs require an explicit rights confirmation.
+- Active-profile migration `20261217204052_require_active_profiles_for_personal_data_policies`: applied. Disabled accounts lose access to their own AI conversations/messages, notifications, voice notes and profile self-update; contact-channel administration requires an active super-admin.
+- Performance migration `20261217204423_optimize_active_profile_rls_initplans`: applied; the six related `auth_rls_initplan` warnings disappeared.
+- Migration state is now 44 applied, 17 local, 13 exact matches, 4 version mismatches, and 27 applied versions without a same-name local file. No database reset or `db push` was run.
+
+### Additional live security tests
+- A simulated institution admin saw only users in its own institution and successfully changed a same-institution learner role; changing a learner in another institution was rejected.
+- The super-admin successfully deactivated and reactivated a learner in a rollback-only transaction; attempting to promote that learner to super-admin through the ordinary profile RPC was rejected.
+- A deactivated super-admin saw zero own private voice notes and zero own AI conversations and could not update contact channels.
+- The 26 public-schema SECURITY DEFINER functions all have a configured `search_path`; 3 are callable by anon, 14 by authenticated, and the sensitive Vault/deletion/quota functions are service-role-only. These counts overlap by role grants.
+- Performance Advisor now reports 45 multiple-permissive-policy warnings and 8 unused indexes; no unindexed-FK finding was present.
+
+### BEM source candidate and production PDF test
+- The indexed source `https://www.onec-dz.net/sujets/bem/2025/sujet-bem-math-2025.pdf` appears to be a real BEM mathematics 2024 paper (two pages; the PDF content carries Ministry/ONEC headings despite a 2025 path). It has not been inserted or published because explicit republication rights were not established.
+- The production metadata-inspection endpoint was exercised against this real PDF and returned HTTP 415. Vercel Runtime Logs identified the cause: `pdf.worker.mjs` was not bundled. The `vercel.json` includeFiles fix and a regression test are now in main, but Vercel deployment quota currently prevents production retesting.
+- Current exam database count remains 0. No synthetic papers or corrections were added.
+
+### Current CI and deployment status
+- The last fully completed green suite before the latest incremental changes was run `50153905472` on commit `b01a823b1515429d2c73523f8e67f265b40cde2b`: 68/68 Node tests and 30 Playwright tests passed.
+- A later run on commit `610490965ffa84f95d6eec8ccea9f41b95085b76` also completed successfully after the stale-health UI test was added.
+- The current main-head run `50154545996` is still in progress at this refresh; its result must be checked before declaring the latest branch fully tested.
+- A manual production deployment request was rejected with HTTP 402 due the Vercel free-plan API deployment limit (>100/day), retry-after 86400 seconds. No further deploy attempts should be made until quota reset or the account owner resolves the limit.
