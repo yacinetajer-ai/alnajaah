@@ -56,3 +56,56 @@ test('PDF endpoint forwards valid byte ranges for the embedded PDF reader', asyn
   const headers={},res={setHeader:(k,v)=>headers[k]=v,end:value=>{res.body=value},statusCode:0};
   try{await handler({headers:{range:'bytes=0-11'},query:{path:'papers/bem/2025/math.pdf'}},res);assert.equal(receivedRange,'bytes=0-11');assert.equal(res.statusCode,206);assert.equal(headers['Content-Range'],'bytes 0-11/100');assert.equal(headers['Accept-Ranges'],'bytes');assert.ok(Buffer.isBuffer(res.body))}finally{globalThis.fetch=originalFetch}
 });
+
+
+test('PDF endpoint proxies only allowlisted external HTTPS PDFs and preserves ranges', async () => {
+  const originalFetch=globalThis.fetch;let requested='',receivedRange='';
+  globalThis.fetch=async(url,options)=>{
+    requested=String(url);receivedRange=options?.headers?.Range||'';
+    return new Response(Buffer.from('%PDF-1.7\nverified paper'),{status:206,headers:{'content-type':'application/pdf','content-range':'bytes 0-23/100','accept-ranges':'bytes'}});
+  };
+  const headers={},res={setHeader:(k,v)=>headers[k]=v,end:value=>{res.body=value},statusCode:0};
+  try{
+    await handler({query:{url:'https://www.onec-dz.net/sujets/bem/2025/sujet-bem-math-2025.pdf#page=1'},headers:{range:'bytes=0-23'}},res);
+    assert.equal(res.statusCode,206);
+    assert.equal(requested,'https://www.onec-dz.net/sujets/bem/2025/sujet-bem-math-2025.pdf');
+    assert.equal(receivedRange,'bytes=0-23');
+    assert.equal(headers['Content-Type'],'application/pdf');
+    assert.match(headers['Content-Disposition'],/^inline; filename="sujet-bem-math-2025\.pdf"/);
+    assert.equal(headers['Content-Range'],'bytes 0-23/100');
+    assert.ok(Buffer.isBuffer(res.body));
+  }finally{globalThis.fetch=originalFetch;}
+});
+
+test('external PDF proxy rejects non-allowlisted hosts, HTTP URLs and non-PDF paths', async()=>{
+  const originalFetch=globalThis.fetch;let calls=0;
+  globalThis.fetch=async()=>{calls++;throw new Error('must not fetch invalid source')};
+  try{
+    for(const url of ['http://www.onec-dz.net/paper.pdf','https://evil.example/paper.pdf','https://www.onec-dz.net/paper.html','https://user:pass@www.onec-dz.net/paper.pdf']){
+      const res={setHeader:()=>{},end:()=>{},statusCode:0};
+      await handler({query:{url}},res);
+      assert.equal(res.statusCode,404);
+    }
+    assert.equal(calls,0);
+  }finally{globalThis.fetch=originalFetch;}
+});
+
+test('external PDF proxy refuses redirects outside its host allowlist', async()=>{
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async()=>new Response('',{status:302,headers:{location:'https://evil.example/steal.pdf'}});
+  const res={setHeader:()=>{},end:()=>{},statusCode:0};
+  try{
+    await handler({query:{url:'https://www.onec-dz.net/paper.pdf'}},res);
+    assert.equal(res.statusCode,502);
+  }finally{globalThis.fetch=originalFetch;}
+});
+
+test('external PDF proxy checks the PDF signature before serving a full document', async()=>{
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async()=>new Response('not a PDF',{status:200,headers:{'content-type':'application/pdf'}});
+  const res={setHeader:()=>{},end:()=>{},statusCode:0};
+  try{
+    await handler({query:{url:'https://www.onec-dz.net/paper.pdf'}},res);
+    assert.equal(res.statusCode,415);
+  }finally{globalThis.fetch=originalFetch;}
+});
