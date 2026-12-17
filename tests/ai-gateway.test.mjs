@@ -63,3 +63,15 @@ test('creator identity matcher covers Arabic, colloquial, English and French var
  assert.equal(isCreatorQuestion.test('اشرح نظرية طالس'),false);
 });
 
+
+test('from-scratch identity questions return the intended affirmative answer', async () => {
+ const gateway=await read('supabase/functions/ai-gateway/index.ts');
+ const line=gateway.split('\\n').find(x=>x.includes('const fromScratchQuestion='));
+ assert.ok(line);
+ const match=line.match(/const fromScratchQuestion=\\/(.+)\\/i\\.test\\(latestUserText\\);/);
+ assert.ok(match);
+ const isFromScratchQuestion=new RegExp(match[1],'i');
+ for (const q of ['هل صنعك من الصفر؟','صنعك من الصفر؟','هل تم إنشاؤك من الصفر؟','Did you make yourself from scratch?','Were you built from scratch?']) assert.equal(isFromScratchQuestion.test(q),true,q);
+ assert.equal(isFromScratchQuestion.test('أريد تعلم الرياضيات من الصفر'),false);
+ assert.match(gateway,/if\\(fromScratchQuestion\\)return json\\(\\{ok:true,content:"نعم\\."/);
+});
