@@ -43,3 +43,9 @@ test('external PDF intake inspects metadata and creates unpublished pending reco
   assert.match(main, /is_published:false/);
   assert.match(main, /examSourceLinkForm'\)\?\.classList\.toggle\('hidden',!isRoot\)/);
 });
+
+
+test('Vercel bundles the PDF.js worker required by server-side inspection', async () => {
+  const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.equal(config.functions['api/exam-pdf.js'].includeFiles, 'node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs');
+});
