@@ -40,6 +40,15 @@ test("OpenAI-compatible and NVIDIA SSE chunks are normalized, including split fr
   assert.match(output, /\[DONE\]/);
 });
 
+test("NVIDIA-compatible chat completion streams are normalized", async () => {
+  const upstream = sourceFromChunks([
+    'data: {"choices":[{"delta":{"content":"NVIDIA "}}]}\\n\\n',
+    'data: {"choices":[{"delta":{"content":"stream"}}]}\\n\\n'
+  ]);
+  const output = await readText(normalizeProviderStream(upstream, "nvidia"));
+  assert.deepEqual(deltas(output), ["NVIDIA ", "stream"]);
+});
+
 test("Anthropic content_block_delta events are normalized", async () => {
   const upstream = sourceFromChunks([
     'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"مرحبا"}}\n\n',
