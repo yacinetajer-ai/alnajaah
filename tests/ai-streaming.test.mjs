@@ -43,7 +43,8 @@ test("OpenAI-compatible and NVIDIA SSE chunks are normalized, including split fr
 test("NVIDIA-compatible chat completion streams are normalized", async () => {
   const upstream = sourceFromChunks([
     'data: {"choices":[{"delta":{"content":"NVIDIA "}}]}\n\n',
-    'data: {"choices":[{"delta":{"content":"stream"}}]}\n\n'
+    'data: {"choices":[{"delta":{"content":"stream"}}]}\n\n',
+    'data: [DONE]\n\n'
   ]);
   const output = await readText(normalizeProviderStream(upstream, "nvidia"));
   assert.deepEqual(deltas(output), ["NVIDIA ", "stream"]);
@@ -68,7 +69,7 @@ test("Gemini streamed candidate parts are normalized", async () => {
 
 test("unexpected OpenAI stream closure is marked as a partial answer", async () => {
   const upstream = sourceFromChunks([
-    'data: {"choices":[{"delta":{"content":"جزء من الإجابة"}}]}\\n\\n'
+    'data: {"choices":[{"delta":{"content":"جزء من الإجابة"}}]}\n\n'
   ]);
   const output = await readText(normalizeProviderStream(upstream, "openai_compatible"));
   assert.deepEqual(deltas(output), ["جزء من الإجابة"]);
