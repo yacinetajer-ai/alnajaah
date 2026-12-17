@@ -40,3 +40,10 @@ Supabase: `znmlvcgtjnafnzditbhn` · Vercel project: `alnajaah-git`
 4. Migration source/history still has 4 version mismatches and 27 applied versions without same-name local files; clean isolated reconstruction is not yet proven.
 5. No live provider-backed AI streaming/fallback test with an authenticated platform account was possible.
 6. Full adaptive learning, simulator, question bank, spaced revision, guardian area and page-by-page redesign are not yet implemented.
+
+
+## Additional security hardening (2026-12-17)
+- Direct dev dependency advisories were fixed: Vite `6.4.1` → `6.4.6` (critical advisory) and PostCSS `8.5.6` → `8.5.35` (high advisory).
+- Verified lockfile consistency with `git diff --exit-code` against fetched `main`, then ran `npm ci`, `npm audit --audit-level=high`, `npm test` and `npm run build`: audit 0 vulnerabilities; 69 tests and build passed in the sandbox. The latest CI after the client-side PDF migration passed 65 Node tests and 30 Playwright tests.
+- CI now installs with `npm ci` and runs the high-severity audit gate.
+- PDF.js inspection now runs client-side; the serverless PDF proxy no longer imports PDF.js. Production still awaits a new deployment.
