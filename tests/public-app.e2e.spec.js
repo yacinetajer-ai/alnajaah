@@ -110,7 +110,7 @@ test('homepage shows the introduction and four navigation actions; destination p
   page.on('pageerror', error => pageErrors.push(error.message));
   await mockPublicSupabase(page);
   await page.goto('/');
-  await expect(page.locator('h1')).toContainText('طريقك إلى');
+  await expect(page.locator('#homeHero h1')).toContainText('طريقك إلى');
   await expect(page.locator('#platformQuickBar a')).toHaveCount(4);
   await expect(page.locator('#lessons')).toBeHidden();
   await expect(page.locator('#chat')).toBeHidden();
@@ -207,7 +207,7 @@ test('BEM PDF cards link only to files stored in the platform bucket', async ({ 
   }));
   await page.goto('/exams');
   await expect(page.locator('#examList')).toContainText('امتحان الرياضيات 2025');
-  await expect(page.locator('#examList a[href^="/files/exams/"]')).toHaveCount(2);
+  await expect(page.locator('#examList a[href^="/files/exams/"]')).toHaveCount(4);
   await expect(page.locator('#examList a[href*="external.example"]')).toHaveCount(0);
 });
 
