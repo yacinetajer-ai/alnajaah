@@ -146,7 +146,7 @@ async function loadPublic(){
 
 function assetLink(path,label){return '<button class="btn soft text-xs" data-asset="'+esc(path)+'">'+esc(label)+'</button>'}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-asset]');if(!b)return;const p=b.dataset.asset;if(/^https?:\/\//i.test(p)){window.open(p,'_blank','noopener');return}const r=await db.storage.from('learning-assets').createSignedUrl(p,3600);if(r.error)return toast(r.error.message);window.open(r.data.signedUrl,'_blank','noopener')});
-async function refreshAccount(){profile=null;canUsePersonalAI=false;if(user){const p=await db.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=p.data||null;canUsePersonalAI=!!profile?.can_use_personal_ai_key}
+async function refreshAccount(){profile=null;canUsePersonalAI=false;if(user){const p=await db.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=p.data||null;if(profile?.is_active===false){await db.auth.signOut();user=null;profile=null;toast('هذا الحساب معطّل. تواصل مع إدارة المنصة لإعادة تفعيله.')}canUsePersonalAI=!!profile?.can_use_personal_ai_key}
 const roleLabels={super_admin:'مسؤول أعلى',institution_admin:'مدير',teacher:'أستاذ',student:'تلميذ'};
 document.body.dataset.role=profile?.role||'guest';
 const isSuperAdmin=profile?.role==='super_admin';
