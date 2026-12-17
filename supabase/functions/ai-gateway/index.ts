@@ -10,7 +10,7 @@ const cors = (req: Request) => {
   const allowed = new Set(["https://alnajaah-git.vercel.app", "https://alnajaah.vercel.app"]);
   const isAlnajaahVercelOrigin = /^https:\/\/alnajaah(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin);
   const responseOrigin = allowed.has(origin) || isAlnajaahVercelOrigin ? origin : "https://alnajaah-git.vercel.app";
-  return { "Access-Control-Allow-Origin": responseOrigin, "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Expose-Headers": "X-AI-Model, X-AI-Provider, X-AI-Fallback, X-AI-Personal", "Content-Type": "application/json; charset=utf-8", "Vary": "Origin" };
+  return { "Access-Control-Allow-Origin": responseOrigin, "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Expose-Headers": "X-AI-Model, X-AI-Provider, X-AI-Fallback, X-AI-Personal", "Content-Type": "application/json; charset=utf-8", "Vary": "Origin" };
 };
 const json = (body: unknown, status = 200, headers: Record<string,string>) => new Response(JSON.stringify(body), { status, headers });
 const defaults: Record<string,string> = {
@@ -98,6 +98,7 @@ async function authenticate(req: Request) {
 Deno.serve(async (req: Request) => {
   const headers = cors(req);
   if (req.method === "OPTIONS") return new Response("ok", {headers});
+  if (req.method === "GET") return json({ok:true,service:"ai-gateway",streaming:true,version:"2026-12-17"},200,headers);
   if (req.method !== "POST") return json({error:"Method not allowed"},405,headers);
   try {
     const { user, profile } = await authenticate(req);
