@@ -166,12 +166,12 @@ async function sendMessage(e){e.preventDefault();if(!activeGroup||!user)return;c
 async function createGroup(e){
  e.preventDefault();
  if(!profile?.institution_id)return toast('حسابك غير مرتبط بمؤسسة بعد. اطلب من المدير إسناد مؤسستك.');
- const f=new FormData(e.target),rawName=String(f.get('name')||''),name=rawName.normalize('NFKC').replace(/\\s+/g,' ').trim(),academicYear=String(f.get('academic_year')||'').trim();
+ const f=new FormData(e.target),rawName=String(f.get('name')||''),name=rawName.normalize('NFKC').replace(/\s+/g,' ').trim(),academicYear=String(f.get('academic_year')||'').trim();
  if(name.length<2)return toast('اسم القسم قصير أو فارغ.');
  if(!academicYear)return toast('حدد السنة الدراسية.');
  const existing=await db.from('class_groups').select('name,academic_year').eq('institution_id',profile.institution_id).eq('academic_year',academicYear);
  if(existing.error)return toast('تعذر التحقق من اسم القسم: '+existing.error.message);
- const normalize=value=>String(value||'').normalize('NFKC').replace(/\\s+/g,' ').trim().toLocaleLowerCase('ar');
+ const normalize=value=>String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar');
  if((existing.data||[]).some(row=>normalize(row.name)===normalize(name)))return toast('يوجد قسم بالاسم نفسه في المؤسسة والسنة الدراسية المحددتين.');
  const r=await db.from('class_groups').insert({name,subject_id:f.get('subject_id')||null,academic_year:academicYear,institution_id:profile.institution_id,teacher_id:user.id}).select().single();
  if(r.error)return toast(r.error.message);
