@@ -15,6 +15,13 @@ Updated: 2026-12-17 20:50 UTC
 
 ## Changes actually made in this execution
 
+### Dependency security remediation
+
+- Initial `npm audit` found 2 direct development dependency advisories: PostCSS (high) and Vite (critical).
+- Updated PostCSS from `8.5.6` to `8.5.35` and Vite from `6.4.1` to `6.4.6`; refreshed the lockfile.
+- Re-ran `npm ci`, `npm audit --audit-level=high`, `npm test` and `npm run build` in a Vercel sandbox. Audit returned 0 vulnerabilities; tests and build passed.
+- Updated GitHub Actions to use `npm ci` and fail the pipeline on high/critical advisories.
+
 ### GitHub commits
 - `14a0f9df`: created `PROJECT_4_0_EXECUTION_TRACKER.md`.
 - `176a4c01`: created `PROJECT_4_0_TECHNICAL_REPORT.md`.
@@ -23,7 +30,9 @@ Updated: 2026-12-17 20:50 UTC
 - `5d23f4b1`: corrected an incorrect expected provider-priority order in the new routing test after CI exposed the mismatch.
 - `fa72570e`: added a navy/teal/gold CSS foundation, focus-visible styles and reduced-motion handling.
 - `71f87e10`: recorded the applied RLS init-plan optimization migration in `supabase/migrations/20261217204423_optimize_active_profile_rls_initplans.sql`.
-- `b01a823b`: added a regression test requiring Vercel to bundle the PDF.js worker.
+- `c505794b` / `64c295a3`: patched Vite and PostCSS and refreshed the lockfile.
+- `de36c9cb`: made CI installs reproducible and added a high-severity npm audit gate.
+- `22463118` / `df3f9304`: moved PDF metadata inspection from the serverless handler to the browser's existing PDF.js worker.
 - `596897a4`: updated migration reconciliation counts.
 - `77de0268`: refreshed the execution tracker.
 - This technical report is being refreshed in a following documentation commit.
@@ -31,6 +40,8 @@ Updated: 2026-12-17 20:50 UTC
 ### Files changed/added by this execution
 - `PROJECT_4_0_EXECUTION_TRACKER.md`
 - `PROJECT_4_0_TECHNICAL_REPORT.md`
+- `package.json`, `package-lock.json`, `.github/workflows/validate.yml`
+- `api/exam-pdf.js`, `tests/bem-verification.test.mjs`, `tests/exam-pdf.test.mjs`, `vercel.json`
 - `tests/ai-streaming-regression-2026.test.mjs`
 - `tests/ai-routing-regression-2026.test.mjs`
 - `tests/pdf-worker-deployment.test.mjs`
@@ -47,8 +58,8 @@ Updated: 2026-12-17 20:50 UTC
   - Built app shell verification passed.
   - Source review artifact uploaded successfully.
 - Follow-up run `50153905472` on commit `b01a823b1515429d2c73523f8e67f265b40cde2b` completed SUCCESS: 68/68 Node tests passed, 30 Playwright browser tests passed, production build passed, built app shell verification passed and source artifact upload succeeded. This includes the PDF-worker packaging regression test. Subsequent commits include BEM external-source intake and review-queue UI, a server-side PDF metadata inspection endpoint, PDF.js worker packaging configuration, reversible account deactivation in the role-filtered user list, active-profile RLS fixes, and stale AI health-check labeling. The latest CI run for the current main head is still in progress; do not treat the earlier green run as proof that all later commits have passed.
-- One earlier run `50152856107` failed 1/66 tests because the newly written test expected the wrong ordering between two vision-capable providers with different priorities. The assertion was corrected in commit `5d23f4b1`; the later 66-test run passed.
-- The new tests exercise SSE delta ordering, split UTF-8 chunks, partial stream signaling, Anthropic completion, cancellation propagation, task classification, provider prioritization and Vercel PDF worker configuration. They do not constitute a live provider/API test.
+- One earlier run `50152856107` failed 1/66 tests because the newly written test expected the wrong ordering between two vision-capable providers with different priorities. The assertion was corrected in commit `5d23f4b1`; the subsequent test runs passed.
+- The new tests exercise SSE delta ordering, split UTF-8 chunks, partial stream signaling, Anthropic completion, cancellation propagation, task classification, provider prioritization and client-side PDF inspection/proxy behavior. They do not constitute a live provider/API test.
 
 ## AI streaming and routing findings
 
@@ -103,8 +114,8 @@ Migration reconciliation after the latest migration:
 - The embedded PDF reader and byte-range proxy already exist in the project.
 - Latest main contains `vercel.json` configuration to include `node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs` in `api/exam-pdf.js`.
 - The inspected production deployment commit `2055ab2` did **not** yet contain this `includeFiles` setting. Its runtime log showed a PDF inspection error because the PDF.js worker module was not packaged.
-- A new automated regression test checks the Vercel function configuration and the production dependency.
-- The new test cannot prove Vercel packaged the worker. Production verification is blocked by the deployment quota and should be performed after a deployment containing the current main commit is available.
+- Regression tests now assert that PDF inspection uses the browser worker and that the serverless proxy does not import PDF.js.
+- The source-intake form now fetches the allowlisted PDF through the same-site proxy and inspects the file in the browser using the existing PDF.js runtime; SHA-256, byte size and page count are then attached to an unpublished pending record. This avoids importing PDF.js in the Vercel serverless function. The build produced a separate 2.35 MB PDF worker asset. Production verification is still blocked by the deployment quota and must be performed after the current main commit is deployed.
 - Live BEM archive is empty: 0 exam records, 0 official PDFs, 0 correction PDFs. No exams were fabricated or uploaded. The BEM verification migration prevents publication without source/rights and validated file metadata.
 
 ## Visual work
