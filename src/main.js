@@ -234,11 +234,11 @@ $('examSourceLinkForm')?.addEventListener('submit',async event=>{
   if(!sourceLabel||!licenseNote)throw new Error('المصدر وبيان الحقوق مطلوبان.');
   const paperProxy=examReviewPdfUrl(pdfUrl);if(!paperProxy)throw new Error('رابط PDF غير مسموح؛ استخدم HTTPS من أحد المصادر التعليمية المعتمدة في القائمة.');
   const inspect=async url=>{
-   const proxy=examReviewPdfUrl(url);if(!proxy)throw new Error('رابط التصحيح غير مسموح أو ليس ملف PDF.');
-   const response=await fetch(proxy+'&inspect=1',{cache:'no-store'});
-   const body=await response.text();let meta;try{meta=JSON.parse(body)}catch{throw new Error('تعذر فحص ملف PDF: '+body.slice(0,160))}
-   if(!response.ok||!meta.ok||!meta.sha256||!Number.isInteger(meta.pageCount)||meta.pageCount<1)throw new Error('فشل التحقق من بنية PDF.');
-   return meta;
+   const proxy=examReviewPdfUrl(url);if(!proxy)throw new Error('رابط PDF غير مسموح أو ليس ملف PDF.');
+   const response=await fetch(proxy,{cache:'no-store'});
+   if(!response.ok)throw new Error('تعذر جلب ملف PDF من المصدر (HTTP '+response.status+').');
+   const blob=await response.blob(),file=new File([blob],'source.pdf',{type:'application/pdf'});
+   return await inspectPdfFile(file);
   };
   const paper=await inspect(pdfUrl),solution=solutionPdfUrl?await inspect(solutionPdfUrl):null;
   const sourceUrl=sourceRaw||pdfUrl;let parsedSource;try{parsedSource=new URL(sourceUrl)}catch{throw new Error('رابط المصدر غير صالح.')}
