@@ -30,3 +30,12 @@ test('RLS policies cache caller identity and FK indexes exist', () => {
   assert.match(rlsMigration, /idx_class_groups_teacher_id/);
   assert.match(rlsMigration, /idx_class_messages_sender_id/);
 });
+
+
+test('class-group SECURITY DEFINER helpers deny deactivated accounts', async () => {
+  const migration = await readFile(new URL('../supabase/migrations/20261217202555_require_active_profile_for_class_group_access.sql', import.meta.url), 'utf8');
+  assert.match(migration, /JOIN public\.profiles p ON p\.id = auth\.uid\(\)/);
+  assert.equal((migration.match(/p\.is_active = true/g) || []).length, 2);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.can_manage_class_group\(uuid\) FROM PUBLIC, anon/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.is_class_group_member\(uuid\) FROM PUBLIC, anon/);
+});
