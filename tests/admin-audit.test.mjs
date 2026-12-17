@@ -39,3 +39,14 @@ test('class-group SECURITY DEFINER helpers deny deactivated accounts', async () 
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.can_manage_class_group\(uuid\) FROM PUBLIC, anon/);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.is_class_group_member\(uuid\) FROM PUBLIC, anon/);
 });
+
+
+test('student deletion is visible in the role-filtered super-admin list', async () => {
+  const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  const start = main.indexOf('function renderAdminRoleUsers()');
+  const end = main.indexOf('async function showAdminUserDetail', start);
+  assert.ok(start >= 0 && end > start);
+  const renderer = main.slice(start, end);
+  assert.match(renderer, /role==='student'\?'<button[^']*data-delete-student=/);
+  assert.match(main, /profile\?\.role!=='super_admin'\)return toast\('حذف حسابات التلاميذ متاح للمسؤول الأعلى فقط'\)/);
+});
