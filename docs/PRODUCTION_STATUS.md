@@ -36,6 +36,9 @@ The active curriculum remains restricted to nine subjects: Arabic, mathematics, 
 - Every active lesson has at least one example and three exercises.
 - All active lessons have a specified term; no duplicate normalized lesson titles were found within the same subject.
 - No active lesson currently has a YouTube URL.
+- Distribution: Mathematics 16; Islamic Education 15; Arabic 9; Natural Sciences 9; Physical Sciences & Technology 8; History & Geography 8; French 7; Civic Education 6; English 6.
+- Eight existing French/English lessons were expanded and five new language lessons were added (2 English, 3 French); mathematics, natural-science and physical-science lessons were also expanded. See `docs/curriculum/content-audit-2026-12-17.md` for source-by-source detail.
+- Several Ministry annual plans are dated 2018 and ONPS textbook references include 2022/2023 editions. These are useful official sources but do not certify full alignment with the 2026/2027 progression; subject-specialist review remains outstanding.
 - These are structural checks, not a scientific review by subject specialists or proof of complete alignment with the latest annual progression.
 
 ## AI assistant and model routing
