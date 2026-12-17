@@ -31,30 +31,31 @@ async function providerSecret(id: string | null) {
   if (error || !data) throw new Error("تعذر قراءة بيانات اعتماد المزود من Vault.");
   return String(data);
 }
-async function callProvider(p: any, key: string, messages: any[], maxTokens = 800, test = false, requestSignal?: AbortSignal) {
+async function callProvider(p: any, key: string, messages: any[], maxTokens = 800, test = false, requestSignal?: AbortSignal, streamMode = false) {
   const prompt = test ? [{ role: "user", content: "Reply with exactly: OK" }] : messages;
   const base = p.base_url || defaults[p.provider_type];
   let url = "", headers: Record<string,string> = { "Content-Type": "application/json" }, body: any = {};
   if (p.provider_type === "openai_compatible" || p.provider_type === "nvidia") {
     url = base + "/chat/completions"; headers.Authorization = "Bearer " + key;
     const modernOpenAI = p.provider_type === "openai_compatible" && /(^|\/)gpt-5/i.test(p.model_id);
-    body = { model: p.model_id, messages: prompt, ...(modernOpenAI ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }), ...(modernOpenAI ? {} : { temperature: 0.2 }) };
+    body = { model: p.model_id, messages: prompt, ...(modernOpenAI ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }), ...(modernOpenAI ? {} : { temperature: 0.2 }), ...(streamMode ? {stream:true} : {}) };
   } else if (p.provider_type === "anthropic") {
     url = base + "/v1/messages"; headers["x-api-key"] = key; headers["anthropic-version"] = "2023-06-01";
     const system = prompt.filter((m:any)=>m.role==="system").map((m:any)=>m.content).join("\n");
-    body = { model: p.model_id, max_tokens: maxTokens, ...(system ? {system} : {}), messages: prompt.filter((m:any)=>m.role!=="system").map((m:any)=>({role:m.role==="assistant"?"assistant":"user",content:Array.isArray(m.content)?m.content.map((part:any)=>part.type==="image_url"?{type:"image_url",image_url:{url:part.image_url.url}}:{type:"text",text:String(part.text||"")}):String(m.content)})) };
+    body = { model: p.model_id, max_tokens: maxTokens, ...(system ? {system} : {}), messages: prompt.filter((m:any)=>m.role!=="system").map((m:any)=>({role:m.role==="assistant"?"assistant":"user",content:Array.isArray(m.content)?m.content.map((part:any)=>part.type==="image_url"?{type:"image_url",image_url:{url:part.image_url.url}}:{type:"text",text:String(part.text||"")}):String(m.content)})), ...(streamMode ? {stream:true} : {}) };
   } else if (p.provider_type === "google_gemini") {
-    url = base + "/v1beta/models/" + encodeURIComponent(p.model_id) + ":generateContent?key=" + encodeURIComponent(key);
+    url = base + "/v1beta/models/" + encodeURIComponent(p.model_id) + "(streamMode ? ":streamGenerateContent?alt=sse&key=" : ":generateContent?key=") +" + encodeURIComponent(key);
     const system = prompt.filter((m:any)=>m.role==="system").map((m:any)=>m.content).join("\n");
     body = { ...(system ? {systemInstruction:{parts:[{text:system}]}} : {}), contents: prompt.filter((m:any)=>m.role!=="system").map((m:any)=>({role:m.role==="assistant"?"model":"user",parts:Array.isArray(m.content)?m.content.map((part:any)=>part.type==="image_url"?{inline_data:{mime_type:String(part.image_url.url).match(/^data:([^;]+)/)?.[1]||"image/jpeg",data:String(part.image_url.url).split(",")[1]||""}}:{text:String(part.text||"")}):[{text:String(m.content)}]})), generationConfig:{maxOutputTokens:maxTokens,temperature:0.2} };
   } else if (p.provider_type === "cloudflare_workers_ai") {
     if (!p.account_id) throw new Error("يلزم إدخال Cloudflare Account ID.");
     url = base + "/accounts/" + encodeURIComponent(p.account_id) + "/ai/run/" + p.model_id;
     headers.Authorization = "Bearer " + key;
-    body = { messages: prompt, max_tokens: maxTokens, temperature: 0.2 };
+    body = { messages: prompt, max_tokens: maxTokens, temperature: 0.2, ...(streamMode ? {stream:true} : {}) };
   } else throw new Error("مزود غير مدعوم.");
   const providerSignal = requestSignal ? AbortSignal.any([requestSignal, AbortSignal.timeout(45000)]) : AbortSignal.timeout(45000);
   const response = await fetch(url, { method:"POST", headers, body:JSON.stringify(body), signal:providerSignal });
+  if(streamMode){if(!response.ok){const detail=(await response.text()).replace(/\s+/g," ").slice(0,180);const hint=response.status===401?"مفتاح API غير صحيح":response.status===403?"لا توجد صلاحية":response.status===404?"النموذج أو المسار غير موجود":response.status===429?"الحصة أو حد السرعة":"";throw new Error("HTTP "+response.status+(hint?" — "+hint:"")+(detail?": "+detail:""));}if(!response.body)throw new Error("المزود لم يفتح قناة بث للإجابة.");return {stream:normalizeProviderStream(response.body,p.provider_type,requestSignal),usage:null};}
   const raw = await response.text();
   if (!response.ok) {
     let detail = "";
@@ -81,6 +82,16 @@ async function callProvider(p: any, key: string, messages: any[], maxTokens = 80
   if (!content.trim() && !test) throw new Error("أعاد المزود استجابة بلا نص قابل للعرض (قد تكون الاستجابة محجوبة أو بصيغة غير مدعومة).");
   return { content: test ? "OK" : content, usage: data.usage || data.usageMetadata || null };
 }
+
+function normalizeProviderStream(body: ReadableStream<Uint8Array>, providerType: string, requestSignal?: AbortSignal) {
+ const reader=body.getReader(),decoder=new TextDecoder(),encoder=new TextEncoder();
+ const extract=(raw:string)=>{if(!raw||raw==="[DONE]")return "";let v:any;try{v=JSON.parse(raw)}catch{return ""};
+ if(providerType==="openai_compatible"||providerType==="nvidia"){const d=v?.choices?.[0]?.delta?.content??v?.choices?.[0]?.message?.content??"";return typeof d==="string"?d:Array.isArray(d)?d.map((x:any)=>x?.text||"").join(""):"";}
+ if(providerType==="anthropic")return v?.type==="content_block_delta"&&v?.delta?.type==="text_delta"?String(v.delta.text||""):"";
+ if(providerType==="google_gemini")return (v?.candidates?.[0]?.content?.parts||[]).map((x:any)=>String(x?.text||"")).join("");
+ const d=v?.response??v?.result?.response??v?.output_text??"";return typeof d==="string"?d:"";};
+ return new ReadableStream<Uint8Array>({async start(controller){let pending="";const emit=(line:string)=>{if(!line.startsWith("data:"))return;const raw=line.slice(5).trim();if(!raw||raw==="[DONE]")return;const delta=extract(raw);if(delta)controller.enqueue(encoder.encode("data: "+JSON.stringify({delta})+"\n\n"));};try{while(true){if(requestSignal?.aborted)throw new DOMException("Request aborted","AbortError");const {value,done}=await reader.read();pending+=decoder.decode(value||new Uint8Array(),{stream:!done});const lines=pending.split(/\r?\n/);pending=lines.pop()||"";for(const line of lines)emit(line);if(done)break;}if(pending)emit(pending);controller.enqueue(encoder.encode("data: [DONE]\n\n"));controller.close();}catch(error){controller.error(error)}finally{try{reader.releaseLock()}catch{}}},async cancel(reason){try{await reader.cancel(reason)}catch{}}});}
+function streamResponse(stream:ReadableStream<Uint8Array>,headers:Record<string,string>,model:string,provider:string,fallback:boolean,personal=false){return new Response(stream,{status:200,headers:{...headers,"Content-Type":"text/event-stream; charset=utf-8","Cache-Control":"no-cache, no-transform","Connection":"keep-alive","X-Accel-Buffering":"no","X-AI-Model":model,"X-AI-Provider":provider,"X-AI-Fallback":fallback?"true":"false","X-AI-Personal":personal?"true":"false"}});}
 async function authenticate(req: Request) {
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i,"");
   if (!token) throw new Error("يلزم تسجيل الدخول.");
@@ -207,7 +218,7 @@ Deno.serve(async (req: Request) => {
         const {data:personal,error:personalError}=await admin.from("ai_user_provider_keys").select("*").eq("user_id",user.id).eq("is_enabled",true).maybeSingle();
         if(personalError)failures.push("تعذر قراءة إعدادات مفتاحك الشخصي.");
         else if(personal){
-          try{const key=await providerSecret(personal.secret_id);const p={...personal};const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false,req.signal);await admin.from("platform_usage_events").insert({user_id:user.id,event_type:"ai_question",metadata:{provider:"مفتاح شخصي",model:p.model_id,usage:result.usage||null}});return json({ok:true,content:result.content,model:p.model_id,provider:"مفتاحك الخاص",usage:result.usage,personal:true},200,headers);}
+          try{const key=await providerSecret(personal.secret_id);const p={...personal};const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false,req.signal,!!input.stream);await admin.from("platform_usage_events").insert({user_id:user.id,event_type:"ai_question",metadata:{provider:"مفتاح شخصي",model:p.model_id,usage:result.usage||null}});if(input.stream)return streamResponse(result.stream,headers,p.model_id,"مفتاحك الخاص",failures.length>0,true);return json({ok:true,content:result.content,model:p.model_id,provider:"مفتاحك الخاص",usage:result.usage,personal:true},200,headers);}
           catch(err){if(req.signal.aborted)throw err;failures.push("تعذر استخدام مفتاحك الخاص: "+String((err as Error).message||"فشل الاتصال").slice(0,140));}
         }
       }
@@ -219,11 +230,12 @@ Deno.serve(async (req: Request) => {
           const periodStart=new Date(p.quota_period+"T00:00:00Z"),now=new Date();
           const samePeriod=periodStart.getUTCFullYear()===now.getUTCFullYear()&&periodStart.getUTCMonth()===now.getUTCMonth();
           if(samePeriod&&p.monthly_quota!==null&&Number(p.monthly_requests)>=Number(p.monthly_quota)){failures.push(p.name+": الحصة الشهرية مستنفدة حتى بداية الشهر القادم.");continue;}
-          const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false,req.signal);
+          const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false,req.signal,!!input.stream);
           const consumed=await admin.rpc("ai_consume_provider_quota",{p_provider_id:p.id});
           if(consumed.error||consumed.data!==true){failures.push(p.name+": بلغت الحصة حدها أثناء الطلب.");continue;}
           await admin.from("platform_usage_events").insert({user_id:user.id,event_type:"ai_question",metadata:{provider:p.name,model:p.model_id,usage:result.usage||null}});
           await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:null,last_tested_at:new Date().toISOString()}).eq("id",p.id);
+          if(input.stream)return streamResponse(result.stream,headers,p.model_id,p.name,failures.length>0,false);
           return json({ok:true,content:result.content,model:p.model_id,provider:p.name,usage:result.usage,fallback:failures.length>0},200,headers);
         }catch(err){
           if(req.signal.aborted)throw err;
