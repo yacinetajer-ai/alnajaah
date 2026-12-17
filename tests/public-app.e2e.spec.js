@@ -215,7 +215,7 @@ test('BEM PDF cards open the embedded viewer and offer optional downloads only f
   await page.locator('#examList [data-open-exam-pdf]').first().click();
   await expect(page.locator('#examPdfModal')).toBeVisible();
   await expect(page.locator('#examPdfStatus')).toContainText('تعذر تحميل ملف الامتحان');
-  await expect(page).toHaveURL(/\\/exams$/);
+  await expect(page).toHaveURL(/\/exams$/);
 });
 
 test('assistant plus menu opens searchable lesson picker and keeps attachment inputs hidden by default', async ({ page }) => {
