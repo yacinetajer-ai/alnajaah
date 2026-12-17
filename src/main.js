@@ -203,6 +203,7 @@ async function loadBemReviewQueue(){
  if(!queue||!list)return;
  if(profile?.role!=='super_admin'){queue.classList.add('hidden');return}
  queue.classList.remove('hidden');
+ const subjectSelect=$('examSourceSubject');if(subjectSelect&&subjectSelect.options.length<=1)subjectSelect.innerHTML='<option value="">اختر المادة</option>'+subjects.filter(s=>s.is_active).map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join('');
  list.innerHTML='<p class="text-sm muted">جار تحميل قائمة المراجعة...</p>';
  const result=await db.from('exam_papers').select('id,title,year,session,subject_id,source_label,source_url,license_note,verification_status,is_official,image_paths,solution_paths,paper_sha256s,solution_sha256s,paper_sizes,solution_sizes,paper_page_counts,solution_page_counts,created_at').eq('exam_type','BEM').eq('is_published',false).in('verification_status',['pending','rejected']).order('created_at',{ascending:false});
  if(result.error){list.innerHTML='<p class="text-sm text-rose-700">تعذر تحميل قائمة المراجعة: '+esc(result.error.message)+'</p>';return}
@@ -220,6 +221,35 @@ async function loadBemReviewQueue(){
   return '<article class="border rounded-2xl p-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><b>'+esc(x.title)+'</b><p class="text-xs muted">'+esc(subjectName(x.subject_id))+' · '+x.year+' · '+esc(x.session||'الدورة العادية')+' · '+status+'</p></div><span class="badge">'+(metadataReady?'بيانات PDF مكتملة':'بيانات PDF ناقصة')+'</span></div><div class="flex flex-wrap gap-2">'+papers+solutions+'</div><div class="text-xs muted">عدد الصفحات: '+(pages||'—')+' · الحجم: '+(size?((size/1048576).toFixed(2)+' MB'):'—')+' · ملفات التصحيح: '+(x.solution_paths||[]).length+'</div><div class="text-sm"><b>المصدر:</b> '+esc(x.source_label||'غير محدد')+' · '+source+'</div><p class="text-xs whitespace-pre-wrap">'+esc(x.license_note||'لا يوجد بيان حقوق إعادة نشر.')+'</p><div class="flex flex-wrap gap-2"><button type="button" class="btn primary text-xs" data-verify-bem="'+x.id+'" '+(canVerify?'':'disabled')+'>اعتماد ونشر بعد تأكيد الحقوق</button><button type="button" class="btn soft text-xs" data-reject-bem="'+x.id+'">رفض مع تسجيل السبب</button></div></article>';
  }).join('');
 }
+$('examSourceLinkForm')?.addEventListener('submit',async event=>{
+ event.preventDefault();
+ if(profile?.role!=='super_admin')return toast('إضافة مصادر امتحانات البيام متاحة للمسؤول الأعلى فقط');
+ const form=event.currentTarget,button=form.querySelector('button[type="submit"]');
+ button.disabled=true;
+ try{
+  const data=new FormData(form),year=Number(data.get('year')),subjectId=String(data.get('subject_id')||''),subject=subjects.find(s=>s.id===subjectId);
+  const pdfUrl=String(data.get('pdf_url')||'').trim(),sourceLabel=String(data.get('source_label')||'').trim(),licenseNote=String(data.get('license_note')||'').trim();
+  const session=String(data.get('session')||'الدورة العادية').trim(),sourceRaw=String(data.get('source_url')||'').trim(),solutionPdfUrl=String(data.get('solution_pdf_url')||'').trim();
+  if(!Number.isInteger(year)||year<2007||year>2100||!subject)throw new Error('تحقق من السنة والمادة.');
+  if(!sourceLabel||!licenseNote)throw new Error('المصدر وبيان الحقوق مطلوبان.');
+  const paperProxy=examReviewPdfUrl(pdfUrl);if(!paperProxy)throw new Error('رابط PDF غير مسموح؛ استخدم HTTPS من أحد المصادر التعليمية المعتمدة في القائمة.');
+  const inspect=async url=>{
+   const proxy=examReviewPdfUrl(url);if(!proxy)throw new Error('رابط التصحيح غير مسموح أو ليس ملف PDF.');
+   const response=await fetch(proxy+'&inspect=1',{cache:'no-store'});
+   const body=await response.text();let meta;try{meta=JSON.parse(body)}catch{throw new Error('تعذر فحص ملف PDF: '+body.slice(0,160))}
+   if(!response.ok||!meta.ok||!meta.sha256||!Number.isInteger(meta.pageCount)||meta.pageCount<1)throw new Error('فشل التحقق من بنية PDF.');
+   return meta;
+  };
+  const paper=await inspect(pdfUrl),solution=solutionPdfUrl?await inspect(solutionPdfUrl):null;
+  const sourceUrl=sourceRaw||pdfUrl;let parsedSource;try{parsedSource=new URL(sourceUrl)}catch{throw new Error('رابط المصدر غير صالح.')}
+  if(parsedSource.protocol!=='https:')throw new Error('يجب أن يكون رابط المصدر آمناً HTTPS.');
+  const payload={subject_id:subjectId,year,exam_type:'BEM',title:subject.name+' — شهادة التعليم المتوسط '+year,session,image_paths:[pdfUrl],solution_paths:solution?[solutionPdfUrl]:[],source_label:sourceLabel,source_url:parsedSource.href,license_note:licenseNote,is_published:false,institution_id:null,verification_status:'pending',is_official:false,paper_sha256s:[paper.sha256],paper_sizes:[paper.size],paper_page_counts:[paper.pageCount],solution_sha256s:solution?[solution.sha256]:[],solution_sizes:solution?[solution.size]:[],solution_page_counts:solution?[solution.pageCount]:[]};
+  const result=await db.from('exam_papers').insert(payload);
+  if(result.error)throw result.error;
+  toast('تم فحص الملف وإضافته إلى قائمة المراجعة دون نشره. الصفحات: '+paper.pageCount);
+  form.reset();await loadBemReviewQueue();
+ }catch(error){toast(error.message||'تعذر إضافة ملف المصدر.')}finally{button.disabled=false}
+});
 $('bemReviewList')?.addEventListener('click',async event=>{
  const verify=event.target.closest('[data-verify-bem]'),reject=event.target.closest('[data-reject-bem]');
  if(profile?.role!=='super_admin')return toast('اعتماد امتحانات البيام متاح للمسؤول الأعلى فقط');
