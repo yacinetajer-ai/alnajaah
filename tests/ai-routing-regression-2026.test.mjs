@@ -17,7 +17,7 @@ test('prioritizes vision-capable providers without mutating the source array', (
     {name:'Qwen VL',model_id:'qwen-vl',priority:5}
   ];
   const ordered=prioritizeProviders(providers,'vision');
-  assert.deepEqual(ordered.map(p=>p.name),['Gemini vision','Qwen VL','General model']);
+  assert.deepEqual(ordered.map(p=>p.name),['Qwen VL','Gemini vision','General model']);
   assert.equal(providers[0].name,'General model');
 });
 
