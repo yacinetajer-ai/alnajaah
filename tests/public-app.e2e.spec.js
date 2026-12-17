@@ -576,3 +576,19 @@ test('super-admin dashboard remains usable without horizontal overflow on a phon
   expect(layout.document).toBeLessThanOrEqual(layout.viewport);
   expect(layout.nav).toBe('auto');
 });
+
+
+test('contact page is directly navigable and public contact channels render', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.goto('/contact');
+  await expect(page.locator('#contactPage')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'اتصل بنا' })).toBeVisible();
+  await expect(page.locator('#contactChannelsPublic')).toContainText('لم تُضف إدارة المنصة وسائل تواصل بعد');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index,follow');
+});
+
+test('super-admin navigation includes contact channel management', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#adminQuickNav [data-admin-jump="contactChannelsForm"]')).toHaveText('وسائل التواصل');
+  await expect(page.locator('#contactChannelsForm')).toHaveCount(1);
+});
