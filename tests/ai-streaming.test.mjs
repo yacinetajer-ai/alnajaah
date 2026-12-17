@@ -60,10 +60,19 @@ test("Anthropic content_block_delta events are normalized", async () => {
 
 test("Gemini streamed candidate parts are normalized", async () => {
   const upstream = sourceFromChunks([
-    'data: {"candidates":[{"content":{"parts":[{"text":"إجابة "},{"text":"جيميني"}]}}]}\n\n'
+    'data: {"candidates":[{"content":{"parts":[{"text":"إجابة "},{"text":"جيميني"}]},"finishReason":"STOP"}]}\n\n'
   ]);
   const output = await readText(normalizeProviderStream(upstream, "google_gemini"));
   assert.deepEqual(deltas(output), ["إجابة جيميني"]);
+});
+
+test("unexpected OpenAI stream closure is marked as a partial answer", async () => {
+  const upstream = sourceFromChunks([
+    'data: {"choices":[{"delta":{"content":"جزء من الإجابة"}}]}\\n\\n'
+  ]);
+  const output = await readText(normalizeProviderStream(upstream, "openai_compatible"));
+  assert.deepEqual(deltas(output), ["جزء من الإجابة"]);
+  assert.match(output, /"partial":true/);
 });
 
 test("Cloudflare response chunks are normalized", async () => {
