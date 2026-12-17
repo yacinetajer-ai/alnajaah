@@ -41,10 +41,12 @@ test('personal AI key permission is per student and model choice is explicit on 
  assert.match(app,/data-ai-permission="'\+x\.id/);
 });
 
-test('class sections can be deleted only through the section manager control', async () => {
- assert.match(html,/id="deleteGroup"/);
- assert.match(app,/db\.from\('class_groups'\)\.delete\(\)/);
- assert.match(app,/confirm\('هل تريد حذف القسم/);
+test('class sections can be deactivated and reactivated without deleting records', async () => {
+ assert.match(html,/id="deleteGroup"[^>]*>تعطيل القسم/);
+ assert.match(app,/db\.rpc\('deactivate_class_group'/);
+ assert.match(app,/db\.rpc\(reactivating\?'reactivate_class_group':'deactivate_class_group'/);
+ assert.doesNotMatch(app,/db\.from\('class_groups'\)\.delete\(\)/);
+ assert.match(app,/ستُحفظ الرسائل والعضويات والملفات/);
 });
 
 test('AI chat messages expose copy controls, user edit/resend, and assistant regeneration without answer editing', () => {
