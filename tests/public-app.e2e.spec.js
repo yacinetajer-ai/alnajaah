@@ -208,6 +208,8 @@ test('BEM PDF cards link only to files stored in the platform bucket', async ({ 
   await page.goto('/exams');
   await expect(page.locator('#examList')).toContainText('امتحان الرياضيات 2025');
   await expect(page.locator('#examList a[href^="/files/exams/"]')).toHaveCount(4);
+  await expect(page.locator('#examList a[href^="/files/exams/"][href$=".pdf"]')).toHaveCount(2);
+  await expect(page.locator('#examList a[href*="?download=1"]')).toHaveCount(2);
   await expect(page.locator('#examList a[href*="external.example"]')).toHaveCount(0);
 });
 
