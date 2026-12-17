@@ -393,7 +393,66 @@ let aiMediaRecorder=null,aiMediaStream=null,aiVoiceChunks=[],aiVoiceRecognition=
 function speechApi(){return window.SpeechRecognition||window.webkitSpeechRecognition||null}
 function startVoiceRecognition(){const Ctor=speechApi();if(!Ctor)return false;try{aiVoiceRecognition=new Ctor();aiVoiceRecognition.lang='ar-DZ';aiVoiceRecognition.continuous=true;aiVoiceRecognition.interimResults=true;aiVoiceRecognition.onresult=e=>{let final='';for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)final+=e.results[i][0].transcript+' ';if(final)aiVoiceTranscript+=final};aiVoiceRecognition.onerror=()=>{};aiVoiceRecognition.start();return true}catch{return false}}
 let aiDictationBase='',aiDictationStart=0,aiDictationEnd=0;$('aiDictateBtn')?.addEventListener('click',()=>{const Ctor=speechApi();if(!Ctor)return toast('الإملاء الصوتي غير مدعوم في هذا المتصفح. جرّب Chrome أو Edge.');if(aiVoiceRecognition){try{aiVoiceRecognition.stop()}catch{}aiVoiceRecognition=null;$('aiDictateBtn').textContent='🎙️ إملاء';$('aiVoiceStatus').textContent='تم إيقاف الإملاء.';return}try{aiDictationBase=aiQuestion.value;aiDictationStart=aiQuestion.selectionStart??aiDictationBase.length;aiDictationEnd=aiQuestion.selectionEnd??aiDictationStart;aiVoiceRecognition=new Ctor();aiVoiceRecognition.lang='ar-DZ';aiVoiceRecognition.continuous=true;aiVoiceRecognition.interimResults=true;aiVoiceRecognition.onresult=e=>{let transcript='';for(let i=0;i<e.results.length;i++)transcript+=e.results[i][0].transcript+(e.results[i].isFinal?' ':'');aiQuestion.value=aiDictationBase.slice(0,aiDictationStart)+transcript+aiDictationBase.slice(aiDictationEnd);const caret=aiDictationStart+transcript.length;aiQuestion.setSelectionRange(caret,caret);resizeAiComposer()};aiVoiceRecognition.onerror=e=>{$('aiVoiceStatus').textContent='تعذر الإملاء: '+(e.error||'خطأ')};aiVoiceRecognition.onend=()=>{$('aiDictateBtn').textContent='🎙️ إملاء';aiVoiceRecognition=null};aiVoiceRecognition.start();$('aiDictateBtn').textContent='إيقاف الإملاء';$('aiVoiceStatus').textContent='استمع الآن... تحدث بوضوح.'}catch(e){toast('تعذر تشغيل الميكروفون: '+e.message)}});
-$('aiVoiceRecordBtn')?.addEventListener('click',async()=>{if(aiMediaRecorder?.state==='recording'){aiMediaRecorder.stop();$('aiVoiceRecordBtn').disabled=true;$('aiVoiceStatus').textContent='جار حفظ الرسالة الصوتية...';return}if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return toast('تسجيل الصوت غير مدعوم في هذا المتصفح.');if(!user)return showAuth();try{aiVoiceTranscript='';aiMediaStream=await navigator.mediaDevices.getUserMedia({audio:true});aiVoiceChunks=[];const mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':(MediaRecorder.isTypeSupported('audio/mp4')?'audio/mp4':'');aiMediaRecorder=new MediaRecorder(aiMediaStream,mime?{mimeType:mime}:undefined);aiMediaRecorder.ondataavailable=e=>{if(e.data?.size)aiVoiceChunks.push(e.data)};aiMediaRecorder.onstop=async()=>{try{try{aiVoiceRecognition?.stop()}catch{}aiVoiceRecognition=null;const blob=new Blob(aiVoiceChunks,{type:aiMediaRecorder.mimeType||'audio/webm'});if(!blob.size)throw new Error('التسجيل الصوتي فارغ.');if(blob.size>10*1024*1024)throw new Error('حجم الرسالة الصوتية يتجاوز 10 ميغابايت.');const conversationId=await ensureAiConversation(aiVoiceTranscript||'رسالة صوتية');const ext=blob.type.includes('mp4')?'m4a':blob.type.includes('ogg')?'ogg':'webm';const path=user.id+'/'+conversationId+'/'+crypto.randomUUID()+'.'+ext;const upload=await db.storage.from('ai-voice-notes').upload(path,blob,{contentType:blob.type,upsert:false});if(upload.error)throw upload.error;const audioMeta={type:'audio',path,mime_type:blob.type,duration_seconds:null};aiConversation.push({role:'user',content:audioMeta});await saveAiMessage('user',audioMeta);renderAiConversation();if(aiVoiceTranscript.trim()){const transcript=aiVoiceTranscript.trim();aiConversation.push({role:'user',content:'تفريغ الرسالة الصوتية: '+transcript});await saveAiMessage('user','تفريغ الرسالة الصوتية: '+transcript);const controller=beginAiRequest('النجاح يستمع إلى رسالتك عبر تفريغها النصي...');try{const messages=aiConversation.filter(m=>!(m.content&&typeof m.content==='object'&&m.content.type==='audio'));const result=await aiGateway({operation:'chat',messages,max_tokens:3000,ai_mode:canUsePersonalAI?$('aiMode').value:'platform'},controller.signal);if(!controller.signal.aborted){aiConversation.push({role:'assistant',content:result.content});await saveAiMessage('assistant',result.content)}}catch(err){if(!controller.signal.aborted){const msg='تعذر الحصول على إجابة: '+err.message;aiConversation.push({role:'assistant',content:msg});await saveAiMessage('assistant',msg).catch(console.error)}}finally{if(aiRequestController===controller){aiRequestController=null;setAiBusy(false,controller.signal.aborted?'تم إيقاف الرد.':'')}}}else toast('حُفظت الرسالة الصوتية. لم يوفر المتصفح تفريغًا نصيًا؛ استخدم زر الإملاء لإرسال نصها للمساعد.');$('aiVoiceStatus').textContent='تم حفظ الرسالة الصوتية.'}catch(err){toast('تعذر إرسال الرسالة الصوتية: '+(err.message||err));$('aiVoiceStatus').textContent='تعذر حفظ التسجيل.'}finally{aiMediaStream?.getTracks().forEach(t=>t.stop());aiMediaStream=null;aiMediaRecorder=null;aiVoiceChunks=[];$('aiVoiceRecordBtn').disabled=false;$('aiVoiceRecordBtn').textContent='● تسجيل صوتي'}};aiMediaRecorder.start();startVoiceRecognition();$('aiVoiceRecordBtn').textContent='■ إيقاف التسجيل';$('aiVoiceStatus').textContent='جار تسجيل رسالتك...'}catch(err){aiMediaStream?.getTracks().forEach(t=>t.stop());toast('تعذر الوصول إلى الميكروفون: '+(err.message||err))}});
+$('aiVoiceRecordBtn')?.addEventListener('click',async()=>{if(aiMediaRecorder?.state==='recording'){aiMediaRecorder.stop();$('aiVoiceRecordBtn').disabled=true;$('aiVoiceStatus').textContent='جار حفظ الرسالة الصوتية...';return}if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return toast('تسجيل الصوت غير مدعوم في هذا المتصفح.');if(!user)return showAuth();try{aiVoiceTranscript='';aiMediaStream=await navigator.mediaDevices.getUserMedia({audio:true});aiVoiceChunks=[];const mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':(MediaRecorder.isTypeSupported('audio/mp4')?'audio/mp4':'');aiMediaRecorder=new MediaRecorder(aiMediaStream,mime?{mimeType:mime}:undefined);aiMediaRecorder.ondataavailable=e=>{if(e.data?.size)aiVoiceChunks.push(e.data)};aiMediaRecorder.onstop=async()=>{
+ let controller=null,assistantIndex=-1,uploadedPath=null,audioMessageSaved=false;
+ try{
+  controller=beginAiRequest('النجاح يحفظ رسالتك الصوتية ويجهّز الإجابة...');
+  try{aiVoiceRecognition?.stop()}catch{}
+  aiVoiceRecognition=null;
+  const transcript=String(aiVoiceTranscript||'').trim();
+  const blob=new Blob(aiVoiceChunks,{type:aiMediaRecorder.mimeType||'audio/webm'});
+  if(!blob.size)throw new Error('التسجيل الصوتي فارغ.');
+  if(blob.size>10*1024*1024)throw new Error('حجم الرسالة الصوتية يتجاوز 10 ميغابايت.');
+  const conversationId=await ensureAiConversation(transcript||'رسالة صوتية');
+  const ext=blob.type.includes('mp4')?'m4a':blob.type.includes('ogg')?'ogg':'webm';
+  const path=user.id+'/'+conversationId+'/'+crypto.randomUUID()+'.'+ext;
+  const upload=await db.storage.from('ai-voice-notes').upload(path,blob,{contentType:blob.type,upsert:false});
+  if(upload.error)throw upload.error;
+  uploadedPath=path;
+  const audioMeta={type:'audio',path,mime_type:blob.type,duration_seconds:null};
+  aiConversation.push({role:'user',content:audioMeta});
+  await saveAiMessage('user',audioMeta);
+  audioMessageSaved=true;
+  renderAiConversation();
+  if(transcript){
+   const transcriptMessage='تفريغ الرسالة الصوتية: '+transcript;
+   aiConversation.push({role:'user',content:transcriptMessage});
+   await saveAiMessage('user',transcriptMessage);
+   const messages=aiConversation.filter(m=>!(m.content&&typeof m.content==='object'&&m.content.type==='audio'));
+   const result=await aiGatewayStream({operation:'chat',messages,max_tokens:3000,ai_mode:canUsePersonalAI?$('aiMode').value:'platform'},controller.signal,delta=>{
+    if(assistantIndex<0){assistantIndex=aiConversation.length;aiConversation.push({role:'assistant',content:''})}
+    aiConversation[assistantIndex].content+=delta;renderAiConversation();
+   });
+   if(controller.signal.aborted){
+    if(assistantIndex>=0&&aiConversation[assistantIndex]?.content){aiConversation[assistantIndex].content+='\n\n[تم إيقاف التوليد؛ الإجابة المعروضة جزئية.]';await saveAiMessage('assistant',aiConversation[assistantIndex].content).catch(console.error)}
+   }else if(assistantIndex<0||!aiConversation[assistantIndex].content.trim()){
+    throw new Error('وصلت استجابة فارغة من النموذج.');
+   }else{
+    await saveAiMessage('assistant',aiConversation[assistantIndex].content);
+    if(result.fallback)toast('تم التحويل تلقائيًا إلى نموذج آخر');
+   }
+  }else{
+   toast('حُفظت الرسالة الصوتية. لم يوفر المتصفح تفريغًا نصيًا؛ استخدم زر الإملاء لإرسال نصها للمساعد.');
+  }
+  $('aiVoiceStatus').textContent='تم حفظ الرسالة الصوتية.';
+ }catch(err){
+  const partial=assistantIndex>=0?aiConversation[assistantIndex]:null;
+  if(partial?.content){
+   partial.content+='\n\n'+(controller?.signal.aborted?'[تم إيقاف التوليد؛ الإجابة جزئية.]':'[انقطع الاتصال؛ الإجابة أعلاه جزئية ويمكن إعادة المحاولة.]');
+   await saveAiMessage('assistant',partial.content).catch(console.error);
+  }else if(!controller?.signal.aborted){
+   const msg='تعذر إرسال الرسالة الصوتية: '+(err.message||err);
+   aiConversation.push({role:'assistant',content:msg});
+   await saveAiMessage('assistant',msg).catch(console.error);
+   toast(msg);
+   $('aiVoiceStatus').textContent='تعذر حفظ التسجيل.';
+  }
+ }finally{
+  if(uploadedPath&&!audioMessageSaved)await db.storage.from('ai-voice-notes').remove([uploadedPath]).catch(console.error);
+  if(controller&&aiRequestController===controller){aiRequestController=null;setAiBusy(false,controller.signal.aborted?'تم إيقاف الرد.':'')}
+  aiMediaStream?.getTracks().forEach(t=>t.stop());aiMediaStream=null;aiMediaRecorder=null;aiVoiceChunks=[];aiVoiceTranscript='';
+  $('aiVoiceRecordBtn').disabled=false;$('aiVoiceRecordBtn').textContent='● تسجيل صوتي';
+ }};aiMediaRecorder.start();startVoiceRecognition();$('aiVoiceRecordBtn').textContent='■ إيقاف التسجيل';$('aiVoiceStatus').textContent='جار تسجيل رسالتك...'}catch(err){aiMediaStream?.getTracks().forEach(t=>t.stop());toast('تعذر الوصول إلى الميكروفون: '+(err.message||err))}});
 
 $('managePersonalKey').onclick=()=>{$('aiPersonalPanel').classList.toggle('hidden');if(!$('aiPersonalPanel').classList.contains('hidden'))$('aiPersonalPanel').scrollIntoView({behavior:'smooth',block:'center'})};
 $('aiPersonalForm').onsubmit=async e=>{e.preventDefault();if(!canUsePersonalAI)return toast('لم يمنحك المسؤول الأعلى هذا الإذن.');const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await aiGateway({operation:'personal_save',provider_type:f.get('provider_type'),model_id:f.get('model_id'),base_url:f.get('base_url'),account_id:f.get('account_id'),api_key:f.get('api_key')});e.target.reset();toast('حُفظ مفتاحك الشخصي بصورة مشفرة.')}catch(x){toast(x.message)}finally{b.disabled=false}};
