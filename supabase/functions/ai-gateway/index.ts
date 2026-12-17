@@ -193,7 +193,7 @@ Deno.serve(async (req: Request) => {
       try {
         const key=await providerSecret(p.secret_id);
         await callProvider(p,key,[],32,true);
-        await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:null,last_tested_at:new Date().toISOString()}).eq("id",p.id);
+        if(!input.stream)await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:null,last_tested_at:new Date().toISOString()}).eq("id",p.id);
         return json({ok:true,message:"نجح الاتصال بالنموذج."},200,headers);
       } catch(err) {
         const message=String((err as Error).message||"فشل الاختبار").slice(0,220);
@@ -232,7 +232,7 @@ Deno.serve(async (req: Request) => {
           if(samePeriod&&p.monthly_quota!==null&&Number(p.monthly_requests)>=Number(p.monthly_quota)){failures.push(p.name+": الحصة الشهرية مستنفدة حتى بداية الشهر القادم.");continue;}
           const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false,req.signal,!!input.stream);
           const consumed=await admin.rpc("ai_consume_provider_quota",{p_provider_id:p.id});
-          if(consumed.error||consumed.data!==true){failures.push(p.name+": بلغت الحصة حدها أثناء الطلب.");continue;}
+          if(consumed.error||consumed.data!==true){if(input.stream)await result.stream.cancel("quota exhausted");failures.push(p.name+": بلغت الحصة حدها أثناء الطلب.");continue;}
           await admin.from("platform_usage_events").insert({user_id:user.id,event_type:"ai_question",metadata:{provider:p.name,model:p.model_id,usage:result.usage||null}});
           await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:null,last_tested_at:new Date().toISOString()}).eq("id",p.id);
           if(input.stream)return streamResponse(result.stream,headers,p.model_id,p.name,failures.length>0,false);
@@ -243,6 +243,7 @@ Deno.serve(async (req: Request) => {
           failures.push(p.name+": "+message);
           await admin.from("ai_provider_configs").update({last_status:"failed",last_error:message}).eq("id",p.id);
           if(/HTTP 401|HTTP 403/.test(message))return json({error:"رفض المزود بيانات المصادقة لهذا النموذج؛ أوقف النظام الانتقال إلى نماذج أخرى حتى لا يخفي خطأ المفتاح.",fallback_errors:failures},502,headers);
+          if(/HTTP 429|HTTP 5\\d\\d/.test(message))await new Promise(resolve=>setTimeout(resolve,Math.min(500*Math.pow(2,Math.min(failures.length-1,2)),2000)));
         }
       }
       return json({error:providers?.length?"تعذر الحصول على إجابة من النماذج المفعلة.":failures.length?"تعذر الاتصال بالنموذج.":"لم يُفعّل أي نموذج ذكاء اصطناعي بعد.",fallback_errors:failures},503,headers);
