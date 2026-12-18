@@ -617,3 +617,29 @@ test('super-admin navigation includes contact channel management', async ({ page
   await expect(page.locator('#adminQuickNav a[href="/admin/contact"]')).toHaveText('وسائل التواصل');
   await expect(page.locator('#contactChannelsForm')).toHaveCount(1);
 });
+
+
+test('adaptive practice page loads as an independent route and hides authoring from guests', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.goto('/practice');
+  await expect(page.locator('#practice')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'التدريب الذكي والمراجعة' })).toBeVisible();
+  await expect(page.locator('#questionAuthorPanel')).toBeHidden();
+  await expect(page.locator('#practiceStart')).toBeVisible();
+});
+
+test('student practice workspace shows personal learning progress but not content authoring', async ({ page }) => {
+  await loginAiTestStudent(page, '88888888-8888-4888-8888-888888888888', 'student');
+  await page.goto('/practice');
+  await expect(page.locator('#practiceProgress')).toBeVisible();
+  await expect(page.locator('#questionAuthorPanel')).toBeHidden();
+  await expect(page.locator('#practiceSkills')).toBeVisible();
+});
+
+test('only super-admin can access practice question and review-card authoring tools', async ({ page }) => {
+  await loginAiTestStudent(page, '77777777-7777-4777-8777-777777777777', 'super_admin');
+  await page.goto('/practice');
+  await expect(page.locator('#questionAuthorPanel')).toBeVisible();
+  await expect(page.locator('#questionAuthorForm')).toBeVisible();
+  await expect(page.locator('#reviewCardAuthorForm')).toBeVisible();
+});
