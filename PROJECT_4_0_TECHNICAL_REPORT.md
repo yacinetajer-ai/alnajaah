@@ -247,3 +247,12 @@ The repository/CI baseline is green and the latest application-code release is d
 - Short-answer/essay responses are flagged for human review; a complete teacher review workflow and marking rubric editor remain to be implemented.
 - The new practice increment has not yet been merged to `main`, deployed to Vercel, or tested in production. It is being prepared on `feature/success-4-adaptive-practice`.
 - Existing remote migration history has 44 applied entries while the checked-out repository contains only a subset of historical migration files. This increment was applied using the Supabase migration API and its exact remote version is recorded above; do not run a blanket `db push` until the history reconciliation is addressed.
+
+
+### Follow-up security/performance hardening
+- Applied `20261218085724_refine_practice_rls_and_fk_indexes`: replaced broad FOR ALL content policies with separate SELECT/INSERT/UPDATE/DELETE policies. Practice questions are institution-scoped for teacher/admin drafts; only super-admin may author/review global review cards. Added 14 foreign-key indexes.
+- Applied `20261218085806_optimize_practice_rls_initplans`: wrapped auth/role/tenant helper calls in scalar SELECTs in the new RLS policies.
+- Live policy query confirms 4 distinct practice-question policies and 4 review-card policies, with a single SELECT policy per table.
+- Live Performance Advisor no longer reports `auth_rls_initplan` or `unindexed_foreign_keys` findings for the new practice tables, and no longer reports duplicate permissive SELECT policies for practice questions/review cards. Remaining 45 multiple-permissive-policy findings are on pre-existing tables.
+- Live Security Advisor reports 3 intentional RLS-enabled/no-policy tables: existing AI provider configuration tables and the answer-key table. The answer-key table is deliberately inaccessible to anon/authenticated and accessible to service_role only. Existing anonymous SECURITY DEFINER helper warnings remain; the new authenticated SECURITY DEFINER RPCs all enforce role/profile checks internally.
+- Final local unit suite: 74 passed. Playwright E2E: 33 passed. Production build passed; the live content build observed 9 active subjects, 78 published lessons and 0 published exam PDF pages.
