@@ -214,3 +214,36 @@ Migration reconciliation after the latest migration:
 
 ### Release readiness decision
 The repository/CI baseline is green and the latest application-code release is deployed. The product is **not yet eligible for a 4.0-complete declaration**: the BEM archive still has no verified published exam/correction; official curriculum mapping and specialist review are incomplete; adaptive learning, question bank, simulator, spaced revision and guardian features remain incomplete; live provider-backed streaming/fallback and five-role browser/PostgREST permission testing remain outstanding; migration history reconciliation and isolated rebuild remain unproven.
+
+
+## Release increment: adaptive practice and spaced review — 2026-12-18
+
+### Implemented
+- Added eight additive tables: `practice_questions`, `practice_answer_keys`, `practice_attempts`, `practice_attempt_answers`, `student_skill_mastery`, `student_study_plan_items`, `review_cards`, and `student_review_schedule`.
+- Added the practice workspace at `/practice`, with subject/difficulty filters, objective question rendering, answer review, attempt submission, progress history, skill mastery, recommended study tasks, and spaced-review cards.
+- Added a super-admin authoring queue for source-attributed questions and review cards. Content is draft by default and must be explicitly reviewed before publication.
+- Added server-side RPCs for attempt grading, review scheduling, plan completion, and super-admin authoring/review.
+- Answer keys are not selectable by anon/authenticated browser roles. Objective questions alone are auto-scored; short-answer and essay responses are stored as pending human review.
+- Skill score/confidence are updated from accumulated evidence, not a single client assertion. Study recommendations are generated from measured weak skills.
+
+### Live database verification
+- Applied migration: `20261218084046_add_adaptive_practice_and_spaced_review`.
+- Confirmed all eight tables exist.
+- Confirmed nine RLS policies across practice question, attempt, skill, plan, review-card and schedule tables.
+- Confirmed authenticated and anon roles cannot SELECT answer keys; service_role can.
+- Confirmed anon cannot execute `submit_practice_attempt`; authenticated can. The function itself additionally validates the caller's active student profile.
+- No existing table, user, lesson, exam or storage record was deleted or reset.
+
+### Test results
+- `npm test`: 72 passed, 0 failed.
+- `npm run test:e2e`: 33 passed, 0 failed.
+- `npm run build`: passed; SEO output validation passed; 9 active subjects and 78 published lessons observed by the build's live content fetch.
+- E2E tests cover guest/student/super-admin visibility and independent `/practice` navigation.
+- Chromium was installed in the Sandbox using the Ubuntu 24.04 Playwright fallback and required runtime libraries.
+
+### Not yet complete / release gates
+- No real BEM question set or review-card content has been imported or published. This is intentional: content must be source-attributed and checked against the Algerian fourth-year curriculum before publication.
+- No live attempt was submitted by a dedicated test student. The UI and RPC security were verified statically and by database privilege/policy inspection, but full student data-path verification still requires a safe test account.
+- Short-answer/essay responses are flagged for human review; a complete teacher review workflow and marking rubric editor remain to be implemented.
+- The new practice increment has not yet been merged to `main`, deployed to Vercel, or tested in production. It is being prepared on `feature/success-4-adaptive-practice`.
+- Existing remote migration history has 44 applied entries while the checked-out repository contains only a subset of historical migration files. This increment was applied using the Supabase migration API and its exact remote version is recorded above; do not run a blanket `db push` until the history reconciliation is addressed.
