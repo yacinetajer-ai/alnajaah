@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import './style.css';
+import { initPracticeLab } from './practice-lab.js';
 (()=>{'use strict';
 const SUPABASE_URL='https://znmlvcgtjnafnzditbhn.supabase.co',KEY='sb_publishable_p8QetbIsUsedUl8QYJjjaA_u0JeBjK-';
 const db=createClient(SUPABASE_URL,KEY),$=id=>document.getElementById(id);
@@ -827,7 +828,7 @@ $('accountBtn').onclick=()=>{if(!user)return showAuth();if(profile?.role==='supe
 $('lessonDetailExercises').addEventListener('click',e=>{const b=e.target.closest('[data-check-quiz]');if(!b)return;const index=Number(b.dataset.checkQuiz),id=new URL(location.href).searchParams.get('lesson'),lesson=publicLessons.find(x=>x.id===id),exercise=lesson?.exercises?.[index],selected=document.querySelector('input[name="quiz-'+index+'"]:checked'),feedback=$('quiz-feedback-'+index);if(!selected)return toast('اختر إجابة أولا');const ok=Number(selected.value)===Number(exercise?.answer);feedback.textContent=ok?'إجابة صحيحة، أحسنت!':'ليست الإجابة الصحيحة؛ راجع التصحيح وحاول مرة أخرى.';feedback.className='text-sm mt-2 '+(ok?'text-emerald-700':'text-rose-700')});
 $('closeLessonDetail').onclick=()=>{ $('lessonDetailModal').classList.add('hidden');const u=new URL(location.href);u.searchParams.delete('lesson');history.replaceState({},'',u);document.title='النجاح | المنصة التعليمية الجزائرية'};$('lessonDetailModal').addEventListener('click',e=>{if(e.target===$('lessonDetailModal'))$('lessonDetailModal').classList.add('hidden')});document.addEventListener('keydown',e=>{if(e.key==='Escape')$('lessonDetailModal').classList.add('hidden')});
 db.auth.onAuthStateChange((_event,session)=>{user=session?.user||null;if(!user){profile=null;canUsePersonalAI=false;}window.setTimeout(()=>{refreshAccount().catch(error=>{console.error('Account refresh failed after auth event:',error);$('accountBtn').textContent=user?'تعذر تحميل الحساب · إعادة المحاولة':'دخول / حساب جديد';toast('تم تحديث جلسة الدخول، لكن تعذر تحميل بيانات الحساب: '+(error.message||'خطأ غير معروف'))})},0)});
-async function boot(){$('year').textContent=new Date().getFullYear();await loadPublic();await refreshSession();db.channel('public-live').on('postgres_changes',{event:'*',schema:'public',table:'lessons'},()=>loadPublic().catch(e=>console.error('Lessons refresh failed',e))).on('postgres_changes',{event:'*',schema:'public',table:'exam_papers'},()=>loadPublic().catch(e=>console.error('Exams refresh failed',e))).on('postgres_changes',{event:'*',schema:'public',table:'announcements'},()=>loadPublic().catch(e=>console.error('Announcements refresh failed',e))).subscribe();}
+async function boot(){$('year').textContent=new Date().getFullYear();await loadPublic();await refreshSession();initPracticeLab({db,getUser:()=>user,getProfile:()=>profile,getSubjects:()=>subjects,toast});db.channel('public-live').on('postgres_changes',{event:'*',schema:'public',table:'lessons'},()=>loadPublic().catch(e=>console.error('Lessons refresh failed',e))).on('postgres_changes',{event:'*',schema:'public',table:'exam_papers'},()=>loadPublic().catch(e=>console.error('Exams refresh failed',e))).on('postgres_changes',{event:'*',schema:'public',table:'announcements'},()=>loadPublic().catch(e=>console.error('Announcements refresh failed',e))).subscribe();}
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}
 function openDeepLink(){const id=new URL(location.href).searchParams.get('lesson');if(!id)return;const button=[...document.querySelectorAll('[data-open-lesson]')].find(x=>x.dataset.openLesson===id);if(button)button.click()}
 window.addEventListener('popstate',()=>{const id=new URL(location.href).searchParams.get('lesson');if(id)openDeepLink();else $('lessonDetailModal').classList.add('hidden')});
@@ -844,6 +845,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
  const pageRoutes={
   '/':{selector:'main > section.hero',title:'النجاح | الرئيسية'},
   '/lessons':{selector:'#lessons',title:'الدروس | النجاح'},
+  '/practice':{selector:'#practice',title:'التدريب الذكي | النجاح'},
   '/exams':{selector:'#exams',title:'الامتحانات | النجاح'},
   '/announcements':{selector:'#news',title:'الإعلانات | النجاح'},
   '/contact':{selector:'#contactPage',title:'اتصل بنا | النجاح'},
