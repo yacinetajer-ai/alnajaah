@@ -85,3 +85,18 @@ This addendum supersedes older deployment/runtime statements above where they co
 | Verified curriculum question/card content | BLOCKED | No questions or cards were seeded; official source validation and editorial review required |
 
 Do not mark the practice feature fully verified in production until an approved question and review card are entered, and a dedicated test student completes a real attempt and review cycle.
+
+
+## Database hardening follow-up — 2026-12-18
+
+| Task | Status | Evidence |
+|---|---|---|
+| Split question/review content SELECT policies from write policies | TESTED | Supabase migration `20261218085724_refine_practice_rls_and_fk_indexes`; 8 explicit scoped policies verified live |
+| Index all newly added foreign-key paths | TESTED | 14 FK indexes confirmed in `pg_indexes`; Security/Performance Advisor no longer reports unindexed FKs for the new practice tables |
+| Cache auth/role helpers in practice RLS | TESTED | Supabase migration `20261218085806_optimize_practice_rls_initplans`; Advisor no longer reports `auth_rls_initplan` for practice tables |
+| Avoid duplicate permissive SELECT policies in practice content | VERIFIED | Performance Advisor total remains 45 for pre-existing tables; no practice/review-card findings remain |
+| Final unit suite after hardening | TESTED | 74 passed, 0 failed |
+| Preview E2E suite | TESTED | 33 passed, 0 failed |
+| Production build | TESTED | Passed; 9 active subjects, 78 published lessons, 0 published BEM PDF pages |
+
+The practice code is still on the draft feature branch and preview deployment. The main production application has not been changed by this PR yet.
