@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const migration = await readFile(new URL('../supabase/migrations/20261218084046_add_adaptive_practice_and_spaced_review.sql', import.meta.url), 'utf8');
+const moduleSource = await readFile(new URL('../src/practice-lab.js', import.meta.url), 'utf8');
+const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+
+test('practice schema is additive and includes question bank, attempts, mastery, plans and review scheduling', () => {
+  for (const table of ['practice_questions','practice_answer_keys','practice_attempts','practice_attempt_answers','student_skill_mastery','student_study_plan_items','review_cards','student_review_schedule']) {
+    assert.ok(migration.includes('create table if not exists public.' + table));
+  }
+  assert.doesNotMatch(migration, /drop table|truncate table|delete from public\.(profiles|lessons|exam_papers)/i);
+});
+
+test('correct answer keys are not exposed to browser roles', () => {
+  assert.ok(migration.includes('alter table public.practice_answer_keys enable row level security'));
+  assert.ok(migration.includes('revoke all on public.practice_answer_keys from anon, authenticated'));
+  assert.ok(migration.includes('grant all on public.practice_answer_keys to service_role'));
+  assert.doesNotMatch(migration, /create policy[^;]+on public\.practice_answer_keys/i);
+});
+
+test('only active students can submit attempts and only objective questions are auto-scored', () => {
+  assert.ok(migration.includes("v_role is distinct from 'student'"));
+  assert.ok(migration.includes("q.status='published'"));
+  assert.ok(migration.includes("v_question.question_type in ('multiple_choice','true_false')"));
+  assert.ok(migration.includes('pending_review_count=v_pending'));
+  assert.ok(migration.includes('is_correct is not null'));
+});
+
+test('skill mastery uses accumulated evidence and confidence grows with evidence count', () => {
+  assert.ok(migration.includes('student_skill_mastery.mastery_score*student_skill_mastery.evidence_count'));
+  assert.ok(migration.includes('excluded.correct_count'));
+  assert.ok(migration.includes('confidence=least(0.95,1-exp'));
+  assert.ok(migration.includes('student_study_plan_items'));
+});
+
+test('review scheduling uses spaced-repetition intervals and validates grades', () => {
+  assert.ok(migration.includes('review_practice_card'));
+  assert.ok(migration.includes('v_interval:=case when v_repetitions=0 then 1 when v_repetitions=1 then 6'));
+  assert.ok(migration.includes('p_grade is null or p_grade<0 or p_grade>5'));
+});
+
+test('question and review-card publishing require super-admin review', () => {
+  for (const fn of ['admin_create_practice_question','admin_review_practice_question','admin_create_review_card','admin_review_review_card']) assert.ok(migration.includes(fn));
+  assert.ok(migration.includes("if not is_super_admin() then raise exception 'super_admin_required'"));
+});
+
+test('practice workspace is routable and invokes server-side grading and review RPCs', () => {
+  assert.ok(html.includes('id="practice"'));
+  assert.ok(html.includes('data-page-link="/practice"'));
+  assert.ok(main.includes('initPracticeLab('));
+  assert.ok(main.includes("'/practice':{selector:'#practice'"));
+  assert.ok(moduleSource.includes("db.rpc('submit_practice_attempt'"));
+  assert.ok(moduleSource.includes("db.rpc('review_practice_card'"));
+  assert.ok(moduleSource.includes("db.rpc('complete_study_plan_item'"));
+});
