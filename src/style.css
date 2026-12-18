@@ -188,3 +188,12 @@ body{
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* Adaptive practice and spaced-review workspace */
+.practice-option{border:1px solid #d9e5fa;transition:border-color .15s,background .15s}
+.practice-option:has(input:checked){border-color:#087d75;background:#effaf8}
+.practice-option input{accent-color:#087d75;flex:0 0 auto}
+.review-grade{padding:8px 4px}
+#practiceQuestion{max-width:900px;margin-inline:auto}
+#practiceProgress .card{min-width:0}
