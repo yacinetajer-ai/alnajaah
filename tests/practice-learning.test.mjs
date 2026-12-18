@@ -56,3 +56,23 @@ test('practice workspace is routable and invokes server-side grading and review 
   assert.ok(moduleSource.includes("db.rpc('review_practice_card'"));
   assert.ok(moduleSource.includes("db.rpc('complete_study_plan_item'"));
 });
+
+
+test('practice policies separate SELECT from content-management commands and add FK indexes', async () => {
+  const patch = await readFile(new URL('../supabase/migrations/20261218085724_refine_practice_rls_and_fk_indexes.sql', import.meta.url), 'utf8');
+  assert.ok(patch.includes('create policy practice_questions_select_scope'));
+  assert.ok(patch.includes('create policy practice_questions_insert_scope'));
+  assert.ok(patch.includes('create policy review_cards_select_scope'));
+  assert.ok(patch.includes('create policy review_cards_insert_super_admin'));
+  assert.ok(patch.includes('practice_attempt_answers_question_fk_idx'));
+  assert.ok(patch.includes('student_review_schedule_card_fk_idx'));
+  assert.ok(patch.includes('student_study_plan_items_source_attempt_fk_idx'));
+});
+
+test('practice RLS policies cache auth helper calls with scalar SELECTs', async () => {
+  const patch = await readFile(new URL('../supabase/migrations/20261218085806_optimize_practice_rls_initplans.sql', import.meta.url), 'utf8');
+  assert.ok(patch.includes('(select auth.uid())'));
+  assert.ok(patch.includes('(select current_profile_role())'));
+  assert.ok(patch.includes('(select current_institution_id())'));
+  assert.ok(patch.includes('(select is_super_admin())'));
+});
