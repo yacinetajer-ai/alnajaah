@@ -62,3 +62,26 @@ This addendum supersedes older deployment/runtime statements above where they co
 - Supabase Health Advisor returned no findings. Performance Advisor still reports multiple-permissive-policy and unused-index notices; unused indexes were not dropped because workload history is limited.
 - Live production HTTP browser inspection through the web viewer was unavailable in this session; prior production smoke-test evidence remains in the technical report. Do not claim new browser/device acceptance from this check.
 - No database schema, data, secret, provider configuration, or production deployment was modified during this verification.
+
+
+## Adaptive practice implementation — 2026-12-18
+
+| Task | Status | Evidence |
+|---|---|---|
+| Additive practice schema (8 tables) | TESTED | Supabase migration `20261218084046_add_adaptive_practice_and_spaced_review` applied; all 8 tables confirmed present |
+| RLS on practice, attempts, mastery, study plans and review cards | VERIFIED | Live `pg_policies` query returned 9 expected policies |
+| Answer-key isolation | VERIFIED | `has_table_privilege`: authenticated=false, anon=false, service_role=true |
+| Attempt submission authorization | VERIFIED | anon execute=false; authenticated execute=true; function independently requires active student profile |
+| Objective grading / manual review distinction | TESTED | Unit assertions and server-side RPC; only MCQ/true-false auto-scored |
+| Evidence-based skill profile | TESTED | Aggregated evidence count, score and confidence stored per student/subject/skill |
+| Adaptive study recommendations | IMPLEMENTED | Low-performing skills generate pending study plan items; completion is server-authorized |
+| Spaced review | TESTED | SM-2-style ease/interval/repetition schedule and grade validation |
+| Super-admin content authoring/review | TESTED | Server RPCs require active super-admin; draft-to-publish requires a source |
+| Student/guest/admin workspace access | VERIFIED_IN_TESTS | Playwright covers guest, student and super-admin visibility |
+| Browser unit tests | TESTED | 72/72 passed |
+| Browser E2E tests | TESTED | 33/33 passed |
+| Production build | TESTED | Vite + SEO generation/verification succeeded |
+| Live student attempt with a real user account | BLOCKED | No dedicated test student account was created or used; avoid writing test data into real student records |
+| Verified curriculum question/card content | BLOCKED | No questions or cards were seeded; official source validation and editorial review required |
+
+Do not mark the practice feature fully verified in production until an approved question and review card are entered, and a dedicated test student completes a real attempt and review cycle.
