@@ -275,3 +275,7 @@ body.dark-theme .learning-objective,body.dark-theme .learning-solution{backgroun
  .learning-stage-view{padding:16px 12px}
  .learning-stage-actions>*{flex:1 1 auto;text-align:center}
 }
+
+
+.ai-file-preview-image{display:block;width:auto;max-width:min(100%,320px);max-height:220px;object-fit:contain;border:1px solid var(--alnajaah-border);border-radius:12px;background:#f8fafc;margin:8px 0}
+@media(max-width:620px){.ai-file-preview-image{max-width:100%;max-height:180px}}
