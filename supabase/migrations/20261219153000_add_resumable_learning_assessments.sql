@@ -71,6 +71,7 @@ begin
     from public.lessons previous
     where previous.subject_id=v_lesson.subject_id
       and previous.is_published=true
+      and (previous.institution_id is null or previous.institution_id=(select p.institution_id from public.profiles p where p.id=v_uid))
       and coalesce(nullif(btrim(previous.detailed_content),''),nullif(btrim(previous.content),'')) is not null
       and (
         (case coalesce(previous.term,'غير محدد')
@@ -377,6 +378,7 @@ begin
     from public.lessons previous
     where previous.subject_id=v_lesson.subject_id
       and previous.is_published=true
+      and (previous.institution_id is null or previous.institution_id=(select p.institution_id from public.profiles p where p.id=v_uid))
       and coalesce(nullif(btrim(previous.detailed_content),''),nullif(btrim(previous.content),'')) is not null
       and (
         (case coalesce(previous.term,'غير محدد')
