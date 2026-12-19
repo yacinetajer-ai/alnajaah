@@ -160,6 +160,34 @@ html{scroll-behavior:smooth;scroll-padding-top:112px}body{background:var(--succe
   <section id="questionAuthorPanel" class="card p-5 mt-6 hidden">
     <h2 class="font-black text-xl">إدارة بنك الأسئلة — المسؤول الأعلى</h2>
     <p class="text-sm muted mt-1">أدخل سؤالاً بمصدره ومفتاح إجابته. يُحفظ أولاً كمسودة، ولا يظهر للتلاميذ إلا بعد المراجعة والاعتماد.</p>
+    <div class="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 mt-4">
+      <h3 class="font-black">توليد أسئلة بمساعدة الذكاء الاصطناعي</h3>
+      <p class="text-xs muted mt-1 leading-6">اختر درساً منشوراً. تُنشأ دفعة صغيرة مستندة إلى محتواه، وتُفحص التكرارات النصية، ثم تُحفظ كل النتائج كمسودات لا تظهر للتلاميذ قبل اعتمادها.</p>
+      <form id="questionGenerationForm" class="grid md:grid-cols-2 gap-3 mt-3">
+        <label class="text-sm font-bold">المادة
+          <select id="questionGenerationSubject" name="subject_id" class="field mt-1" required><option value="">اختر المادة</option></select>
+        </label>
+        <label class="text-sm font-bold">الدرس المنشور
+          <select id="questionGenerationLesson" name="lesson_id" class="field mt-1" required disabled><option value="">اختر المادة أولاً</option></select>
+        </label>
+        <label class="text-sm font-bold">نوع السؤال
+          <select id="questionGenerationType" name="question_type" class="field mt-1">
+            <option value="multiple_choice">اختيار من متعدد</option>
+            <option value="true_false">صح أو خطأ</option>
+            <option value="short_answer">إجابة قصيرة</option>
+            <option value="essay">سؤال إنشائي للمراجعة البشرية</option>
+          </select>
+        </label>
+        <label class="text-sm font-bold">مستوى الصعوبة
+          <select id="questionGenerationDifficulty" name="difficulty" class="field mt-1"><option value="1">سهل</option><option value="2" selected>متوسط</option><option value="3">متقدم</option></select>
+        </label>
+        <label class="text-sm font-bold">عدد الأسئلة في الدفعة (1–5)
+          <input id="questionGenerationCount" name="count" type="number" class="field mt-1" min="1" max="5" value="3" required>
+        </label>
+        <div class="flex items-end"><button id="questionGenerateButton" class="btn primary w-full" type="submit">توليد مسودات ومراجعة التكرار</button></div>
+      </form>
+      <p id="questionGenerationStatus" class="text-xs muted mt-3" aria-live="polite">لا تُنشر الأسئلة المولدة تلقائياً. راجع المصدر والإجابة والتفسير ثم اعتمد السؤال يدوياً.</p>
+    </div>
     <form id="questionAuthorForm" class="grid md:grid-cols-2 gap-3 mt-4">
       <label class="text-sm font-bold">المادة<select id="questionSubject" name="subject_id" class="field mt-1" required><option value="">اختر المادة</option></select></label>
       <label class="text-sm font-bold">الدرس المرتبط (اختياري)<input name="lesson_id" class="field mt-1" placeholder="معرّف الدرس UUID"></label>
