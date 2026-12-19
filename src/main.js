@@ -185,17 +185,121 @@ $('notifyBtn').classList.toggle('hidden',!user);$('chatLocked').classList.toggle
 $('aiPersonalPanel').classList.add('hidden');$('aiModeWrap').classList.toggle('hidden',!user||!canUsePersonalAI);$('managePersonalKey').classList.toggle('hidden',!user||!canUsePersonalAI);if(!canUsePersonalAI)$('aiMode').value='platform';
 if(user){await loadAiHistory(true);await loadGroups();await loadNotifications();subscribeNotifications();if(profile?.role==='super_admin')loadAdminOverview().catch(e=>console.warn('admin overview',e))}else{aiCurrentConversationId=null;aiConversation=[];renderAiConversation();renderAiHistoryList([]);$('groupList').innerHTML='';if(groupChannel)db.removeChannel(groupChannel);if(notificationChannel)db.removeChannel(notificationChannel)}authReady=true;window.dispatchEvent(new Event('alnajaah:account-ready'))}
 async function refreshSession(){const r=await db.auth.getSession();user=r.data.session?.user||null;await refreshAccount()}
-async function loadGroups(){const m=await db.from('class_group_members').select('group_id').eq('user_id',user.id);if(m.error){$('groupList').innerHTML='<p class="text-sm text-red-600">'+esc(m.error.message)+'</p>';return}const ids=(m.data||[]).map(x=>x.group_id);if(!ids.length){$('groupList').innerHTML='<p class="text-sm muted">لم تنضم إلى أي قسم بعد.</p>';return}const g=await db.from('class_groups').select('id,name,academic_year,invite_code,subject_id,teacher_id').in('id',ids).eq('is_active',true).order('name');if(g.error){toast(g.error.message);return}$('groupList').innerHTML=(g.data||[]).map(x=>'<button class="groupButton w-full text-right p-3 rounded-xl border border-emerald-900/10 hover:bg-emerald-50 '+(activeGroup?.id===x.id?'bg-emerald-50':'')+'" data-group="'+x.id+'"><b class="block">'+esc(x.name)+'</b><small class="muted">'+esc(subjectName(x.subject_id))+' · '+esc(x.academic_year)+'</small></button>').join('')||'<p class="text-sm muted">لا توجد أقسام نشطة.</p>';if(activeGroup&&ids.includes(activeGroup.id))await openGroup(activeGroup.id)}
-async function openGroup(id){const r=await db.from('class_groups').select('*').eq('id',id).single();if(r.error)return toast(r.error.message);activeGroup=r.data;$('activeGroupName').textContent=activeGroup.name;$('activeGroupMeta').textContent=subjectName(activeGroup.subject_id)+' · '+activeGroup.academic_year;$('copyInvite').classList.toggle('hidden',!(profile?.role==='super_admin'||activeGroup.teacher_id===user.id||profile?.role==='institution_admin'));$('deleteGroup').classList.toggle('hidden',!(profile?.role==='super_admin'||activeGroup.teacher_id===user.id||profile?.role==='institution_admin'));$('deleteGroup').onclick=async()=>{
- if(!activeGroup||!confirm('سيتم تعطيل القسم «'+activeGroup.name+'». ستبقى الرسائل والعضويات والمرفقات محفوظة، ولن يتمكن الأعضاء من الوصول إلى محادثته أو الانضمام إليه. هل تريد المتابعة؟'))return;
- const id=activeGroup.id;
- const result=await db.rpc('deactivate_class_group',{p_group_id:id});
- if(result.error)return toast('تعذر تعطيل القسم: '+result.error.message);
- if(groupChannel){await db.removeChannel(groupChannel);groupChannel=null}
- activeGroup=null;$('activeGroupName').textContent='اختر قسمًا';$('activeGroupMeta').textContent='ستظهر الرسائل هنا';$('messages').innerHTML='<p class="muted text-sm text-center m-auto">اختر قسمًا من القائمة لبدء المحادثة.</p>';
- $('deleteGroup').classList.add('hidden');$('copyInvite').classList.add('hidden');$('messageText').disabled=true;$('sendBtn').disabled=true;await loadGroups();toast('تم تعطيل القسم مع الاحتفاظ برسائله وعضوياته وملفاته.');
-};
-$('copyInvite').onclick=()=>navigator.clipboard.writeText(activeGroup.invite_code).then(()=>toast('تم نسخ رمز الدعوة'));$('messageText').disabled=false;$('sendBtn').disabled=false;await loadMessages();if(groupChannel)db.removeChannel(groupChannel);groupChannel=db.channel('class-chat-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'class_messages',filter:'group_id=eq.'+id},p=>{if(p.new.sender_id!==user.id)appendMessage(p.new)}).subscribe()}
+function canManageClassGroup(group){
+ return !!user&&!!group&&(
+  profile?.role==='super_admin'||
+  (profile?.role==='institution_admin'&&group.institution_id===profile.institution_id)||
+  group.owner_id===user.id||
+  (group.teacher_id===user.id&&profile?.role==='teacher')
+ );
+}
+async function loadGroups(){
+ if(!user){$('groupList').innerHTML='<p class="text-sm muted">سجّل الدخول لعرض أقسامك.</p>';return}
+ const membership=await db.from('class_group_members').select('group_id,group_role').eq('user_id',user.id);
+ if(membership.error){$('groupList').innerHTML='<p class="text-sm text-red-600">'+esc(membership.error.message)+'</p>';return}
+ const ids=(membership.data||[]).map(x=>x.group_id);
+ let groups=[];
+ if(ids.length){
+  const result=await db.from('class_groups').select('id,name,description,academic_year,invite_code,subject_id,teacher_id,owner_id,institution_id,group_type,visibility,join_policy,is_active').in('id',ids).eq('is_active',true).order('name');
+  if(result.error){$('groupList').innerHTML='<p class="text-sm text-red-600">تعذر تحميل أقسامك: '+esc(result.error.message)+'</p>';return}
+  groups=result.data||[];
+ }
+ $('groupList').innerHTML=groups.map(x=>'<button class="groupButton w-full text-right p-3 rounded-xl border border-emerald-900/10 hover:bg-emerald-50 '+(activeGroup?.id===x.id?'bg-emerald-50':'')+'" data-group="'+x.id+'"><b class="block">'+esc(x.name)+'</b><small class="muted">'+esc(subjectName(x.subject_id))+' · '+esc(x.academic_year)+' · '+(x.owner_id===user.id?'مسؤول القسم':'عضو')+'</small></button>').join('')||'<p class="text-sm muted">لم تنضم إلى قسم بعد. أنشئ قسماً أو انضم إلى أحد الأقسام المتاحة.</p>';
+ const browse=$('browseGroupList');
+ if(browse){
+  browse.innerHTML='<p class="text-xs muted">جار تحميل الأقسام العامة...</p>';
+  if(profile?.role==='student'){
+   const result=await db.rpc('list_public_class_groups');
+   if(result.error){
+    browse.innerHTML='<p class="text-xs muted">قائمة الأقسام العامة غير متاحة حتى تثبيت تحديث الأقسام 6.1.</p>';
+   }else{
+    browse.innerHTML=(result.data||[]).map(g=>'<article class="rounded-xl border p-3"><b class="block text-sm">'+esc(g.name)+'</b><p class="text-xs muted mt-1">'+esc(g.description||'')+'</p><p class="text-[11px] muted mt-1">'+esc(subjectName(g.subject_id))+' · '+esc(g.academic_year)+' · '+Number(g.member_count||0)+' أعضاء</p>'+(g.join_policy==='open'?'<button type="button" class="btn soft text-xs mt-2" data-public-group-join="'+g.id+'">انضمام مباشر</button>':g.join_policy==='approval'?'<button type="button" class="btn soft text-xs mt-2" data-public-group-request="'+g.id+'">طلب انضمام</button>':'<span class="text-[11px] muted block mt-2">يتطلب دعوة من المسؤول</span>')+'</article>').join('')||'<p class="text-xs muted">لا توجد أقسام عامة متاحة في مؤسستك حالياً.</p>';
+   }
+  }else browse.innerHTML='<p class="text-xs muted">استعراض الأقسام العامة متاح لحسابات التلاميذ.</p>';
+ }
+ if(activeGroup&&ids.includes(activeGroup.id))await openGroup(activeGroup.id);
+}
+async function loadGroupMembers(groupId,canManage){
+ const panel=$('groupMembersPanel'),list=$('groupMembersList');
+ if(!panel||!list)return;
+ const result=await db.rpc('list_class_group_members',{p_group_id:groupId});
+ if(result.error){panel.classList.add('hidden');return}
+ const rows=result.data||[];
+ panel.classList.remove('hidden');
+ $('groupMemberCount').textContent=rows.length+' أعضاء';
+ list.innerHTML=rows.map(m=>{
+  const role=m.group_role==='owner'?'مسؤول القسم':m.group_role==='assistant'?'مساعد':'عضو';
+  const actions=canManage&&m.group_role!=='owner'?
+   '<div class="flex gap-1"><button type="button" class="text-xs underline" data-group-role-user="'+m.user_id+'" data-next-role="'+(m.group_role==='assistant'?'member':'assistant')+'">'+(m.group_role==='assistant'?'إلغاء المساعدة':'تعيين مساعد')+'</button><button type="button" class="text-xs text-rose-700 underline" data-remove-member="'+m.user_id+'">إزالة</button></div>':'';
+  return '<div class="flex items-center gap-2 border rounded-lg px-2 py-1.5 text-xs"><span class="min-w-0"><b>'+esc(m.full_name||m.username||'عضو')+'</b><small class="block muted">'+role+'</small></span>'+actions+'</div>';
+ }).join('')||'<p class="text-xs muted">لا يوجد أعضاء.</p>';
+}
+async function loadGroupJoinRequests(groupId,canManage){
+ const panel=$('groupRequestsPanel'),list=$('groupRequestsList');
+ if(!panel||!list)return;
+ const membership=await db.from('class_group_members').select('group_role').eq('group_id',groupId).eq('user_id',user.id).maybeSingle();
+ const canReview=canManage||membership.data?.group_role==='assistant';
+ if(!canReview){panel.classList.add('hidden');return}
+ const result=await db.rpc('list_class_group_join_requests',{p_group_id:groupId});
+ if(result.error){panel.classList.add('hidden');return}
+ panel.classList.toggle('hidden',!(result.data||[]).length);
+ list.innerHTML=(result.data||[]).map(x=>'<article class="border rounded-lg p-3 flex flex-wrap justify-between gap-2"><div><b class="text-sm">'+esc(x.full_name||x.username||'تلميذ')+'</b><p class="text-xs muted">'+esc(x.message||'طلب انضمام')+'</p></div><div class="flex gap-2"><button type="button" class="btn primary text-xs" data-review-request="'+x.id+'" data-approve="true">قبول</button><button type="button" class="btn soft text-xs" data-review-request="'+x.id+'" data-approve="false">رفض</button></div></article>').join('');
+}
+async function openGroup(id){
+ const result=await db.from('class_groups').select('*').eq('id',id).single();
+ if(result.error)return toast(result.error.message);
+ activeGroup=result.data;
+ const canManage=canManageClassGroup(activeGroup);
+ $('activeGroupName').textContent=activeGroup.name;
+ $('activeGroupMeta').textContent=subjectName(activeGroup.subject_id)+' · '+activeGroup.academic_year+' · '+(activeGroup.group_type==='bem_prep'?'التحضير للبيام':activeGroup.group_type==='revision'?'مراجعة':activeGroup.group_type==='collaboration'?'تعاون':'قسم دراسي')+' · '+(activeGroup.visibility==='public'?'عام':'خاص');
+ $('copyInvite').classList.toggle('hidden',!canManage);
+ $('deleteGroup').classList.toggle('hidden',!canManage);
+ $('leaveGroup').classList.remove('hidden');
+ $('reportGroup').classList.remove('hidden');
+ $('copyInvite').onclick=async()=>{
+  const invite=await db.rpc('create_class_group_invite',{p_group_id:activeGroup.id,p_valid_days:7,p_max_uses:20});
+  if(invite.error)return toast('تعذر إنشاء الدعوة: '+invite.error.message);
+  const code=invite.data;
+  try{await navigator.clipboard.writeText(code);toast('نُسخ رمز الدعوة الصالح 7 أيام: '+code)}
+  catch{window.prompt('انسخ رمز الدعوة (صالح 7 أيام)',code)}
+ };
+ $('deleteGroup').onclick=async()=>{
+  if(!activeGroup||!confirm('سيتم أرشفة القسم مع الاحتفاظ برسائله وعضوياته. لا يمكن للمالك الطالب أرشفة قسم ما زال يضم أعضاء آخرين. هل تريد المتابعة؟'))return;
+  const groupId=activeGroup.id;
+  const archived=await db.rpc('deactivate_class_group',{p_group_id:groupId});
+  if(archived.error)return toast('تعذر أرشفة القسم: '+archived.error.message);
+  if(groupChannel){await db.removeChannel(groupChannel);groupChannel=null}
+  activeGroup=null;$('activeGroupName').textContent='اختر قسمًا';$('activeGroupMeta').textContent='ستظهر الرسائل هنا';
+  $('messages').innerHTML='<p class="muted text-sm text-center m-auto">اختر قسمًا لبدء المحادثة.</p>';
+  $('messageText').disabled=true;$('sendBtn').disabled=true;
+  $('groupMembersPanel').classList.add('hidden');$('groupRequestsPanel').classList.add('hidden');
+  await loadGroups();toast('تمت أرشفة القسم مع الاحتفاظ ببياناته.');
+ };
+ $('leaveGroup').onclick=async()=>{
+  if(!activeGroup||!confirm('هل تريد مغادرة هذا القسم؟ إذا كنت المسؤول الحالي فستُنقل الملكية إلى عضو نشط آخر، أو يؤرشف القسم إذا لم يبق أعضاء.'))return;
+  const groupId=activeGroup.id;
+  const left=await db.rpc('leave_class_group',{p_group_id:groupId});
+  if(left.error)return toast('تعذر مغادرة القسم: '+left.error.message);
+  if(groupChannel){await db.removeChannel(groupChannel);groupChannel=null}
+  activeGroup=null;$('activeGroupName').textContent='اختر قسمًا';$('activeGroupMeta').textContent='ستظهر الرسائل هنا';
+  $('messages').innerHTML='<p class="muted text-sm text-center m-auto">اختر قسمًا لبدء المحادثة.</p>';
+  $('messageText').disabled=true;$('sendBtn').disabled=true;
+  await loadGroups();toast('تمت مغادرة القسم ومعالجة الملكية عند الحاجة.');
+ };
+ $('reportGroup').onclick=async()=>{
+  if(!activeGroup)return;
+  const reason=window.prompt('ما طبيعة المشكلة أو المحتوى غير المناسب؟');
+  if(!reason||!reason.trim())return;
+  const details=window.prompt('تفاصيل إضافية (اختياري)')||'';
+  const reported=await db.rpc('report_class_group_content',{p_group_id:activeGroup.id,p_reason:reason.trim(),p_details:details});
+  if(reported.error)return toast('تعذر إرسال البلاغ: '+reported.error.message);
+  toast('تم إرسال البلاغ إلى الجهة المشرفة.');
+ };
+ $('messageText').disabled=false;$('sendBtn').disabled=false;
+ await Promise.all([loadGroupMembers(id,canManage),loadGroupJoinRequests(id,canManage),loadMessages()]);
+ if(groupChannel)db.removeChannel(groupChannel);
+ groupChannel=db.channel('class-chat-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'class_messages',filter:'group_id=eq.'+id},payload=>{if(payload.new.sender_id!==user.id)appendMessage(payload.new)}).subscribe();
+}
 async function loadMessages(){const r=await db.from('class_messages').select('id,group_id,sender_id,body,attachments,created_at').eq('group_id',activeGroup.id).is('deleted_at',null).order('created_at',{ascending:true}).limit(150);if(r.error)return toast(r.error.message);$('messages').innerHTML='';(r.data||[]).forEach(m=>appendMessage(m,false));$('messages').scrollTop=$('messages').scrollHeight}
 function appendMessage(m,scroll=true){const node=document.createElement('div');node.className='bubble '+(m.sender_id===user?.id?'mine':'');const files=(m.attachments||[]).map(a=>'<button class="text-xs underline ml-2" data-chatfile="'+esc(a.path)+'">'+esc(a.name)+'</button>').join('');node.innerHTML='<div class="text-xs font-bold muted mb-1">'+(m.sender_id===user?.id?'أنت':m.sender_id?'عضو بالقسم':'مستخدم محذوف')+'</div><div class="whitespace-pre-wrap text-sm leading-6">'+esc(m.body)+'</div>'+(files?'<div class="mt-2">'+files+'</div>':'')+'<div class="text-[10px] muted mt-2">'+new Date(m.created_at).toLocaleString('ar-DZ')+'</div>';$('messages').appendChild(node);if(scroll)$('messages').scrollTop=$('messages').scrollHeight}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-chatfile]');if(!b)return;const r=await db.storage.from('class-chat-files').createSignedUrl(b.dataset.chatfile,3600);if(r.error)return toast(r.error.message);window.open(r.data.signedUrl,'_blank','noopener')});
