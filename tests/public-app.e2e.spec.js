@@ -146,6 +146,10 @@ test('learning path opens the selected subject and renders the published lesson 
   await expect(page.locator('.learning-rich-text')).toContainText('التوكيد اللفظي');
   await expect(page.locator('[data-learning-complete="lesson-1"]')).toBeVisible();
   await expect(page.locator('.learning-stage-view')).toContainText('أمثلة توضيحية');
+  await page.locator('[data-learning-back="subject"]').click();
+  await expect(page.locator('.learning-path-header h2')).toHaveText('اللغة العربية');
+  await page.locator('[data-learning-back="catalog"]').click();
+  await expect(page.locator('.learning-subject-card')).toHaveCount(9);
   expect(pageErrors).toEqual([]);
 });
 
