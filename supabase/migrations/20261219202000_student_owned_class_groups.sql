@@ -232,6 +232,44 @@ begin
 end;
 $$;
 
+create or replace function public.create_managed_class_group(
+  p_name text,
+  p_description text,
+  p_group_type text,
+  p_visibility text,
+  p_join_policy text,
+  p_subject_id uuid,
+  p_academic_year text
+) returns uuid
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $
+declare
+  v_uid uuid:=(select auth.uid());
+  v_role text;
+  v_group_id uuid;
+begin
+  select role into v_role from public.profiles where id=v_uid and is_active=true;
+  if v_role not in ('teacher','institution_admin','super_admin') then
+    raise exception 'staff_role_required' using errcode='42501';
+  end if;
+  if length(coalesce(p_description,''))>500 then raise exception 'description_too_long'; end if;
+  if p_group_type not in ('study_class','revision','collaboration','bem_prep')
+    or p_visibility not in ('public','private')
+    or p_join_policy not in ('open','approval','invite_only') then
+    raise exception 'invalid_group_settings';
+  end if;
+  if p_visibility='public' and p_join_policy='invite_only' then raise exception 'invalid_join_policy'; end if;
+  if p_visibility='private' and p_join_policy='open' then raise exception 'invalid_join_policy'; end if;
+  v_group_id:=public.create_class_group(p_name,p_subject_id,p_academic_year);
+  update public.class_groups set description=btrim(coalesce(p_description,'')),
+    group_type=p_group_type,visibility=p_visibility,join_policy=p_join_policy
+  where id=v_group_id;
+  return v_group_id;
+end;
+$;
+
 create or replace function public.create_student_class_group(
   p_name text,
   p_description text,
@@ -293,6 +331,36 @@ begin
   insert into public.class_group_activity_logs(group_id,actor_id,action,details)
   values(v_group_id,v_profile.id,'group_created',jsonb_build_object('kind','student_created'));
   return v_group_id;
+end;
+$$;
+
+create or replace function public.deactivate_class_group(p_group_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+declare
+  v_group public.class_groups%rowtype;
+  v_role text;
+  v_members integer;
+begin
+  if not public.can_manage_class_group(p_group_id) then raise exception 'forbidden' using errcode='42501'; end if;
+  select * into v_group from public.class_groups where id=p_group_id for update;
+  if not found then raise exception 'group_not_found'; end if;
+  if not v_group.is_active then return false; end if;
+  select role into v_role from public.profiles where id=(select auth.uid()) and is_active=true;
+  select count(*) into v_members from public.class_group_members where group_id=p_group_id;
+  if v_role='student' and v_group.owner_id=(select auth.uid()) and v_members>1 then
+    raise exception 'transfer_ownership_or_leave_before_archiving';
+  end if;
+  update public.class_groups set is_active=false,updated_at=now() where id=p_group_id;
+  insert into public.audit_logs(actor_id,action,entity_type,entity_id,details)
+  values((select auth.uid()),'class_group_deactivated','class_group',p_group_id::text,
+    jsonb_build_object('name',v_group.name,'academic_year',v_group.academic_year,'member_count',v_members));
+  insert into public.class_group_activity_logs(group_id,actor_id,action)
+  values(p_group_id,(select auth.uid()),'group_archived');
+  return true;
 end;
 $$;
 
@@ -806,6 +874,8 @@ create trigger profile_class_group_owner_transfer
   for each row execute function public.transfer_disabled_profile_class_groups();
 
 -- Replace the former student/teacher invite RPC with an expiring, revocable invitation flow.
+revoke all on function public.create_managed_class_group(text,text,text,text,text,uuid,text) from public, anon;
+grant execute on function public.create_managed_class_group(text,text,text,text,text,uuid,text) to authenticated;
 revoke all on function public.create_class_group(text,uuid,text) from public, anon;
 revoke all on function public.create_student_class_group(text,text,text,text,text,uuid,text) from public, anon;
 revoke all on function public.join_class_group(text) from public, anon;
