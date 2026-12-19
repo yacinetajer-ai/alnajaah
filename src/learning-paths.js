@@ -41,7 +41,8 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
       const ta = termOrder.indexOf(a.term || 'غير محدد');
       const tb = termOrder.indexOf(b.term || 'غير محدد');
       return (ta - tb) || ((a.lesson_order || 0) - (b.lesson_order || 0)) ||
-        String(a.title || '').localeCompare(String(b.title || ''), 'ar');
+        (new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()) ||
+        (String(a.id || '') < String(b.id || '') ? -1 : String(a.id || '') > String(b.id || '') ? 1 : 0);
     });
 
   const groupsFor = lessons => {
