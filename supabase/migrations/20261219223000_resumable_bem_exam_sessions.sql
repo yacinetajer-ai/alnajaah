@@ -183,13 +183,19 @@ declare
   v_session public.bem_exam_sessions%rowtype;
   v_answer public.bem_exam_session_answers%rowtype;
 begin
+  if not exists(
+    select 1 from public.profiles p
+    where p.id=v_uid and p.is_active=true and p.role='student'
+  ) then raise exception 'active_student_required' using errcode='42501'; end if;
   select * into v_session from public.bem_exam_sessions
   where id=p_session_id and student_id=v_uid for update;
   if not found then raise exception 'exam_session_not_found' using errcode='42501'; end if;
   if v_session.status<>'in_progress' then raise exception 'exam_session_not_editable'; end if;
   if v_session.due_at is not null and v_session.due_at<=now() then
-    update public.bem_exam_sessions set status='expired',updated_at=now() where id=p_session_id;
-    raise exception 'exam_session_expired';
+    update public.bem_exam_sessions
+    set status='expired',updated_at=now()
+    where id=p_session_id;
+    return jsonb_build_object('session_id',p_session_id,'status','expired','saved',false);
   end if;
   if length(btrim(coalesce(p_question_ref,''))) not between 1 and 120 then
     raise exception 'invalid_question_reference';
@@ -231,6 +237,10 @@ declare
   v_session public.bem_exam_sessions%rowtype;
   v_answers jsonb;
 begin
+  if not exists(
+    select 1 from public.profiles p
+    where p.id=v_uid and p.is_active=true and p.role='student'
+  ) then raise exception 'active_student_required' using errcode='42501'; end if;
   select * into v_session from public.bem_exam_sessions
   where id=p_session_id and student_id=v_uid for update;
   if not found then raise exception 'exam_session_not_found' using errcode='42501'; end if;
