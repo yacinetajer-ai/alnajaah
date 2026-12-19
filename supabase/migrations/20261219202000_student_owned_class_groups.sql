@@ -128,7 +128,7 @@ alter table public.class_group_activity_logs enable row level security;
 
 
 revoke all on public.class_group_invites, public.class_group_join_requests,
-  public.class_group_reports, public.class_group_activity_logs from public, anon;
+  public.class_group_reports, public.class_group_activity_logs from public, anon, authenticated;
 grant select on public.class_group_invites, public.class_group_join_requests,
   public.class_group_reports, public.class_group_activity_logs to authenticated;
 
