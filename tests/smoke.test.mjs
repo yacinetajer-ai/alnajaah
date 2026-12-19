@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+const learningSource = await readFile(new URL('../src/learning-paths.js', import.meta.url), 'utf8');
 const manifest = JSON.parse(await readFile(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
 
 test('Arabic RTL app shell and viewport metadata exist', () => {
@@ -67,12 +68,20 @@ test('4.2 shared navigation and learning route are separate from the lesson arch
   assert.doesNotMatch(html, /id="platformQuickBar"/);
   assert.match(html, /id="learningPaths"/);
   assert.match(app, /'\/learn':\{selector:'#learningPaths'/);
-  assert.match(learning, /from\('lesson_progress'\)/);
-  assert.match(learning, /upsert\(/);
-  assert.match(learning, /student_id: user\.id/);
+  assert.match(learning, /from\('practice_attempts'\)/);
+  assert.match(learning, /context,score,status,pending_review_count/);
+  assert.match(learning, /rpc\('complete_learning_stage_lesson'/);
+  assert.doesNotMatch(learning, /from\('lesson_progress'\)\s*\.upsert/);
   assert.match(learning, /detailed_content \|\| lesson\.content/);
 });
 
+test('lesson detail completion sends students through assessed learning instead of writing progress directly', () => {
+  assert.match(app, /window\.location\.assign\(target\.pathname\+target\.search\)/);
+  assert.doesNotMatch(app, /from\('lesson_progress'\)\.insert/);
+  assert.doesNotMatch(app, /from\('lesson_progress'\)\.upsert/);
+  assert.match(app, /target\.searchParams\.set\('stage',lesson\.id\)/);
+  assert.match(learningSource, /complete_learning_stage_lesson/);
+});
 test('assistant supports a direct camera capture option without hiding the voice recorder on mobile', async () => {
   assert.match(html, /id="aiCameraAttachment"[^>]*capture="environment"/);
   assert.match(html, /id="aiFrontCameraAttachment"[^>]*capture="user"/);
