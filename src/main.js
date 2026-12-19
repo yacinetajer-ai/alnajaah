@@ -977,7 +977,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
  }
  function navigate(path){
   const target=new URL(path,location.origin);
-  let route=target.pathname.replace(/\\/+$/,'')||'/';
+  let route=target.pathname.replace(/\/+$/,'')||'/';
   if(route==='/admin')route='/admin/overview';
   if(!pageRoutes[route]&&!adminRoutes[route]){route='/';target.search='';target.hash=''}
   const next=route+target.search+target.hash;
