@@ -130,21 +130,46 @@ test('homepage exposes unified navigation and destination pages load on demand',
 });
 
 
-test('learning path opens the selected subject and renders the published lesson as a guided stage', async ({ page }) => {
+test('learning path assessment saves a submitted answer and unlocks stage completion only after passing', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
-  await mockPublicSupabase(page);
+  await loginAiTestStudent(page, '77777777-7777-4777-8777-777777777777');
+  const question = {
+    id: 'question-1', subject_id: 'subject-1', lesson_id: 'lesson-1',
+    skill_code: 'AR_TEST_SKILL', skill_label: 'تمييز المؤشرات',
+    difficulty: 1, question_type: 'multiple_choice',
+    prompt: 'أي خيار يمثل إجابة صحيحة للاختبار التجريبي؟',
+    options: [{ label: 'الإجابة الصحيحة', value: 'B' }, { label: 'إجابة أخرى', value: 'A' }],
+    max_points: 1
+  };
+  let savedAttempts = [];
+  let savedAnswers = [];
+  await page.route('**/rest/v1/practice_questions**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([question]) }));
+  await page.route('**/rest/v1/practice_attempts**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(savedAttempts) }));
+  await page.route('**/rest/v1/practice_attempt_answers**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(savedAnswers) }));
+  await page.route('**/rest/v1/rpc/submit_practice_attempt', async route => {
+    savedAttempts = [{ id: 'attempt-1', student_id: '77777777-7777-4777-8777-777777777777', score: 100, status: 'submitted', correct_count: 1, pending_review_count: 0, submitted_at: new Date().toISOString() }];
+    savedAnswers = [{ attempt_id: 'attempt-1', question_id: 'question-1', response: 'B', is_correct: true, feedback: 'إجابة صحيحة.', points: 1 }];
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ score: 100, status: 'submitted', correct_count: 1, pending_review_count: 0 }) });
+  });
   await page.goto('/');
   await expect(page.locator('#mainNav a[href="/learn"]')).toBeVisible();
   await page.locator('.home-subject-card [data-learning-open-subject]').first().click();
-  await expect(page).toHaveURL(/\/learn\?subject=subject-1$/);
+  await expect(page).toHaveURL(/\\/learn\\?subject=subject-1$/);
   await expect(page.locator('#learningPaths')).toBeVisible();
   await expect(page.locator('#learningPathContent')).toContainText('اللغة العربية');
   await expect(page.locator('.learning-path-header h2')).toHaveText('اللغة العربية');
   await page.locator('[data-learning-open-stage="lesson-1"]').click();
   await expect(page.locator('.learning-stage-view h2')).toContainText('التوكيد');
   await expect(page.locator('.learning-rich-text')).toContainText('التوكيد اللفظي');
+  await expect(page.locator('[data-learning-submit-assessment="lesson-1"]')).toBeVisible();
+  await expect(page.locator('[data-learning-complete="lesson-1"]')).toHaveCount(0);
+  await page.locator('[data-learning-answer="question-1"]').first().check();
+  await page.locator('[data-learning-submit-assessment="lesson-1"]').click();
+  await expect(page.locator('.learning-stage-assessment')).toContainText('100.0%');
   await expect(page.locator('[data-learning-complete="lesson-1"]')).toBeVisible();
+  await page.locator('[data-learning-complete="lesson-1"]').click();
+  await expect(page.locator('.learning-stage-view')).toContainText('أنجزت هذه المرحلة');
   await expect(page.locator('.learning-stage-view')).toContainText('أمثلة توضيحية');
   await page.locator('[data-learning-back="subject"]').click();
   await expect(page.locator('.learning-path-header h2')).toHaveText('اللغة العربية');
