@@ -156,6 +156,11 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
 
   async function render() {
     await loadProgress();
+    const allSubjects = getSubjects() || [];
+    if (!allSubjects.length) {
+      root.innerHTML = '<div class="card p-5">جار تحميل بيانات المواد والدروس...</div>';
+      return;
+    }
     const subjects = coreSubjects();
     const subject = subjects.find(item => item.id === selectedSubjectId);
     if (!subject) {
