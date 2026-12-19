@@ -40,6 +40,21 @@ create table if not exists public.practice_question_generation_runs (
   check (generated_count + duplicate_count <= requested_count)
 );
 
+do $
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid='public.practice_questions'::regclass
+      and conname='practice_questions_generation_run_id_fkey'
+  ) then
+    alter table public.practice_questions
+      add constraint practice_questions_generation_run_id_fkey
+      foreign key (generation_run_id)
+      references public.practice_question_generation_runs(id)
+      on delete set null;
+  end if;
+end $;
+
 create index if not exists practice_question_generation_runs_daily_idx
   on public.practice_question_generation_runs(requested_by,created_at desc);
 create index if not exists practice_question_generation_runs_subject_idx
