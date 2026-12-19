@@ -206,10 +206,10 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
             let control = '';
             if (question.question_type === 'multiple_choice') {
               control = '<div class="learning-content-grid">'+(question.options || []).map(option =>
-                '<label class="learning-content-card"><input type="radio" name="stage-'+qid+'" data-learning-answer="'+qid+'" value="'+escapeHtml(JSON.stringify(option.value))+'"> '+escapeHtml(option.label || option.text || option.value)+'</label>'
+                '<label class="learning-content-card"><input type="radio" name="stage-'+qid+'" data-learning-answer="'+qid+'" value="'+escapeHtml(JSON.stringify(option.value))+'"'+(previousAnswer && JSON.stringify(previousResponse) === JSON.stringify(option.value) ? ' checked' : '')+'> '+escapeHtml(option.label || option.text || option.value)+'</label>'
               ).join('')+'</div>';
             } else if (question.question_type === 'true_false') {
-              control = '<div class="learning-content-grid"><label class="learning-content-card"><input type="radio" name="stage-'+qid+'" data-learning-answer="'+qid+'" value="true"> صحيح</label><label class="learning-content-card"><input type="radio" name="stage-'+qid+'" data-learning-answer="'+qid+'" value="false"> خطأ</label></div>';
+              control = '<div class="learning-content-grid"><label class="learning-content-card"><input type="radio" name="stage-'+qid+'" data-learning-answer="'+qid+'" value="true"'+(previousAnswer && previousResponse === true ? ' checked' : '')+'> صحيح</label><label class="learning-content-card"><input type="radio" name="stage-'+qid+'" data-learning-answer="'+qid+'" value="false"'+(previousAnswer && previousResponse === false ? ' checked' : '')+'> خطأ</label></div>';
             } else {
               control = '<textarea class="field mt-3" rows="3" maxlength="5000" data-learning-answer="'+qid+'" placeholder="اكتب إجابتك هنا...">'+escapeHtml(previousResponse || '')+'</textarea>';
             }
