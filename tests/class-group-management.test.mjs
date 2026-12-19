@@ -109,8 +109,8 @@ test('new group tables enable RLS and do not grant direct browser writes', () =>
 test('new group RPC definitions use balanced dollar quoting and restrict legacy invite-code visibility', () => {
   const dollarTokens = studentGroupsMigration.match(/\$\$/g) || [];
   assert.equal(dollarTokens.length % 2, 0);
-  assert.ok(!studentGroupsMigration.includes('as $' + '\n'));
-  assert.ok(!studentGroupsMigration.includes('\n$;' + '\n'));
+  assert.doesNotMatch(studentGroupsMigration, /as \$(?:\r?\n)/);
+  assert.doesNotMatch(studentGroupsMigration, /(?:^|\r?\n)\$;(?:\r?\n|$)/);
   assert.ok(studentGroupsMigration.includes('revoke select on public.class_groups from public, anon, authenticated'));
   const selectStart = studentGroupsMigration.indexOf('grant select (');
   const selectEnd = studentGroupsMigration.indexOf(') on public.class_groups to authenticated', selectStart);
