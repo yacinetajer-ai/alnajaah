@@ -579,7 +579,7 @@ test('homepage and assistant layout remain usable from 320px through 430px', asy
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/');
     await expect(page.locator('#homeHub')).toBeVisible();
-    await expect(page.locator('#homeSubjectGrid .home-subject-card').first()).toBeVisible();
+    await expect(page.locator('#homeSubjectGrid .home-subject-card')).toHaveCount(9);
     const homeWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(homeWidth).toBeLessThanOrEqual(width);
 
