@@ -165,9 +165,14 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
       return;
     }
     if (activeLessonId) {
-      const lesson = lessonsFor(subject.id).find(item => item.id === activeLessonId);
-      if (lesson) { renderStage(subject, lesson); return; }
+      const lessons = lessonsFor(subject.id);
+      const lessonIndex = lessons.findIndex(item => item.id === activeLessonId);
+      const lesson = lessons[lessonIndex];
+      const lockedByPrevious = lessonIndex > 0 && !completedIds.has(lesson.id) &&
+        hasLessonContent(lessons[lessonIndex-1]) && !completedIds.has(lessons[lessonIndex-1].id);
+      if (lesson && !lockedByPrevious) { renderStage(subject, lesson); return; }
       activeLessonId = '';
+      const url = new URL(location.href); url.searchParams.delete('stage'); history.replaceState({}, '', url);
     }
     renderSubject(subject);
   }
@@ -233,12 +238,6 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
       const subject = coreSubjects().find(item => item.id === selectedSubjectId);
       if (subject) renderStage(subject, lesson);
     }
-  });
-
-  window.addEventListener('popstate', () => {
-    selectedSubjectId = new URLSearchParams(location.search).get('subject') || '';
-    activeLessonId = new URLSearchParams(location.search).get('stage') || '';
-    render().catch(error => { console.error(error); root.textContent = 'تعذر تحميل مسارك التعليمي.'; });
   });
 
   window.addEventListener('alnajaah:route', event => {
