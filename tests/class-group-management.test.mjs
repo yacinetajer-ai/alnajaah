@@ -45,7 +45,7 @@ test('students can create their own limited groups without becoming platform adm
 
 test('student group visibility and membership changes are restricted to the same institution', () => {
   assert.match(studentGroupsMigration, /g\.institution_id=v_profile\.institution_id/);
-  assert.match(studentGroupsMigration, /v_group\.institution_id is distinct from v_profile\.institution_id/);
+  assert.match(studentGroupsMigration, /v_profile\.institution_id is distinct from v_group\.institution_id/);
   assert.match(studentGroupsMigration, /public\.can_assist_class_group\(v_request\.group_id\)/);
   assert.match(studentGroupsMigration, /p\.institution_id=v_group\.institution_id/);
   assert.match(studentGroupsMigration, /class_groups_read_member/);
