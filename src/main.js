@@ -990,4 +990,21 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
 })();
 
 
+const themeButton=document.getElementById('themeToggle');
+const applyLearningTheme=dark=>{
+ document.body.classList.toggle('dark-theme',dark);
+ themeButton?.setAttribute('aria-pressed',String(dark));
+ themeButton?.setAttribute('aria-label',dark?'تفعيل الوضع النهاري':'تفعيل الوضع الليلي');
+ themeButton?.setAttribute('title',dark?'الوضع النهاري':'الوضع الليلي');
+ if(themeButton)themeButton.textContent=dark?'☀️':'🌙';
+};
+let savedLearningTheme='light';
+try{savedLearningTheme=localStorage.getItem('alnajaah-theme')||'light'}catch{}
+applyLearningTheme(savedLearningTheme==='dark');
+themeButton?.addEventListener('click',()=>{
+ const dark=!document.body.classList.contains('dark-theme');
+ applyLearningTheme(dark);
+ try{localStorage.setItem('alnajaah-theme',dark?'dark':'light')}catch{}
+});
+
 })();
