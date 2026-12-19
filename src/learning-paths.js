@@ -106,7 +106,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
         return `<article class="learning-stage ${completed?'is-complete':''} ${locked?'is-locked':''}">
           <span class="learning-stage-number">${globalIndex+1}</span>
           <div class="learning-stage-body"><b>${escapeHtml(lesson.title)}</b><small>${escapeHtml(status)}</small></div>
-          ${completed ? '<span class="learning-stage-check" aria-label="مكتمل">✓</span>' : locked || !available ? '<span class="learning-stage-lock" aria-hidden="true">◌</span>' : `<button class="btn soft" type="button" data-learning-open-stage="${escapeHtml(lesson.id)}">ابدأ المرحلة</button>`}
+          ${completed ? '<span class="learning-stage-check" aria-label="مكتمل">✓</span><button class="btn soft" type="button" data-learning-open-stage="${escapeHtml(lesson.id)}">مراجعة</button>' : locked || !available ? '<span class="learning-stage-lock" aria-hidden="true">◌</span>' : `<button class="btn soft" type="button" data-learning-open-stage="${escapeHtml(lesson.id)}">ابدأ المرحلة</button>`}
         </article>`;
       }).join('');
       return `<section class="learning-unit"><h3>${escapeHtml(group.label)}</h3><div class="learning-stage-list">${stages}</div></section>`;
@@ -195,7 +195,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
       const subject = coreSubjects().find(item => item.id === selectedSubjectId);
       const lessons = subject ? lessonsFor(subject.id) : [];
       const index = lessons.findIndex(item => item.id === lessonId);
-      if (index > 0 && !completedIds.has(lessons[index-1].id) && hasLessonContent(lessons[index-1])) {
+      if (!completedIds.has(lessonId) && index > 0 && !completedIds.has(lessons[index-1].id) && hasLessonContent(lessons[index-1])) {
         toast('أكمل المرحلة السابقة أولاً، أو راجع محتواها.');
         return;
       }
