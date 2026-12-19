@@ -74,3 +74,24 @@ test('learning progression is enforced server-side with the same deterministic s
   assert.match(start, /previous\.id < v_lesson\.id/);
   assert.match(client, /new Date\(a\.created_at \|\| 0\)/);
 });
+
+
+test('lesson completion cannot be forged through direct table writes and requires a passed owned assessment', async () => {
+  const sql = await readFile(migrationPath, 'utf8');
+  const completion = sql.slice(sql.indexOf('create or replace function public.complete_learning_stage_lesson'));
+  const client = await readFile(new URL('../src/learning-paths.js', import.meta.url), 'utf8');
+  assert.match(sql, /drop policy if exists "users manage own progress" on public\\.lesson_progress/i);
+  assert.match(sql, /create policy "users read own progress"[\\s\\S]*for select to authenticated/i);
+  assert.match(sql, /revoke insert, update, delete, truncate, references, trigger[\\s\\S]*on public\\.lesson_progress from public, anon, authenticated/i);
+  assert.match(completion, /auth\\.uid\\(\\)/);
+  assert.match(completion, /a\\.student_id=v_uid/);
+  assert.match(completion, /a\\.status='submitted'/);
+  assert.match(completion, /a\\.score>=70/);
+  assert.match(completion, /a\\.pending_review_count=0/);
+  assert.match(completion, /a\\.context->>'lesson_id'=p_lesson_id::text/);
+  assert.match(completion, /insert into public\\.lesson_progress/);
+  assert.match(sql, /revoke all on function public\\.complete_learning_stage_lesson\\(uuid\\) from public, anon/i);
+  assert.match(client, /db\\.rpc\\('complete_learning_stage_lesson'/);
+  assert.doesNotMatch(client, /db\\.from\\('lesson_progress'\\)\\s*\\n\\s*\\.upsert/);
+  assert.match(client, /select\\('context,score,status,pending_review_count'\\)/);
+});
