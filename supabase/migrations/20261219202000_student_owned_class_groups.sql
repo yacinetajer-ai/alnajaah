@@ -163,7 +163,7 @@ as $$
     select 1
     from public.class_groups g
     join public.profiles p on p.id=(select auth.uid())
-    where g.id=p_group_id and p.is_active=true
+    where g.id=p_group_id and g.is_active=true and p.is_active=true
       and (
         g.owner_id=p.id
         or (g.teacher_id=p.id and p.role in ('teacher','institution_admin'))
