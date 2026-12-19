@@ -91,7 +91,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
     if (attemptsError || !attempts?.length) return;
 
     const { data: savedAnswers, error: answersError } = await db.from('practice_attempt_answers')
-      .select('attempt_id,question_id,is_correct,feedback,points')
+      .select('attempt_id,question_id,response,is_correct,feedback,points')
       .in('attempt_id', attempts.map(item => item.id));
     if (answersError || !savedAnswers?.length) return;
 
@@ -108,6 +108,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
         ...attempt,
         answers: matching.map(item => ({
           question_id: item.question_id,
+          response: item.response,
           is_correct: item.is_correct,
           feedback: item.feedback,
           points: item.points
@@ -200,6 +201,8 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
         : '<section class="learning-content-section learning-stage-assessment"><h3>اختبار اجتياز المرحلة</h3><p class="learning-inline-note">أجب عن الأسئلة ثم أرسلها للتصحيح والحفظ. شرط الاجتياز 70% على الأقل، مع اكتمال مراجعة الإجابات الكتابية إن وجدت.</p>' +
           stageQuestions.map((question, i) => {
             const qid = escapeHtml(question.id);
+            const previousAnswer = (stageResult?.answers || []).find(answer => answer.question_id === question.id);
+            const previousResponse = previousAnswer?.response;
             let control = '';
             if (question.question_type === 'multiple_choice') {
               control = '<div class="learning-content-grid">'+(question.options || []).map(option =>
@@ -208,7 +211,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
             } else if (question.question_type === 'true_false') {
               control = '<div class="learning-content-grid"><label class="learning-content-card"><input type="radio" name="stage-'+qid+'" data-learning-answer="'+qid+'" value="true"> صحيح</label><label class="learning-content-card"><input type="radio" name="stage-'+qid+'" data-learning-answer="'+qid+'" value="false"> خطأ</label></div>';
             } else {
-              control = '<textarea class="field mt-3" rows="3" maxlength="5000" data-learning-answer="'+qid+'" placeholder="اكتب إجابتك هنا..."></textarea>';
+              control = '<textarea class="field mt-3" rows="3" maxlength="5000" data-learning-answer="'+qid+'" placeholder="اكتب إجابتك هنا...">'+escapeHtml(previousResponse || '')+'</textarea>';
             }
             return '<article class="learning-content-card"><h4>السؤال '+(i+1)+'</h4><p>'+escapeHtml(question.prompt)+'</p><small>المهارة: '+escapeHtml(question.skill_label)+' · الصعوبة: '+escapeHtml(question.difficulty)+'</small>'+control+'</article>';
           }).join('') +
