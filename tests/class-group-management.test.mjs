@@ -22,7 +22,7 @@ test('group deactivation preserves records and can be reversed', () => {
   assert.match(main, /db\.rpc\('deactivate_class_group'/);
   assert.match(main, /db\.rpc\(reactivating\?'reactivate_class_group':'deactivate_class_group'/);
   assert.doesNotMatch(main, /db\.from\('class_groups'\)\.delete\(/);
-  assert.match(html, /id="deleteGroup"[^>]*>تعطيل القسم/);
+  assert.match(html, /id="deleteGroup"[^>]*>أرشفة القسم/);
   assert.match(migration, /UPDATE public\.class_groups SET is_active=false/);
   assert.match(migration, /g\.is_active=true/);
   assert.match(migration, /class_group_deactivated/);
@@ -95,7 +95,7 @@ test('browser roles cannot forge group ownership or memberships with direct tabl
 
 test('new group tables enable RLS and do not grant direct browser writes', () => {
   for (const table of ['class_group_invites','class_group_join_requests','class_group_reports','class_group_activity_logs']) {
-    assert.match(studentGroupsMigration, new RegExp('alter table public\\\\.'+table+' enable row level security'));
+    assert.match(studentGroupsMigration, new RegExp('alter table public\\.'+table+' enable row level security'));
   }
   assert.match(studentGroupsMigration, /revoke all on public\.class_group_invites, public\.class_group_join_requests,[\s\S]*from public, anon/);
   assert.match(studentGroupsMigration, /grant select on public\.class_group_invites, public\.class_group_join_requests,[\s\S]*to authenticated/);
