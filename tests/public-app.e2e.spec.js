@@ -144,13 +144,32 @@ test('learning path assessment saves a submitted answer and unlocks stage comple
   };
   let savedAttempts = [];
   let savedAnswers = [];
+  let draftAnswers = [];
+  let saveCalls = 0;
   await page.route('**/rest/v1/practice_questions**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([question]) }));
   await page.route('**/rest/v1/practice_attempts**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(savedAttempts) }));
-  await page.route('**/rest/v1/practice_attempt_answers**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(savedAnswers) }));
-  await page.route('**/rest/v1/rpc/submit_practice_attempt', async route => {
-    savedAttempts = [{ id: 'attempt-1', student_id: '77777777-7777-4777-8777-777777777777', score: 100, status: 'submitted', correct_count: 1, pending_review_count: 0, submitted_at: new Date().toISOString() }];
-    savedAnswers = [{ attempt_id: 'attempt-1', question_id: 'question-1', response: 'B', is_correct: true, feedback: 'إجابة صحيحة.', points: 1 }];
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ score: 100, status: 'submitted', correct_count: 1, pending_review_count: 0 }) });
+  await page.route('**/rest/v1/practice_attempt_answers**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draftAnswers.length ? draftAnswers : savedAnswers) }));
+  await page.route('**/rest/v1/rpc/start_learning_stage_attempt', async route => {
+    if (!savedAttempts.some(item => item.status === 'in_progress')) {
+      savedAttempts = [{ id: 'attempt-draft-1', student_id: '77777777-7777-4777-8777-777777777777', status: 'in_progress', score: null, correct_count: 0, objective_questions: 0, pending_review_count: 0, context: { kind: 'learning_stage', lesson_id: 'lesson-1' }, started_at: new Date().toISOString() }];
+      draftAnswers = [{ attempt_id: 'attempt-draft-1', question_id: 'question-1', response: null, answer_version: 0, saved_at: null }];
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(savedAttempts[0].id) });
+  });
+  await page.route('**/rest/v1/rpc/save_learning_stage_answer', async route => {
+    const payload = route.request().postDataJSON();
+    const answer = draftAnswers.find(item => item.question_id === payload.p_question_id && item.attempt_id === payload.p_attempt_id);
+    if (!answer || answer.answer_version !== payload.p_expected_version) return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: '40001', message: 'answer_version_conflict' }) });
+    answer.response = payload.p_response;
+    answer.answer_version += 1;
+    answer.saved_at = new Date().toISOString();
+    saveCalls += 1;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ attempt_id: payload.p_attempt_id, question_id: payload.p_question_id, answer_version: answer.answer_version, saved_at: answer.saved_at }) });
+  });
+  await page.route('**/rest/v1/rpc/finalize_learning_stage_attempt', async route => {
+    savedAttempts = [{ ...savedAttempts[0], status: 'submitted', score: 100, correct_count: 1, objective_questions: 1, pending_review_count: 0, submitted_at: new Date().toISOString() }];
+    savedAnswers = [{ attempt_id: 'attempt-draft-1', question_id: 'question-1', response: 'B', is_correct: true, feedback: 'إجابة صحيحة.', points: 1 }];
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ attempt_id: 'attempt-draft-1', total_questions: 1, objective_questions: 1, score: 100, status: 'submitted', correct_count: 1, pending_review_count: 0, answers: [{ question_id: 'question-1', response: 'B', is_correct: true, feedback: 'إجابة صحيحة.', points: 1, correct_answer: 'B', explanation: 'تفسير الاختيار.' }] }) });
   });
   await page.goto('/');
   await expect(page.locator('#mainNav a[href="/learn"]')).toBeVisible();
@@ -165,6 +184,11 @@ test('learning path assessment saves a submitted answer and unlocks stage comple
   await expect(page.locator('[data-learning-submit-assessment="lesson-1"]')).toBeVisible();
   await expect(page.locator('[data-learning-complete="lesson-1"]')).toHaveCount(0);
   await page.locator('[data-learning-answer="question-1"]').first().check();
+  await expect.poll(() => saveCalls).toBeGreaterThan(0);
+  await expect(page.locator('#learningAutosaveStatus')).toContainText('حُفظت إجاباتك تلقائياً');
+  await page.reload();
+  await expect(page.locator('[data-learning-answer="question-1"]').first()).toBeChecked();
+  await expect(page.locator('#learningAutosaveStatus')).toContainText('تُستعاد إجاباتك المحفوظة');
   await page.locator('[data-learning-submit-assessment="lesson-1"]').click();
   await expect(page.locator('.learning-stage-assessment')).toContainText('100.0%');
   await expect(page.locator('[data-learning-complete="lesson-1"]')).toBeVisible();

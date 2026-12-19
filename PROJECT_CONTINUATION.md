@@ -210,3 +210,40 @@
 - HTTP 200 تحقق للصفحة الرئيسية و`/learn` و`/practice`.
 - لم يتم الدمج إلى main ولم يتم النشر إلى الإنتاج.
 - الخطوة التالية: استعادة SQL الأصلي للترحيلات الـ27 من نسخة احتياطية/CI خارجي موثوق؛ بعدها إنشاء ترحيل جديد لمسودات المحاولات والجلسات، ثم استكمال محاكي BEM، وبعدها اختبار مزودي AI بأداة تشغيل موثوقة ومراجعة أسئلة الدفعة التسع قبل نشرها.
+
+
+## نقطة استئناف النجاح 5.1 — 2026-12-19
+
+### الحالة الحية عند بدء التكليف
+- Branch: feature/success-5-execution-baseline.
+- Head عند بداية الجولة: 94ccf2922a0a3d9fedbf1fc614bf221b089ed95e.
+- PR #6 مفتوح، Draft، غير مدمج.
+- CI run 50494647316 على هذا الرأس: success؛ كل خطوات install/audit/syntax/smoke/Playwright/build/app-shell/source-artifact ناجحة.
+
+### إعادة فحص المصالحة
+- Supabase ما زال يسجل 51 ترحيلاً؛ الفرع يحتوي 24 ملف SQL محلياً فقط (20 مطابقة إصدار و4 اختلافات إصدار)، و27 ترحيلاً مطبقاً بلا ملف محلي مطابق.
+- فُحصت الفروع الحالية وPRs #1–#6 وسجل مسار الترحيلات، وحزم artifacts من التشغيل الحالي ومن artifact مبكر في 2026-12-07. الحزمة الحديثة احتوت 24 ملفاً، والحزمة المبكرة احتوت ملفين فقط. لم يُستعد أي SQL أصلي من الترحيلات الـ27.
+- لم تُنشأ ملفات تاريخية تخمينية، ولم يُشغّل db push/reset، ولم يُعدّل سجل الترحيلات.
+- جرد المخطط الوصفي: docs/database/schema-inventory-2026-12-19.md.
+
+### تنفيذ الحفظ التلقائي — قيد المراجعة
+- أُضيف ملف migration جديد additive باسم supabase/migrations/20261219153000_add_resumable_learning_assessments.sql.
+- يضيف context للمحاولة، وrevision + saved_at للإجابة، وثلاث RPCs: start (idempotent per student/lesson), save (ownership + active student + open attempt + optimistic version), finalize (locked/idempotent and server-side grading).
+- لا توجد صلاحيات كتابة مباشرة جديدة على الجداول؛ أضيف revoke لصلاحيات TRUNCATE/REFERENCES/TRIGGER المتبقية على attempt tables للأدوار العامة والمصادق عليها.
+- رُبطت واجهة src/learning-paths.js بالـRPCs الجديدة، مع استعادة المسودة، autosave، منع تضارب النسخ، تسليم مغلق، وإعادة محاولة بعد فشل النتيجة. إذا لم يكن الترحيل مثبتاً، تستخدم الواجهة المسار القديم الآمن submit-at-once ولا تدّعي أن autosave يعمل.
+- حدّث اختبار Playwright لمسار التقييم ليحاكي الحفظ والاستعادة بعد reload والتسليم. أضيفت 4 اختبارات Node static migration/client.
+- التحقق المحلي: 85/85 Node tests ناجحة، وفحوص node --check لكل src/*.js, api/*.js, scripts/*.mjs ناجحة. Playwright لم يُشغّل محلياً لعدم وجود node_modules؛ ينتظر CI بعد دفع التغييرات.
+- لم يُطبّق أي DDL أو تغيير صلاحيات على قاعدة الإنتاج. يلزم اختبار migration على قاعدة/فرع معزول قبل طلب موافقة تطبيقها.
+
+### المخاطر والفجوات المكتشفة
+- قاعدة الإنتاج تمنح anon وauthenticated صلاحيات TRUNCATE/REFERENCES/TRIGGER على practice_attempts وpractice_attempt_answers، مع أن INSERT/UPDATE/DELETE ممنوعة وRLS تقيد القراءة. الترحيل الجديد يسحب هذه الصلاحيات؛ لم تُسحب على الإنتاج بعد.
+- لا يوجد حالياً نموذج بيانات لجلسات BEM ذات التوقيت وحفظ المسودة وربط أسئلة الامتحان. جدول exam_papers أرشيف ملفات فقط؛ لا امتحانات رسمية منشورة.
+- 27 ملف ترحيل تاريخي لم تستعد من أي مصدر GitHub/artifact متاح. لا بد من backup أو سجل نشر خارجي موثوق أو baseline مستقل ومختبر.
+- لا يوجد اختبار حي لمزود AI في هذه الجولة، ولا حسابات اختبار منفصلة للأدوار الأربعة.
+
+### الخطوة التالية الدقيقة
+1. دفع ملفات src/learning-paths.js, migration الجديد، الاختبارات، وتقارير المخطط/الاستمرار إلى فرع PR #6.
+2. تشغيل GitHub Actions ومراجعة Playwright؛ لا تُقبل واجهة autosave إذا فشلت محاكاة reload أو conflict.
+3. تجهيز Supabase branch/بيئة Postgres اختبارية بعد موافقة التكلفة، وتشغيل migration الجديد هناك فقط؛ اختبر idempotency، ownership، concurrent version conflict، closed attempt، hidden answer key، teacher review integration.
+4. بعد نجاح الاختبارات وطلب موافقة صريحة، يمكن جدولة تطبيق migration على الإنتاج. لا تدمج PR ولا تنشر production قبل ذلك.
+5. بعد ذلك ابدأ مخطط BEM مستقل: جلسة امتحان، مدة/موعد انتهاء server-side، mapping للأسئلة، حفظ إجابات، تسليم idempotent، تصحيح، وسجل محاولات؛ لا تربطه بسجل exam_papers قبل وجود أسئلة موثقة ومصدر/حقوق واضحة.

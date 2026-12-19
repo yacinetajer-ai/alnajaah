@@ -97,3 +97,14 @@ Do not describe the platform as a complete national BEM archive or nationally la
 - Vite updated to 6.4.6 and PostCSS to 8.5.35 after npm audit identified one critical and one high advisory. Latest `npm audit --audit-level=high`: 0 vulnerabilities.
 - GitHub Actions now uses `npm ci` and enforces the high/critical dependency audit gate.
 - Latest CI for implementation commit `1f54cea2` passed 65/65 Node tests, 30 Playwright tests, dependency audit, production build, app-shell checks and source artifact upload.
+
+
+## Success 5.1 — resumable learning assessment (prepared, not applied)
+- Live schema inventory on 2026-12-19: 30 public tables, 274 columns, 141 constraints, 93 indexes, 57 RLS policies, 30/30 tables with RLS, 35 public functions (all SECURITY DEFINER), and 1 public trigger.
+- practice_attempts currently has in_progress status, but no learning-stage context or expiry metadata. practice_attempt_answers has nullable response but no answer revision/saved timestamp. Existing RPC submits a complete attempt atomically; it does not persist an unsent draft.
+- Prepared additive migration 20261219153000_add_resumable_learning_assessments.sql adds learning-stage context and optimistic answer revisions, with owner-checked start_learning_stage_attempt, save_learning_stage_answer, and idempotent finalize_learning_stage_attempt RPCs. It also revokes nonessential TRUNCATE/REFERENCES/TRIGGER grants from browser roles on attempt tables.
+- Client integration in src/learning-paths.js uses the resumable RPCs when available and retains the old submit-at-once path on deployments where the migration is not yet installed. It restores active drafts, serializes per-question saves, handles version conflicts, and locks submitted attempts.
+- Migration is not applied to production. No database schema or privilege change was made during this preparation. Live SQL execution against an isolated Postgres/Supabase branch remains required before this migration can be approved for production.
+- The new source test checks migration safety/guards; local Node suite passed 85/85 and source JavaScript syntax checks passed. Browser E2E was updated but awaits GitHub Actions; no local Playwright browser run was possible because the source artifact contains no node_modules and package downloads were unavailable in this environment.
+- Current bank: 9 internal drafts (1 per active subject), 0 published. Exam archive: 1 pending candidate, 0 verified official papers, 0 published corrections.
+- Current production still grants TRUNCATE, REFERENCES, and TRIGGER on practice_attempts and practice_attempt_answers to anon and authenticated at the PostgreSQL privilege layer, although direct INSERT/UPDATE/DELETE are denied and RLS policies restrict reads. A revoke is prepared in the new migration but has not been applied.

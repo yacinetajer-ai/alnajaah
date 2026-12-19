@@ -22,6 +22,13 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
   let stageQuestions = [];
   let stageResult = null;
   let stageLoadingError = '';
+  let stageAttemptId = '';
+  let stageDraftAnswers = new Map();
+  let stageAnswerVersions = new Map();
+  let autosaveAvailable = false;
+  let stageAutosaveMessage = '';
+  const autosaveTimers = new Map();
+  const answerSaveQueues = new Map();
 
   const coreSubjects = () => (getSubjects() || [])
     .filter(subject => subject.is_active !== false && CORE_SUBJECTS.includes(subject.name))
@@ -64,25 +71,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
     completedIds = new Set((data || []).map(row => row.lesson_id));
   }
 
-  async function loadStageAssessment(lesson) {
-    stageQuestions = [];
-    stageResult = null;
-    stageLoadingError = '';
-    const { data, error } = await db.from('practice_questions')
-      .select('id,subject_id,lesson_id,skill_code,skill_label,difficulty,question_type,prompt,options,max_points')
-      .eq('lesson_id', lesson.id)
-      .eq('status', 'published')
-      .order('created_at', { ascending: true })
-      .limit(50);
-    if (error) {
-      stageLoadingError = 'تعذر تحميل اختبار هذه المرحلة حالياً.';
-      console.warn('Learning stage questions could not be loaded:', error);
-      return;
-    }
-    stageQuestions = data || [];
-    const user = getUser();
-    if (!user?.id || !stageQuestions.length) return;
-
+  async function loadLegacyStageResult(lesson, user) {
     const { data: attempts, error: attemptsError } = await db.from('practice_attempts')
       .select('id,score,status,correct_count,objective_questions,pending_review_count,submitted_at')
       .eq('student_id', user.id)
@@ -118,6 +107,170 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
     }
   }
 
+  async function loadStageAssessment(lesson) {
+    stageQuestions = [];
+    stageResult = null;
+    stageLoadingError = '';
+    stageAttemptId = '';
+    stageDraftAnswers = new Map();
+    stageAnswerVersions = new Map();
+    autosaveAvailable = false;
+    stageAutosaveMessage = '';
+    for (const timer of autosaveTimers.values()) clearTimeout(timer);
+    autosaveTimers.clear();
+    answerSaveQueues.clear();
+
+    const { data, error } = await db.from('practice_questions')
+      .select('id,subject_id,lesson_id,skill_code,skill_label,difficulty,question_type,prompt,options,max_points')
+      .eq('lesson_id', lesson.id)
+      .eq('status', 'published')
+      .order('created_at', { ascending: true })
+      .limit(50);
+    if (error) {
+      stageLoadingError = 'تعذر تحميل اختبار هذه المرحلة حالياً.';
+      console.warn('Learning stage questions could not be loaded:', error);
+      return;
+    }
+    stageQuestions = data || [];
+    const user = getUser();
+    if (!user?.id || !stageQuestions.length) return;
+
+    // The resumable RPC is enabled only after its additive migration is installed.
+    // Older deployments keep the existing submit-at-once path without losing functionality.
+    const { data: attempts, error: attemptsError } = await db.from('practice_attempts')
+      .select('id,status,score,correct_count,objective_questions,pending_review_count,submitted_at,context')
+      .eq('student_id', user.id)
+      .eq('context->>kind', 'learning_stage')
+      .eq('context->>lesson_id', lesson.id)
+      .order('started_at', { ascending: false })
+      .limit(20);
+
+    if (attemptsError) {
+      if (attemptsError.code === '42703' || attemptsError.code === 'PGRST204' || attemptsError.code === 'PGRST200') {
+        await loadLegacyStageResult(lesson, user);
+        return;
+      }
+      stageLoadingError = 'تعذر استعادة محاولة هذه المرحلة. لم نبدأ محاولة جديدة حتى لا نفقد بياناتك.';
+      console.warn('Learning stage attempt lookup failed:', attemptsError);
+      return;
+    }
+
+    const activeAttempt = (attempts || []).find(item => item.status === 'in_progress');
+    if (activeAttempt) {
+      stageAttemptId = activeAttempt.id;
+      autosaveAvailable = true;
+      const { data: draftAnswers, error: draftError } = await db.from('practice_attempt_answers')
+        .select('question_id,response,answer_version,saved_at')
+        .eq('attempt_id', stageAttemptId);
+      if (draftError) {
+        stageLoadingError = 'تعذر استعادة إجاباتك المحفوظة. لم نسمح بتسليم محاولة غير مكتملة.';
+        console.warn('Learning stage draft answers could not be loaded:', draftError);
+        return;
+      }
+      const currentQuestionIds = new Set(stageQuestions.map(question => question.id));
+      const savedQuestionIds = new Set((draftAnswers || []).map(answer => answer.question_id));
+      if (savedQuestionIds.size !== currentQuestionIds.size || [...currentQuestionIds].some(id => !savedQuestionIds.has(id))) {
+        stageAttemptId = '';
+        stageLoadingError = 'تغيرت مجموعة أسئلة هذه المرحلة بعد بدء المحاولة. لم نسمح بتسليمها حتى تُراجع الأسئلة وتُستعاد مطابقتها.';
+        return;
+      }
+      for (const answer of draftAnswers || []) {
+        stageDraftAnswers.set(answer.question_id, { response: answer.response, saved_at: answer.saved_at });
+        stageAnswerVersions.set(answer.question_id, Number(answer.answer_version || 0));
+      }
+      stageAutosaveMessage = 'تُستعاد إجاباتك المحفوظة تلقائياً من حسابك.';
+      return;
+    }
+
+    const completedAttempt = (attempts || []).find(item => ['submitted','needs_review'].includes(item.status));
+    if (completedAttempt) {
+      const { data: result, error: resultError } = await db.rpc('finalize_learning_stage_attempt', { p_attempt_id: completedAttempt.id });
+      if (resultError) {
+        stageLoadingError = 'تعذر استعادة نتيجة المحاولة السابقة.';
+        console.warn('Learning stage result restore failed:', resultError);
+        return;
+      }
+      stageResult = result;
+      autosaveAvailable = true;
+      stageAutosaveMessage = 'هذه نتيجة آخر محاولة مكتملة. يمكنك إعادة المحاولة عند الحاجة.';
+      return;
+    }
+
+    const { data: attemptId, error: startError } = await db.rpc('start_learning_stage_attempt', {
+      p_question_ids: stageQuestions.map(question => question.id),
+      p_lesson_id: lesson.id
+    });
+    if (startError || !attemptId) {
+      stageLoadingError = 'تعذر تفعيل الحفظ التلقائي لهذه المرحلة. لم تُفتح صلاحيات مباشرة على جداول الإجابات.';
+      console.warn('Learning stage attempt could not be started:', startError);
+      return;
+    }
+    stageAttemptId = attemptId;
+    autosaveAvailable = true;
+    stageAnswerVersions = new Map(stageQuestions.map(question => [question.id, 0]));
+    stageAutosaveMessage = 'الحفظ التلقائي مفعل؛ ستستعاد إجاباتك عند العودة من أي جهاز.';
+  }
+
+  function readStageResponse(question) {
+    const controls = [...root.querySelectorAll('[data-learning-answer]')]
+      .filter(control => control.dataset.learningAnswer === question.id);
+    if (question.question_type === 'multiple_choice') {
+      const selected = controls.find(control => control.checked);
+      if (!selected) return { answered: false, response: null };
+      try { return { answered: true, response: JSON.parse(selected.value) }; }
+      catch { return { answered: false, response: null }; }
+    }
+    if (question.question_type === 'true_false') {
+      const selected = controls.find(control => control.checked);
+      return selected ? { answered: true, response: selected.value === 'true' } : { answered: false, response: null };
+    }
+    const response = controls[0]?.value?.trim() || '';
+    return { answered: Boolean(response), response: response || null };
+  }
+
+  function saveStageAnswer(questionId, response) {
+    if (!autosaveAvailable || !stageAttemptId) return Promise.resolve(false);
+    const previous = answerSaveQueues.get(questionId) || Promise.resolve(true);
+    const task = previous.catch(() => false).then(async () => {
+      const expectedVersion = stageAnswerVersions.get(questionId) || 0;
+      const { data, error } = await db.rpc('save_learning_stage_answer', {
+        p_attempt_id: stageAttemptId,
+        p_question_id: questionId,
+        p_response: response,
+        p_expected_version: expectedVersion
+      });
+      if (error) {
+        stageAutosaveMessage = error.code === '40001'
+          ? 'اكتُشف تعديل متزامن من جهاز آخر. حدّث المرحلة لاستعادة أحدث نسخة قبل المتابعة.'
+          : 'تعذر حفظ إجابة مؤقتاً؛ أبقِ الصفحة مفتوحة وأعد المحاولة.';
+        const status = root.querySelector('#learningAutosaveStatus');
+        if (status) status.textContent = stageAutosaveMessage;
+        console.warn('Learning stage answer autosave failed:', error);
+        return false;
+      }
+      stageAnswerVersions.set(questionId, Number(data?.answer_version ?? expectedVersion + 1));
+      stageDraftAnswers.set(questionId, { response, saved_at: data?.saved_at || new Date().toISOString() });
+      stageAutosaveMessage = 'حُفظت إجاباتك تلقائياً.';
+      const status = root.querySelector('#learningAutosaveStatus');
+      if (status) status.textContent = stageAutosaveMessage;
+      return true;
+    });
+    answerSaveQueues.set(questionId, task);
+    return task;
+  }
+
+  function scheduleStageAutosave(question, immediate = false) {
+    if (!autosaveAvailable || !stageAttemptId) return;
+    const { answered, response } = readStageResponse(question);
+    const oldTimer = autosaveTimers.get(question.id);
+    if (oldTimer) clearTimeout(oldTimer);
+    const save = () => {
+      autosaveTimers.delete(question.id);
+      saveStageAnswer(question.id, answered ? response : null);
+    };
+    if (immediate) save();
+    else autosaveTimers.set(question.id, setTimeout(save, 500));
+  }
   function renderCatalog() {
     const subjects = coreSubjects();
     if (!subjects.length) {
@@ -156,7 +309,6 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
       const stages = group.lessons.map((lesson, index) => {
         const globalIndex = lessons.findIndex(item => item.id === lesson.id);
         const completed = completedIds.has(lesson.id);
-    const assessmentPassed = Number(stageResult?.score) >= 70 && Number(stageResult?.pending_review_count || 0) === 0;
         const available = hasLessonContent(lesson);
         const previous = lessons.slice(0, globalIndex).every(item => completedIds.has(item.id) || !hasLessonContent(item));
         const locked = !completed && !previous;
@@ -203,20 +355,24 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
           stageQuestions.map((question, i) => {
             const qid = escapeHtml(question.id);
             const previousAnswer = (stageResult?.answers || []).find(answer => answer.question_id === question.id);
-            const previousResponse = previousAnswer?.response;
+            const draftAnswer = stageDraftAnswers.get(question.id);
+            const previousResponse = draftAnswer ? draftAnswer.response : previousAnswer?.response;
+            const inputDisabled = autosaveAvailable && !stageAttemptId ? ' disabled' : '';
             let control = '';
             if (question.question_type === 'multiple_choice') {
               control = '<div class="learning-content-grid">'+(question.options || []).map(option =>
-                '<label class="learning-content-card"><input type="radio" name="stage-'+qid+'" data-learning-answer="'+qid+'" value="'+escapeHtml(JSON.stringify(option.value))+'"'+(previousAnswer && JSON.stringify(previousResponse) === JSON.stringify(option.value) ? ' checked' : '')+'> '+escapeHtml(option.label || option.text || option.value)+'</label>'
+                '<label class="learning-content-card"><input type="radio" name="stage-'+qid+'" data-learning-answer="'+qid+'" value="'+escapeHtml(JSON.stringify(option.value))+'"'+(previousResponse !== undefined && JSON.stringify(previousResponse) === JSON.stringify(option.value) ? ' checked' : '')+inputDisabled+'> '+escapeHtml(option.label || option.text || option.value)+'</label>'
               ).join('')+'</div>';
             } else if (question.question_type === 'true_false') {
-              control = '<div class="learning-content-grid"><label class="learning-content-card"><input type="radio" name="stage-'+qid+'" data-learning-answer="'+qid+'" value="true"'+(previousAnswer && previousResponse === true ? ' checked' : '')+'> صحيح</label><label class="learning-content-card"><input type="radio" name="stage-'+qid+'" data-learning-answer="'+qid+'" value="false"'+(previousAnswer && previousResponse === false ? ' checked' : '')+'> خطأ</label></div>';
+              control = '<div class="learning-content-grid"><label class="learning-content-card"><input type="radio" name="stage-'+qid+'" data-learning-answer="'+qid+'" value="true"'+(previousResponse === true ? ' checked' : '')+inputDisabled+'> صحيح</label><label class="learning-content-card"><input type="radio" name="stage-'+qid+'" data-learning-answer="'+qid+'" value="false"'+(previousResponse === false ? ' checked' : '')+inputDisabled+'> خطأ</label></div>';
             } else {
-              control = '<textarea class="field mt-3" rows="3" maxlength="5000" data-learning-answer="'+qid+'" placeholder="اكتب إجابتك هنا...">'+escapeHtml(previousResponse || '')+'</textarea>';
+              control = '<textarea class="field mt-3" rows="3" maxlength="5000" data-learning-answer="'+qid+'" placeholder="اكتب إجابتك هنا..."'+inputDisabled+'>' + escapeHtml(previousResponse || '') + '</textarea>';
             }
             return '<article class="learning-content-card"><h4>السؤال '+(i+1)+'</h4><p>'+escapeHtml(question.prompt)+'</p><small>المهارة: '+escapeHtml(question.skill_label)+' · الصعوبة: '+escapeHtml(question.difficulty)+'</small>'+control+'</article>';
           }).join('') +
-          '<button class="btn primary mt-4" type="button" data-learning-submit-assessment="'+escapeHtml(lesson.id)+'">إرسال الإجابات وتصحيحها وحفظ المحاولة</button>' +
+          (stageAttemptId || !autosaveAvailable ? '<button class="btn primary mt-4" type="button" data-learning-submit-assessment="'+escapeHtml(lesson.id)+'">إرسال الإجابات وتصحيحها وحفظ المحاولة</button>' : '') +
+          (autosaveAvailable ? '<p id="learningAutosaveStatus" class="learning-inline-note" role="status">'+escapeHtml(stageAutosaveMessage)+'</p>' : '') +
+          (autosaveAvailable && !stageAttemptId && stageResult && Number(stageResult.score) < 70 && Number(stageResult.pending_review_count || 0) === 0 ? '<button class="btn soft mt-3" type="button" data-learning-retry-assessment="'+escapeHtml(lesson.id)+'">إعادة المحاولة</button>' : '') +
           (stageResult ? '<div class="learning-inline-note" role="status"><b>آخر محاولة:</b> '+(stageResult.score == null ? 'بانتظار مراجعة الإجابات الكتابية' : Number(stageResult.score).toFixed(1)+'%')+' · '+stageResult.correct_count+' إجابة صحيحة · '+stageResult.pending_review_count+' قيد المراجعة'+(assessmentPassed ? ' · اجتزت هذه المرحلة' : ' · لم يتحقق شرط الاجتياز بعد')+'</div>' +
             '<div class="learning-content-grid">'+(stageResult.answers || []).map((answer, i) => '<article class="learning-content-card"><b>تصحيح السؤال '+(i+1)+': '+(answer.is_correct == null ? 'بانتظار مراجعة الأستاذ' : answer.is_correct ? 'صحيح' : 'غير صحيح')+'</b><p>'+escapeHtml(answer.feedback || '')+'</p></article>').join('')+'</div>' : '') +
           '</section>';
@@ -294,6 +450,27 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
     openSubject(subjectLink.dataset.learningOpenSubject);
   });
 
+  root.addEventListener('change', event => {
+    const control = event.target.closest('[data-learning-answer]');
+    if (!control || !autosaveAvailable || !stageAttemptId) return;
+    const question = stageQuestions.find(item => item.id === control.dataset.learningAnswer);
+    if (question) scheduleStageAutosave(question, true);
+  });
+
+  root.addEventListener('input', event => {
+    const control = event.target.closest('textarea[data-learning-answer]');
+    if (!control || !autosaveAvailable || !stageAttemptId) return;
+    const question = stageQuestions.find(item => item.id === control.dataset.learningAnswer);
+    if (question) scheduleStageAutosave(question, false);
+  });
+
+  root.addEventListener('focusout', event => {
+    const control = event.target.closest('textarea[data-learning-answer]');
+    if (!control || !autosaveAvailable || !stageAttemptId) return;
+    const question = stageQuestions.find(item => item.id === control.dataset.learningAnswer);
+    if (question) scheduleStageAutosave(question, true);
+  });
+
   root.addEventListener('click', async event => {
     const subjectButton = event.target.closest('[data-learning-open-subject]');
     if (subjectButton) { event.preventDefault(); await openSubject(subjectButton.dataset.learningOpenSubject); return; }
@@ -349,7 +526,27 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
       }
       assessmentButton.disabled = true;
       assessmentButton.textContent = 'جار التصحيح والحفظ...';
-      const { data, error } = await db.rpc('submit_practice_attempt', { p_answers: payload, p_mode: 'practice' });
+      for (const timer of autosaveTimers.values()) clearTimeout(timer);
+      autosaveTimers.clear();
+      let data, error;
+      if (autosaveAvailable && stageAttemptId) {
+        for (const item of payload) {
+          const saved = await saveStageAnswer(item.question_id, item.response);
+          if (!saved) {
+            error = { message: 'تعذر تأكيد حفظ جميع الإجابات. حدّث المرحلة قبل التسليم.' };
+            break;
+          }
+        }
+        if (!error) {
+          const finalized = await db.rpc('finalize_learning_stage_attempt', { p_attempt_id: stageAttemptId });
+          data = finalized.data;
+          error = finalized.error;
+        }
+      } else {
+        const submitted = await db.rpc('submit_practice_attempt', { p_answers: payload, p_mode: 'practice' });
+        data = submitted.data;
+        error = submitted.error;
+      }
       if (error) {
         assessmentButton.disabled = false;
         assessmentButton.textContent = 'إرسال الإجابات وتصحيحها وحفظ المحاولة';
@@ -357,9 +554,35 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
         return;
       }
       stageResult = data;
+      stageAttemptId = '';
+      stageAutosaveMessage = 'اكتمل التسليم؛ أُغلقت المحاولة ولا يمكن تعديل إجاباتها.';
       const lesson = lessonsFor(selectedSubjectId).find(item => item.id === assessmentButton.dataset.learningSubmitAssessment);
-      if (lesson) { await loadStageAssessment(lesson); renderStage(coreSubjects().find(item => item.id === selectedSubjectId), lesson); }
+      const subject = coreSubjects().find(item => item.id === selectedSubjectId);
+      if (lesson && subject) renderStage(subject, lesson);
       toast(Number(data.score) >= 70 && Number(data.pending_review_count || 0) === 0 ? 'أحسنت! اجتزت اختبار المرحلة.' : 'حُفظت المحاولة. راجع التغذية الراجعة وحاول مجدداً.');
+      return;
+    }
+    const retryButton = event.target.closest('[data-learning-retry-assessment]');
+    if (retryButton) {
+      const lesson = lessonsFor(selectedSubjectId).find(item => item.id === retryButton.dataset.learningRetryAssessment);
+      if (!lesson || !stageQuestions.length) return;
+      retryButton.disabled = true;
+      const { data: attemptId, error } = await db.rpc('start_learning_stage_attempt', {
+        p_question_ids: stageQuestions.map(question => question.id), p_lesson_id: lesson.id
+      });
+      if (error || !attemptId) {
+        retryButton.disabled = false;
+        toast('تعذر بدء محاولة جديدة.');
+        return;
+      }
+      stageAttemptId = attemptId;
+      stageResult = null;
+      stageDraftAnswers = new Map();
+      stageAnswerVersions = new Map(stageQuestions.map(question => [question.id, 0]));
+      autosaveAvailable = true;
+      stageAutosaveMessage = 'بدأت محاولة جديدة؛ تُحفظ إجاباتك تلقائياً.';
+      const subject = coreSubjects().find(item => item.id === selectedSubjectId);
+      if (subject) renderStage(subject, lesson);
       return;
     }
     const completeButton = event.target.closest('[data-learning-complete]');
