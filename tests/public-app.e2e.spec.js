@@ -23,13 +23,14 @@ const lessons = Array.from({ length: 79 }, (_, index) => ({
   created_at: new Date(2026, 0, index + 1).toISOString()
 }));
 
-async function mockPublicSupabase(page) {
+async function mockPublicSupabase(page, overrides = {}) {
   await page.route('**/rest/v1/**', async route => {
     const path = new URL(route.request().url()).pathname;
     let body = [];
-    if (path.endsWith('/subjects')) body = subjects;
-    else if (path.endsWith('/lessons')) body = lessons;
-    else if (path.endsWith('/exam_papers') || path.endsWith('/announcements')) body = [];
+    if (path.endsWith('/subjects')) body = overrides.subjects || subjects;
+    else if (path.endsWith('/lessons')) body = overrides.lessons || lessons;
+    else if (path.endsWith('/exam_papers')) body = overrides.exam_papers || [];
+    else if (path.endsWith('/announcements')) body = overrides.announcements || [];
     else body = [];
     await route.fulfill({
       status: 200,
@@ -40,8 +41,8 @@ async function mockPublicSupabase(page) {
   });
 }
 
-async function loginAiTestStudent(page, userId, role = 'student') {
-  await mockPublicSupabase(page);
+async function loginAiTestStudent(page, userId, role = 'student', mockOverrides = {}) {
+  await mockPublicSupabase(page, mockOverrides);
   const user = { id: userId, aud: 'authenticated', role: 'authenticated', email: 'student@example.test', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: { username: 'student-test' }, created_at: new Date().toISOString() };
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -439,24 +440,19 @@ test('BEM archive exposes only platform-hosted PDF files, never external platfor
 });
 
 test('BEM PDF cards open the embedded viewer and offer optional downloads only for platform files', async ({ page }) => {
-  await mockPublicSupabase(page);
-  await page.route('**/rest/v1/exam_papers**', route => route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify([{
-      id: 'bem-2025-math',
-      title: 'امتحان الرياضيات 2025',
-      subject_id: subjects[1].id,
-      year: 2025,
-      exam_type: 'BEM',
-      image_paths: ['papers/bem/2025/math.pdf', 'https://external.example/paper.pdf'],
-      solution_paths: ['solutions/bem/2025/math.pdf'],
-      is_published: true,
-      is_official: true,
-      verification_status: 'verified',
-      duration_minutes: 120
-    }])
-  }));
+  await mockPublicSupabase(page, { exam_papers: [{
+    id: 'bem-2025-math',
+    title: 'امتحان الرياضيات 2025',
+    subject_id: subjects[1].id,
+    year: 2025,
+    exam_type: 'BEM',
+    image_paths: ['papers/bem/2025/math.pdf', 'https://external.example/paper.pdf'],
+    solution_paths: ['solutions/bem/2025/math.pdf'],
+    is_published: true,
+    is_official: true,
+    verification_status: 'verified',
+    duration_minutes: 120
+  }] });
   await page.route('**/files/exams/**', route => route.fulfill({status:404,contentType:'text/plain',body:'PDF unavailable'}));
   await page.goto('/exams');
   await expect(page.locator('#examList')).toContainText('امتحان الرياضيات 2025');
@@ -471,7 +467,7 @@ test('BEM PDF cards open the embedded viewer and offer optional downloads only f
 });
 
 test('verified BEM exam session saves, resumes and submits a digital answer sheet', async ({ page }) => {
-  await loginAiTestStudent(page, '51000000-0000-4000-8000-000000000901');
+  await loginAiTestStudent(page, '51000000-0000-4000-8000-000000000901', 'student', { exam_papers: [exam] });
   const exam = {
     id: 'bem-verified-2025-math',
     title: 'امتحان الرياضيات 2025',
@@ -489,9 +485,6 @@ test('verified BEM exam session saves, resumes and submits a digital answer shee
   const saved = [];
   let starts = 0;
   let submitted = false;
-  await page.route('**/rest/v1/exam_papers**', route => route.fulfill({
-    status: 200, contentType: 'application/json', body: JSON.stringify([exam])
-  }));
   await page.route('**/rest/v1/rpc/start_bem_exam_session', route => {
     starts += 1;
     return route.fulfill({
