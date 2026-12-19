@@ -28,6 +28,7 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
   const currentUser = () => getUser?.();
   const currentProfile = () => getProfile?.();
   const subjectName = (id) => (getSubjects?.() || []).find((subject) => subject.id === id)?.name || 'مادة غير محددة';
+  const difficultyLabel = (value) => ({1:'سهل',2:'متوسط',3:'متقدم'}[Number(value)] || 'غير محدد');
 
   function renderSubjectOptions() {
     const options = (getSubjects?.() || []).map((subject) =>
@@ -657,6 +658,34 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
     $('questionAuthorForm')?.querySelector('[name="prompt"]')?.focus();
   }
 
+  async function loadQuestionEditorLessons(subjectId, selectedLessonId = '') {
+    const target = $('questionEditLessonId');
+    if (!target) return;
+    target.disabled = true;
+    target.innerHTML = '<option value="">جار تحميل دروس المادة...</option>';
+    if (!subjectId) {
+      target.innerHTML = '<option value="">غير مرتبط بدرس</option>';
+      target.disabled = false;
+      return;
+    }
+    const { data, error } = await db.from('lessons')
+      .select('id,title,term')
+      .eq('subject_id', subjectId)
+      .eq('is_published', true)
+      .order('lesson_order', { ascending: true })
+      .limit(150);
+    if (error) {
+      target.innerHTML = '<option value="">تعذر تحميل الدروس</option>';
+      notify('تعذر تحميل دروس المادة: ' + error.message);
+      return;
+    }
+    target.innerHTML = '<option value="">غير مرتبط بدرس</option>' + (data || []).map(lesson =>
+      '<option value="' + escapeHtml(lesson.id) + '">' + escapeHtml(lesson.title) + ' · ' + escapeHtml(lesson.term || '') + '</option>'
+    ).join('');
+    target.value = selectedLessonId || '';
+    target.disabled = false;
+  }
+
   async function openQuestionEditor(questionId) {
     if (currentProfile()?.role !== 'super_admin') return notify('تحرير بنك الأسئلة متاح للمسؤول الأعلى فقط.');
     const button = $('questionReviewQueue')?.querySelector('[data-edit-question="' + questionId + '"]');
@@ -668,7 +697,7 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
       const key = data.answer_key;
       $('questionEditId').value = q.id;
       $('questionEditSubject').value = q.subject_id;
-      $('questionEditLessonId').value = q.lesson_id || '';
+      await loadQuestionEditorLessons(q.subject_id, q.lesson_id || '');
       $('questionEditPrompt').value = q.prompt || '';
       $('questionEditSkillCode').value = q.skill_code || '';
       $('questionEditSkillLabel').value = q.skill_label || '';
@@ -824,6 +853,7 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
   $('reviewCardAuthorForm')?.addEventListener('submit', createReviewCard);
   $('questionReviewQueue')?.addEventListener('click', reviewQuestion);
   $('questionEditForm')?.addEventListener('submit', saveQuestionEdit);
+  $('questionEditSubject')?.addEventListener('change', event => loadQuestionEditorLessons(event.target.value));
   $('closeQuestionEdit')?.addEventListener('click', closeQuestionEdit);
   $('cancelQuestionEdit')?.addEventListener('click', closeQuestionEdit);
   $('questionEditModal')?.addEventListener('click', event => { if (event.target === $('questionEditModal')) closeQuestionEdit(); });
