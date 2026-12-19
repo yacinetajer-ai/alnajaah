@@ -572,6 +572,45 @@ test('AI composer remains visible while only the message history scrolls on a ph
   expect(before.pageWidth).toBeLessThanOrEqual(390);
 });
 
+
+test('homepage and assistant layout remain usable from 320px through 430px', async ({ page }) => {
+  await mockPublicSupabase(page);
+  for (const width of [320, 360, 375, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    await expect(page.locator('#homeHub')).toBeVisible();
+    await expect(page.locator('#homeSubjectGrid .home-subject-card').first()).toBeVisible();
+    const homeWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(homeWidth).toBeLessThanOrEqual(width);
+
+    await page.goto('/assistant');
+    await expect(page.locator('#aiChatForm')).toBeVisible();
+    const layout = await page.evaluate(() => {
+      const messages = document.querySelector('#aiMessages');
+      const form = document.querySelector('#aiChatForm');
+      const question = document.querySelector('#aiQuestion');
+      const rect = form.getBoundingClientRect();
+      return {
+        pageWidth: document.documentElement.scrollWidth,
+        viewportWidth: document.documentElement.clientWidth,
+        messageOverflow: getComputedStyle(messages).overflowY,
+        messageHeight: messages.clientHeight,
+        composerBottom: rect.bottom,
+        textareaHeight: question.getBoundingClientRect().height,
+        mobileNavVisible: getComputedStyle(document.querySelector('.mobile-bottom-nav')).display !== 'none'
+      };
+    });
+    expect(layout.pageWidth).toBeLessThanOrEqual(layout.viewportWidth);
+    expect(layout.messageOverflow).toBe('auto');
+    expect(layout.messageHeight).toBeGreaterThanOrEqual(300);
+    expect(layout.composerBottom).toBeLessThanOrEqual(844);
+    expect(layout.textareaHeight).toBeGreaterThanOrEqual(100);
+    expect(layout.mobileNavVisible).toBeTruthy();
+    await expect(page.locator('#aiSendBtn')).toBeVisible();
+    await expect(page.locator('#aiAttachBtn')).toBeVisible();
+  }
+});
+
 test('model quota usage is located in model management, not statistics', async ({ page }) => {
   await loginAiTestStudent(page, '88888888-8888-4888-8888-888888888888', 'super_admin');
   await page.locator('#accountBtn').click();
