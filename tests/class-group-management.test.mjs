@@ -10,7 +10,9 @@ const [main, html, migration, studentGroupsMigration] = await Promise.all([
 ]);
 
 test('class-group creation is atomic and server-authorized', () => {
-  assert.match(main, /db\.rpc\('create_class_group'/);
+  assert.match(main, /db\.rpc\(rpcName,args\)/);
+  assert.match(main, /create_student_class_group/);
+  assert.match(main, /create_managed_class_group/);
   assert.doesNotMatch(main, /db\.from\('class_groups'\)\.insert\(/);
   assert.doesNotMatch(main, /db\.from\('class_group_members'\)\.insert\(/);
   assert.match(migration, /v_profile\.role NOT IN \('teacher','institution_admin','super_admin'\)/);
