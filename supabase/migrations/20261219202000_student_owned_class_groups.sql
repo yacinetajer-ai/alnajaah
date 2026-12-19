@@ -179,7 +179,7 @@ language sql
 stable
 security definer
 set search_path = pg_catalog, public, pg_temp
-as $$
+as $
   select public.can_manage_class_group(p_group_id)
     or exists (
       select 1 from public.class_group_members m
@@ -188,7 +188,29 @@ as $$
       where m.group_id=p_group_id and m.user_id=(select auth.uid())
         and m.group_role='assistant' and p.is_active=true and g.is_active=true
     );
-$$;
+$;
+
+-- Re-state read policies explicitly while all membership/ownership writes remain RPC-only.
+drop policy if exists class_groups_read_member on public.class_groups;
+create policy class_groups_read_member on public.class_groups
+  for select to authenticated
+  using (
+    public.is_class_group_member(id)
+    or (select public.is_super_admin())
+    or (
+      (select public.current_profile_role())='institution_admin'
+      and institution_id=(select public.current_institution_id())
+    )
+  );
+
+drop policy if exists class_group_members_read on public.class_group_members;
+create policy class_group_members_read on public.class_group_members
+  for select to authenticated
+  using (
+    user_id=(select auth.uid())
+    or public.is_class_group_member(group_id)
+    or public.can_manage_class_group(group_id)
+  );
 
 drop policy if exists class_group_invites_manager_read on public.class_group_invites;
 create policy class_group_invites_manager_read on public.class_group_invites
