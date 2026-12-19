@@ -61,15 +61,25 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
     completedIds = new Set();
     progressError = '';
     if (!user?.id) return;
-    const { data, error } = await db.from('lesson_progress')
-      .select('lesson_id,completed_at')
-      .eq('student_id', user.id);
+    // Completion is derived only from a server-submitted passing attempt.
+    // Never trust browser-writable legacy lesson_progress rows as proof.
+    const { data, error } = await db.from('practice_attempts')
+      .select('context,score,status,pending_review_count')
+      .eq('student_id', user.id)
+      .eq('mode', 'practice')
+      .eq('status', 'submitted')
+      .gte('score', 70)
+      .eq('pending_review_count', 0);
     if (error) {
-      progressError = 'تعذر تحميل تقدمك المحفوظ حالياً.';
-      console.warn('Learning path progress could not be loaded:', error);
+      progressError = 'تعذر التحقق من إنجازاتك؛ يلزم تحديث قاعدة البيانات لتفعيل سجل الاجتياز الآمن.';
+      console.warn('Verified learning progress could not be loaded:', error);
       return;
     }
-    completedIds = new Set((data || []).map(row => row.lesson_id));
+    completedIds = new Set((data || [])
+      .filter(row => row.status === 'submitted' && Number(row.score) >= 70 &&
+        Number(row.pending_review_count) === 0 && row.context?.kind === 'learning_stage' &&
+        typeof row.context.lesson_id === 'string')
+      .map(row => row.context.lesson_id));
   }
 
   async function loadLegacyStageResult(lesson, user) {
@@ -602,14 +612,17 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
       const lesson = lessonsFor(selectedSubjectId).find(item => item.id === completeButton.dataset.learningComplete);
       if (!lesson || !hasLessonContent(lesson) || !(Number(stageResult?.score) >= 70 && Number(stageResult?.pending_review_count || 0) === 0)) { toast('لا يمكن تسجيل اجتياز المرحلة قبل النجاح في اختبارها بنسبة 70% على الأقل.'); return; }
       completeButton.disabled = true;
-      const { error } = await db.from('lesson_progress').upsert(
-        { student_id: user.id, lesson_id: lesson.id },
-        { onConflict: 'student_id,lesson_id' }
-      );
-      if (error) {
+      const { data: completion, error } = await db.rpc('complete_learning_stage_lesson', {
+        p_lesson_id: lesson.id
+      });
+      if (error || !completion?.completed) {
         completeButton.disabled = false;
-        toast('تعذر حفظ التقدم. حاول مرة أخرى.');
-        console.error('Learning progress save failed:', error);
+        toast(error?.message?.includes('successful_stage_assessment_required')
+          ? 'يجب اجتياز اختبار هذه المرحلة بنجاح قبل تسجيل إتمامها.'
+          : error?.message?.includes('previous_learning_stage_incomplete')
+            ? 'أكمل المراحل السابقة أولاً قبل تسجيل إتمام هذه المرحلة.'
+            : 'تعذر اعتماد إتمام المرحلة بأمان. تحقق من تحديث قاعدة البيانات ثم أعد المحاولة.');
+        console.error('Verified learning completion failed:', error || completion);
         return;
       }
       completedIds.add(lesson.id);
