@@ -52,6 +52,48 @@ begin
     raise exception 'lesson_not_available' using errcode='42501';
   end if;
 
+  -- Mirror the client stage order on the server. A direct RPC caller cannot
+  -- start a later content-bearing lesson before completing every prior one.
+  -- Previously completed lessons remain reviewable.
+  if not exists (
+    select 1 from public.lesson_progress lp
+    where lp.student_id=v_uid and lp.lesson_id=v_lesson.id
+  ) and exists (
+    select 1
+    from public.lessons previous
+    where previous.subject_id=v_lesson.subject_id
+      and previous.is_published=true
+      and coalesce(nullif(btrim(previous.detailed_content),''),nullif(btrim(previous.content),'')) is not null
+      and (
+        (case coalesce(previous.term,'غير محدد')
+          when 'الفصل الأول' then 1 when 'الفصل الثاني' then 2
+          when 'الفصل الثالث' then 3 else 4 end)
+        <
+        (case coalesce(v_lesson.term,'غير محدد')
+          when 'الفصل الأول' then 1 when 'الفصل الثاني' then 2
+          when 'الفصل الثالث' then 3 else 4 end)
+        or (
+          coalesce(previous.term,'غير محدد')=coalesce(v_lesson.term,'غير محدد')
+          and (
+            previous.lesson_order < v_lesson.lesson_order
+            or (
+              previous.lesson_order=v_lesson.lesson_order
+              and (
+                previous.created_at < v_lesson.created_at
+                or (previous.created_at=v_lesson.created_at and previous.id < v_lesson.id)
+              )
+            )
+          )
+        )
+      )
+      and not exists (
+        select 1 from public.lesson_progress lp
+        where lp.student_id=v_uid and lp.lesson_id=previous.id
+      )
+  ) then
+    raise exception 'previous_learning_stage_incomplete' using errcode='42501';
+  end if;
+
   if coalesce(cardinality(p_question_ids),0)<1 or cardinality(p_question_ids)>50 then
     raise exception 'question_count_must_be_1_to_50';
   end if;
