@@ -202,7 +202,13 @@ html{scroll-behavior:smooth;scroll-padding-top:112px}body{background:var(--succe
       <label class="text-sm font-bold md:col-span-2">التفسير والحل النموذجي<textarea name="explanation" class="field mt-1" rows="3"></textarea></label>
       <button class="btn primary md:col-span-2" type="submit">حفظ السؤال كمسودة للمراجعة</button>
     </form>
-    <div class="border-t mt-5 pt-4"><h3 class="font-black">قائمة المراجعة والاعتماد</h3><div id="questionReviewQueue" class="grid md:grid-cols-2 gap-3 mt-3"><p class="text-sm muted">جار التحميل...</p></div></div>
+    <div class="border-t mt-5 pt-4">
+      <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-black">قائمة المراجعة والاعتماد</h3>
+        <div class="flex gap-2"><button id="approveSelectedQuestions" type="button" class="btn primary text-xs">اعتماد المحدد</button><button id="rejectSelectedQuestions" type="button" class="btn soft text-xs">رفض المحدد</button></div>
+      </div>
+      <p class="text-xs muted mt-1">يمكنك تحرير السؤال ومفتاحه وتفسيره قبل الاعتماد. لا يظهر مفتاح الإجابة للتلميذ.</p>
+      <div id="questionReviewQueue" class="grid md:grid-cols-2 gap-3 mt-3"><p class="text-sm muted">جار التحميل...</p></div>
+    </div>
     <div class="border-t mt-6 pt-5"><h3 class="font-black">إنشاء بطاقة مراجعة</h3>
       <form id="reviewCardAuthorForm" class="grid md:grid-cols-2 gap-3 mt-3">
         <label class="text-sm font-bold">المادة<select name="subject_id" id="reviewCardSubject" class="field mt-1" required><option value="">اختر المادة</option></select></label>
@@ -342,4 +348,24 @@ body.dark-theme .mobile-bottom-nav{background:#0d1b2dF2!important}
 
 @media(max-width:380px){.site-header .max-w-7xl{gap:6px!important;padding-inline:10px!important}.site-header .max-w-7xl>a{gap:7px!important}.site-header .max-w-7xl>a .hero{padding:8px!important}.site-header .max-w-7xl>a span:last-child b{font-size:15px!important}.site-header .max-w-7xl>a span:last-child small{display:none}.site-header #accountBtn{font-size:10px!important;padding:8px 7px!important;white-space:nowrap}.site-header #themeToggle{min-width:34px!important;min-height:34px!important}}
 </style>
+<div id="questionEditModal" class="fixed inset-0 z-[110] hidden bg-slate-950/70 p-2 md:p-6 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="questionEditTitle">
+  <div class="bg-white rounded-2xl max-w-3xl mx-auto my-5 p-5 md:p-7 text-slate-900">
+    <div class="flex justify-between items-center gap-3 border-b pb-3"><div><h2 id="questionEditTitle" class="font-black text-xl">تحرير سؤال للمراجعة</h2><p class="text-xs muted mt-1">تُحفظ التعديلات في المسودة ولا تنشر حتى الاعتماد.</p></div><button id="closeQuestionEdit" type="button" class="btn soft" aria-label="إغلاق">✕</button></div>
+    <form id="questionEditForm" class="grid md:grid-cols-2 gap-3 mt-4">
+      <input type="hidden" id="questionEditId" name="id">
+      <input type="hidden" id="questionEditSubjectId" name="subject_id">
+      <label class="text-sm font-bold md:col-span-2">نص السؤال<textarea id="questionEditPrompt" name="prompt" class="field mt-1" rows="3" required minlength="5" maxlength="6000"></textarea></label>
+      <label class="text-sm font-bold">رمز المهارة<input id="questionEditSkillCode" name="skill_code" class="field mt-1" required maxlength="100"></label>
+      <label class="text-sm font-bold">اسم المهارة<input id="questionEditSkillLabel" name="skill_label" class="field mt-1" required maxlength="180"></label>
+      <label class="text-sm font-bold">الدرس UUID (اختياري)<input id="questionEditLessonId" name="lesson_id" class="field mt-1"></label>
+      <label class="text-sm font-bold">الصعوبة<select id="questionEditDifficulty" name="difficulty" class="field mt-1"><option value="1">سهل</option><option value="2">متوسط</option><option value="3">متقدم</option></select></label>
+      <label class="text-sm font-bold">نوع السؤال<select id="questionEditType" name="question_type" class="field mt-1"><option value="multiple_choice">اختيار من متعدد</option><option value="true_false">صح أو خطأ</option><option value="short_answer">إجابة قصيرة</option><option value="essay">سؤال إنشائي</option></select></label>
+      <label class="text-sm font-bold">مصدر السؤال<input id="questionEditSource" name="source_label" class="field mt-1" required maxlength="300"></label>
+      <label class="text-sm font-bold md:col-span-2">الخيارات بصيغة JSON (للاختيار المتعدد)<textarea id="questionEditOptions" name="options" class="field mt-1" rows="3"></textarea></label>
+      <label class="text-sm font-bold md:col-span-2">الإجابة الصحيحة بصيغة JSON<textarea id="questionEditAnswer" name="correct_answer" class="field mt-1" rows="2" required></textarea></label>
+      <label class="text-sm font-bold md:col-span-2">التفسير والحل النموذجي<textarea id="questionEditExplanation" name="explanation" class="field mt-1" rows="3"></textarea></label>
+      <div class="md:col-span-2 flex flex-wrap justify-end gap-2 pt-2"><button id="cancelQuestionEdit" type="button" class="btn soft">إلغاء</button><button id="saveQuestionEdit" type="submit" class="btn primary">حفظ تعديلات المسودة</button></div>
+    </form>
+  </div>
+</div>
 <script type="module" src="/src/ai-presets.js"></script><script type="module" src="/src/main.js"></script></body></html>
