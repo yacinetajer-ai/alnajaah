@@ -146,7 +146,7 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
       ].join('\n\n');
       status.textContent = 'جار توليد الأسئلة عبر مزود النجاح الذكي...';
       const generated = await db.functions.invoke('ai-gateway', {
-        body: { operation: 'chat', max_tokens: 2600, messages: [{ role: 'system', content: system }, { role: 'user', content: userPrompt }] }
+        body: { operation: 'chat', purpose: 'practice_question_generation', question_count: count, max_tokens: 2600, messages: [{ role: 'system', content: system }, { role: 'user', content: userPrompt }] }
       });
       if (generated.error) throw new Error('تعذر الاتصال بمزود الذكاء الاصطناعي: ' + generated.error.message);
       const content = String(generated.data?.content || '').trim();
