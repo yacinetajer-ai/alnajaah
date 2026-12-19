@@ -451,7 +451,10 @@ test('BEM PDF cards open the embedded viewer and offer optional downloads only f
       exam_type: 'BEM',
       image_paths: ['papers/bem/2025/math.pdf', 'https://external.example/paper.pdf'],
       solution_paths: ['solutions/bem/2025/math.pdf'],
-      is_published: true
+      is_published: true,
+      is_official: true,
+      verification_status: 'verified',
+      duration_minutes: 120
     }])
   }));
   await page.route('**/files/exams/**', route => route.fulfill({status:404,contentType:'text/plain',body:'PDF unavailable'}));
@@ -467,6 +470,86 @@ test('BEM PDF cards open the embedded viewer and offer optional downloads only f
   await expect(page).toHaveURL(/\/exams$/);
 });
 
+test('verified BEM exam session saves, resumes and submits a digital answer sheet', async ({ page }) => {
+  await loginAiTestStudent(page, '51000000-0000-4000-8000-000000000901');
+  const exam = {
+    id: 'bem-verified-2025-math',
+    title: 'امتحان الرياضيات 2025',
+    subject_id: subjects[1].id,
+    year: 2025,
+    exam_type: 'BEM',
+    image_paths: ['papers/bem/2025/math.pdf'],
+    solution_paths: [],
+    is_published: true,
+    is_official: true,
+    verification_status: 'verified',
+    duration_minutes: null,
+    institution_id: null
+  };
+  const saved = [];
+  let starts = 0;
+  let submitted = false;
+  await page.route('**/rest/v1/exam_papers**', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify([exam])
+  }));
+  await page.route('**/rest/v1/rpc/start_bem_exam_session', route => {
+    starts += 1;
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({
+        session_id: 'bem-session-test-1', status: 'in_progress',
+        duration_seconds: null, started_at: new Date().toISOString(),
+        due_at: null, last_saved_at: new Date().toISOString(), resumed: starts > 1
+      })
+    });
+  });
+  await page.route('**/rest/v1/bem_exam_session_answers**', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify(saved)
+  }));
+  await page.route('**/rest/v1/rpc/save_bem_exam_session_answer', async route => {
+    const payload = route.request().postDataJSON();
+    let item = saved.find(x => x.question_ref === payload.p_question_ref);
+    if (!item) {
+      item = { question_ref: payload.p_question_ref, response: payload.p_response, answer_version: 0, saved_at: new Date().toISOString() };
+      saved.push(item);
+    } else if (item.answer_version !== payload.p_expected_version) {
+      return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'answer_version_conflict' }) });
+    } else {
+      item.response = payload.p_response;
+      item.answer_version += 1;
+      item.saved_at = new Date().toISOString();
+    }
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ session_id: payload.p_session_id, question_ref: item.question_ref, answer_version: item.answer_version, saved_at: item.saved_at })
+    });
+  });
+  await page.route('**/rest/v1/rpc/submit_bem_exam_session', async route => {
+    submitted = true;
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ session_id: 'bem-session-test-1', status: 'submitted', submitted_at: new Date().toISOString(), answers: saved.map(x => ({ question_ref: x.question_ref, response: x.response })), idempotent: false })
+    });
+  });
+  await page.goto('/exams');
+  await expect(page.locator('#examList')).toContainText('امتحان الرياضيات 2025');
+  await expect(page.locator('#examList [data-start-bem-session="bem-verified-2025-math"]')).toHaveCount(1);
+  await page.locator('#examList [data-start-bem-session="bem-verified-2025-math"]').click();
+  await expect(page.locator('#bemSimulatorModal')).toBeVisible();
+  await expect(page.locator('#bemSimulatorTimer')).toContainText('المدة غير محددة');
+  await page.locator('#bemSimulatorAnswers input[data-bem-question-ref]').first().fill('التمرين 1 - السؤال 1');
+  await page.locator('#bemSimulatorAnswers textarea[data-bem-response]').first().fill('الإجابة التجريبية للحفظ والاستعادة');
+  await expect.poll(() => saved.length).toBe(1);
+  await expect(page.locator('#bemSimulatorSaveStatus')).toContainText('حُفظت الإجابة تلقائياً');
+  await page.locator('#bemSimulatorClose').click();
+  await page.locator('#examList [data-start-bem-session="bem-verified-2025-math"]').click();
+  await expect(page.locator('#bemSimulatorModal')).toBeVisible();
+  await expect(page.locator('#bemSimulatorAnswers textarea[data-bem-response]').first()).toHaveValue('الإجابة التجريبية للحفظ والاستعادة');
+  await page.locator('#bemSimulatorSubmit').click();
+  await expect.poll(() => submitted).toBe(true);
+  await expect(page.locator('#bemSimulatorSessionState')).toContainText('تم تسليم المحاولة');
+  await expect(page.locator('#bemSimulatorAnswers textarea[data-bem-response]').first()).toBeDisabled();
+});
 test('assistant plus menu opens searchable lesson picker and keeps attachment inputs hidden by default', async ({ page }) => {
   await mockPublicSupabase(page);
   await page.goto('/assistant');
