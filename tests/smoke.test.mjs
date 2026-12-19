@@ -43,7 +43,7 @@ test('personal AI key permission is per student and model choice is explicit on 
 });
 
 test('class sections can be deactivated and reactivated without deleting records', async () => {
- assert.match(html,/id="deleteGroup"[^>]*>تعطيل القسم/);
+ assert.match(html,/id="deleteGroup"[^>]*>أرشفة القسم/);
  assert.match(app,/db\.rpc\('deactivate_class_group'/);
  assert.match(app,/db\.rpc\(reactivating\?'reactivate_class_group':'deactivate_class_group'/);
  assert.doesNotMatch(app,/db\.from\('class_groups'\)\.delete\(\)/);
