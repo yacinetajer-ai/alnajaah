@@ -188,7 +188,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
 
   document.addEventListener('click', event => {
     const subjectLink = event.target.closest('[data-learning-open-subject]');
-    if (!subjectLink || root.contains(subjectLink)) return;
+    if (event.defaultPrevented || !subjectLink || root.contains(subjectLink)) return;
     event.preventDefault();
     openSubject(subjectLink.dataset.learningOpenSubject);
   });
