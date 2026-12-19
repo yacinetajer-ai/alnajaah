@@ -115,4 +115,15 @@ The practice code is still on the draft feature branch and preview deployment. T
 | 4.0-RV-07 | Verify public versus tenant lesson indexing | TESTED | 78 global published + 6 tenant-private published | — | Six tenant-private lessons are correctly excluded from public SEO |
 | 4.0-RV-08 | Complete verified BEM PDF archive | BLOCKED | One pending unpublished record; zero published PDF pages | — | Source and rights are unverified; do not publish it |
 | 4.0-RV-09 | Live teacher assignment validation | BLOCKED | No active class groups found | — | Requires legitimate teacher/student membership data |
-| 4.0-RV-10 | Deploy current branch | IN_PROGRESS | First preview exposed corrupted HTML from an incomplete file transfer; correcting source before retry | — | No production deployment claimed |
+| 4.0-RV-10 | Deploy current branch | VERIFIED_IN_PRODUCTION | Vercel deployment dpl_5Na9TtwJFsB7zRDXq7HYAYJrtfrx READY; production HTTP/browser smoke passed | 71ae82dea62680bfad309a2a40092062879e7f2f | Production alias https://alnajaah-git.vercel.app |
+
+
+## Production verification — 2026-12-19
+
+- GitHub feature branch: feature/success-4-teacher-review; commit 71ae82dea62680bfad309a2a40092062879e7f2f.
+- Vercel preview: dpl_J1nxH9HYdVu8TG6XgHv9wMdbBCqa — READY.
+- Vercel production: dpl_5Na9TtwJFsB7zRDXq7HYAYJrtfrx — READY; alias https://alnajaah-git.vercel.app.
+- Production HTTP checks: /, /practice and /sitemap.xml returned 200.
+- Production browser check at 390x844: home loaded, AI composer and quick navigation present, practice route loaded, teacher-review panel exists but remains hidden for guest, zero page errors.
+- Full local verification: 76 unit tests passed; 34 Playwright E2E tests passed; production build and SEO verifier passed.
+- Remaining release blockers: verified BEM PDF files (currently zero published); live assigned teacher/student test data (no active class groups); live model-provider credentials and streaming/fallback check; cross-role RLS tests with separate live accounts; backup/restore drill.
