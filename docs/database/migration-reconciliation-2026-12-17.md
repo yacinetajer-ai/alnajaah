@@ -134,3 +134,39 @@
 - فُحص تاريخ GitHub للمسار `supabase/migrations` عبر سجل commits؛ لم تُستعد منه ملفات SQL تطابق الإصدارات الـ27 المفقودة. بقيت 4 ملفات محلية بأسماء موجودة في Supabase لكن بإصدارات مختلفة.
 - لم تُنشأ قاعدة فرعية للاختبار؛ عرض Supabase تكلفة فرع قدرها **0.01344 دولار لكل ساعة**. يلزم أخذ موافقة صريحة على هذه التكلفة قبل إنشاء الفرع. لم تُفرض أي تكلفة ولم يتغير المشروع.
 - إلى حين استعادة ملفات SQL أو إعداد baseline موثوق واختباره على بيئة منفصلة، يظل `db push` وreset وتعديل تاريخ الترحيلات محظوراً.
+
+
+## قائمة الترحيلات الـ27 التي لم تُستعد من GitHub
+جرى الاستعلام عن تاريخ commits لكل مسار بالاسم الكامل في المستودع، وكانت النتيجة صفر commits لكل ملف. كما لم يظهر أي ملف مطابق في شجرة أي فرع من الفروع الثمانية التي فُحصت.
+
+| الإصدار | اسم الترحيل |
+|---|---|
+| 20261206142903 | foundation_multitenant_platform |
+| 20261206142944 | owner_bootstrap_and_tenant_boundaries |
+| 20261206143004 | admin_profile_management_rpc |
+| 20261206143327 | security_function_privileges_and_indexes |
+| 20261206144602 | protect_root_super_admin_identity |
+| 20261206144721 | restrict_learning_asset_uploads |
+| 20261206145303 | class_groups_realtime_messaging |
+| 20261206145328 | harden_profile_self_service_permissions |
+| 20261206145530 | allow_scoped_admin_moderation_of_class_chats |
+| 20261206150001 | username_only_authentication_and_superadmin_bootstrap |
+| 20261206150026 | username_auth_rate_limiting |
+| 20261206150441 | profile_self_and_scoped_admin_read_access |
+| 20261206150636 | lock_down_profile_table_privileges |
+| 20261206150707 | revoke_anonymous_security_definer_execution |
+| 20261206150711 | grant_authenticated_role_helpers |
+| 20261207181824 | curriculum_terms_and_superadmin_lesson_deletion |
+| 20261207182328 | cascade_lesson_dependents_on_superadmin_delete |
+| 20261210203419 | ai_personal_keys_and_permissions |
+| 20261211190007 | enable_pg_net_for_secure_provider_validation |
+| 20261211190130 | add_admin_usage_metrics_and_ai_events |
+| 20261213205229 | ai_conversation_history |
+| 20261214103945 | secure_ai_history_admin_read_and_voice_notes |
+| 20261214104406 | align_admin_ai_metrics_and_restrict_metrics_rpc |
+| 20261214104834 | replace_generic_lesson_examples_with_subject_specific_tasks |
+| 20261214104850 | replace_generic_lesson_exercises_with_applied_practice |
+| 20261214104854 | disable_openrouter_provider_without_available_credits |
+| 20261217115852 | add_admin_managed_contact_channels |
+
+**القرار:** لم يُنشأ أي SQL تخميني لهذه الإصدارات. المصدر المطلوب للاستعادة هو نسخة احتياطية أصلية، سجل CI/نشر قديم يحوي ملفات SQL، أو تصدير schema موثوق مع بيانات migration metadata؛ ولا يكفي استخراج تعريفات الجداول الحالية لإعادة إنشاء ترتيب الترحيلات التاريخي.
