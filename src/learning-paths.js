@@ -157,6 +157,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
   async function render() {
     await loadProgress();
     const allSubjects = getSubjects() || [];
+    console.info('[learning-paths] render', JSON.stringify({ href: location.href, selectedSubjectId, allSubjects: allSubjects.map(item => ({ id: item.id, name: item.name })), coreSubjects: coreSubjects().length }));
     if (!allSubjects.length) {
       root.innerHTML = '<div class="card p-5">جار تحميل بيانات المواد والدروس...</div>';
       return;
@@ -253,6 +254,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
   });
 
   window.addEventListener('alnajaah:route', event => {
+    console.info('[learning-paths] route event', JSON.stringify({ detail: event.detail, href: location.href }));
     if (event.detail?.path !== '/learn') return;
     selectedSubjectId = new URLSearchParams(location.search).get('subject') || '';
     activeLessonId = new URLSearchParams(location.search).get('stage') || '';
