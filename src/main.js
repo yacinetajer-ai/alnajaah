@@ -133,7 +133,7 @@ function addBemExamAnswerRow(questionRef='',response='',version=0){
  status.className='text-[11px] muted';status.dataset.bemAnswerStatus='true';
  status.textContent=questionRef?'إجابة مستعادة — جاهزة للتعديل.':'لم تحفظ بعد.';
  refLabel.append(ref);answerLabel.append(answer);row.append(refLabel,answerLabel,status);host.append(row);
- if(questionRef){bemAnswerVersions.set(questionRef,Number(version||0));row.dataset.bemSavedRef=questionRef;if(Number(version)>0)ref.readOnly=true;}
+ if(questionRef){bemAnswerVersions.set(questionRef,Number(version||0));row.dataset.bemSavedRef=questionRef;ref.readOnly=true;}
  ref.addEventListener('input',()=>queueBemAnswerSave(row));
  answer.addEventListener('input',()=>queueBemAnswerSave(row));
  return row;
