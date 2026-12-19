@@ -97,3 +97,28 @@ test('stale AI provider health is displayed as historical rather than current', 
  assert.match(main,/نجح اختبار حديث/);
  assert.match(main,/آخر اختبار:/);
 });
+
+
+test('structured question generation is restricted to super-admin and limits each batch to five', async () => {
+  const gateway = await read('supabase/functions/ai-gateway/index.ts');
+  const practice = await read('src/practice-lab.js');
+  assert.match(gateway, /input\.purpose === "practice_question_generation"/);
+  assert.match(gateway, /questionGeneration && profile\.role !== "super_admin"/);
+  assert.match(gateway, /Number\(input\.question_count\)<1/);
+  assert.match(gateway, /Number\(input\.question_count\)>5/);
+  assert.match(gateway, /const systemPrompt = questionGeneration[\s\S]*?أعد مصفوفة JSON صالحة فقط/);
+  assert.match(practice, /purpose: 'practice_question_generation'/);
+  assert.match(practice, /question_count: count/);
+  assert.match(practice, /count = Math\.min\(5/);
+});
+
+test('AI-generated questions are validated, duplicate-checked and always saved as drafts for human review', async () => {
+  const practice = await read('src/practice-lab.js');
+  const gateway = await read('supabase/functions/ai-gateway/index.ts');
+  assert.match(practice, /questionSimilarity\(previous, normalized\) >= 0\.82/);
+  assert.match(practice, /answer_must_match_one_option|مفتاح إجابة أحد الأسئلة لا يطابق أي خيار/);
+  assert.match(practice, /db\.rpc\('admin_create_practice_question'/);
+  assert.match(practice, /تتطلب مراجعة بشرية/);
+  assert.match(practice, /لم يُنشر أي سؤال/);
+  assert.match(gateway, /توليد بنك الأسئلة متاح للمسؤول الأعلى فقط/);
+});
