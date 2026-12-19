@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../api/sitemap.js';
+import { readFile } from 'node:fs/promises';
 
 test('dynamic sitemap includes public subject and lesson pages and only internal PDF exam pages', async () => {
   const originalFetch = globalThis.fetch;
@@ -42,4 +43,12 @@ test('dynamic sitemap includes public subject and lesson pages and only internal
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+test('client-side route canonical URLs use the active production hostname', async () => {
+  const source = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.ok(source.includes("const SITE_ORIGIN='https://alnajaah-git.vercel.app'"));
+  assert.ok(source.includes('canonical.href=SITE_ORIGIN+path'));
+  assert.doesNotMatch(source, /https:\/\/alnajaah\.vercel\.app/);
 });
