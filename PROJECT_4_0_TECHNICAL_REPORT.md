@@ -291,10 +291,22 @@ The repository/CI baseline is green and the latest application-code release is d
 - The new review RPC is callable by authenticated users but performs its own role, assignment and score checks. The helper is callable by authenticated users and returns only a scoped boolean.
 
 ### Release blockers
-- Current preview build failed because the first GitHub API file transfer truncated long file content; a corrective source commit is being prepared.
+- The first preview attempt failed because the initial GitHub API transfer truncated long files. The repository content was restored from the verified base and the corrective commit 71ae82dea62680bfad309a2a40092062879e7f2f then built successfully.
 - Acquire, verify, rights-check, upload and test actual BEM PDFs; keep unverified records unpublished.
 - Validate the teacher queue with legitimate active class groups.
 - Test live AI provider streaming/fallback with configured credentials.
 - Test role isolation with separate live accounts and complete a backup/restore drill.
 
-No production deployment is claimed.
+Production deployment is verified: dpl_5Na9TtwJFsB7zRDXq7HYAYJrtfrx READY, alias https://alnajaah-git.vercel.app. Production /, /practice and /sitemap.xml returned HTTP 200; a 390x844 Chromium smoke test reported zero page errors, AI composer and navigation present, and teacher review panel hidden for guest. Full local suite: 76 unit tests and 34 E2E tests passed.
+
+
+## Production release evidence — 2026-12-19
+
+- Production deployment: dpl_5Na9TtwJFsB7zRDXq7HYAYJrtfrx, READY, target production, source commit 71ae82dea62680bfad309a2a40092062879e7f2f.
+- Production alias: https://alnajaah-git.vercel.app.
+- Preview deployment: dpl_J1nxH9HYdVu8TG6XgHv9wMdbBCqa, READY.
+- Smoke checks on production: /, /practice, /sitemap.xml all HTTP 200. Browser viewport 390x844: no page errors; home title correct; AI composer and quick navigation present; teacher-review panel exists and is hidden for unauthenticated guest.
+- Build reports 9 active subjects, 78 public lesson pages, 0 published BEM PDF pages, valid JSON-LD and robots output.
+- Local automated checks: 76 unit tests passed; 34 Playwright E2E tests passed; npm audit 0 vulnerabilities.
+
+This is an incremental production deployment, not a declaration that every Alnajaah 4.0 acceptance criterion is complete. Verified BEM PDF archive, real teacher/student assignment testing, live AI provider validation, full live RLS role tests and backup/restore verification remain open.
