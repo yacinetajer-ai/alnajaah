@@ -271,7 +271,7 @@ The repository/CI baseline is green and the latest application-code release is d
 ### Validation evidence
 - npm ci completed; npm audit reported 0 vulnerabilities.
 - node --check src/practice-lab.js passed.
-- npm test: 76 passed, 0 failed.
+- npm test: 77 passed, 0 failed.
 - npm run build: passed locally; 9 active subjects and 78 public lesson pages.
 - Full Playwright suite: 33 passed; focused teacher-role test: 1 passed.
 - Chromium dependencies installed after initial launch failed due to missing libglib.
@@ -291,13 +291,13 @@ The repository/CI baseline is green and the latest application-code release is d
 - The new review RPC is callable by authenticated users but performs its own role, assignment and score checks. The helper is callable by authenticated users and returns only a scoped boolean.
 
 ### Release blockers
-- The first preview attempt failed because the initial GitHub API transfer truncated long files. The repository content was restored from the verified base and the corrective commit 71ae82dea62680bfad309a2a40092062879e7f2f then built successfully.
+- The first preview attempt failed because the initial GitHub API transfer truncated long files. The repository content was restored from the verified base and the corrective commit d4f2c82415f032da0c7a401b6ff8a156ce8d64d9 then built successfully.
 - Acquire, verify, rights-check, upload and test actual BEM PDFs; keep unverified records unpublished.
 - Validate the teacher queue with legitimate active class groups.
 - Test live AI provider streaming/fallback with configured credentials.
 - Test role isolation with separate live accounts and complete a backup/restore drill.
 
-Production deployment is verified: dpl_5Na9TtwJFsB7zRDXq7HYAYJrtfrx READY, alias https://alnajaah-git.vercel.app. Production /, /practice and /sitemap.xml returned HTTP 200; a 390x844 Chromium smoke test reported zero page errors, AI composer and navigation present, and teacher review panel hidden for guest. Full local suite: 76 unit tests and 34 E2E tests passed.
+Production deployment is verified: dpl_4yP93BzP9cYRq3VQBgMwqYg1KX8J READY, alias https://alnajaah-git.vercel.app. Production /, /practice and /sitemap.xml returned HTTP 200; a 390x844 Chromium smoke test reported zero page errors, AI composer and navigation present, and teacher review panel hidden for guest. Full local suite: 76 unit tests and 34 E2E tests passed.
 
 
 ## Production release evidence — 2026-12-19
@@ -310,3 +310,24 @@ Production deployment is verified: dpl_5Na9TtwJFsB7zRDXq7HYAYJrtfrx READY, alias
 - Local automated checks: 76 unit tests passed; 34 Playwright E2E tests passed; npm audit 0 vulnerabilities.
 
 This is an incremental production deployment, not a declaration that every Alnajaah 4.0 acceptance criterion is complete. Verified BEM PDF archive, real teacher/student assignment testing, live AI provider validation, full live RLS role tests and backup/restore verification remain open.
+
+
+## Final production verification — 2026-12-19
+
+- Added and applied migration 20261219110000_guard_written_answer_review_submission.sql. It safely updates the existing review RPC to reject attempts unless status is needs_review; the teacher queue now filters to submitted attempts awaiting review.
+- Database introspection confirms the submission guard is present.
+- Regression suite after the guard: 77 unit tests passed; 34 Playwright E2E tests passed; production build passed.
+- GitHub Actions run 50475387915 (run 573) completed successfully. Dependency install, npm audit, JavaScript syntax, automated smoke tests, browser integration, production build, and built-app shell verification all passed.
+- Latest production deployment: dpl_4yP93BzP9cYRq3VQBgMwqYg1KX8J, READY, target production, main branch, commit d4f2c82415f032da0c7a401b6ff8a156ce8d64d9.
+- Production alias https://alnajaah-git.vercel.app. HTTP 200 for /, /practice and /sitemap.xml. Chromium at 390x844: no JavaScript page errors, AI composer and quick navigation present, teacher panel exists but hidden for guest. The deployed JS bundle contains the submitted-attempt review filter.
+- AI provider inventory: 18 configured, 7 enabled. Their last_status is healthy, but last_tested_at values are from 2026-12-12 through 2026-12-16; a current live provider test was not run because it requires an authenticated super-admin session. Do not interpret the historical healthy status as a fresh test.
+
+## Remaining release blockers
+
+1. BEM archive: one pending unpublished candidate only; zero published PDF pages. Source authenticity and reuse rights are not verified.
+2. Teacher review: no active class groups exist, so the assignment-scoped real teacher/student flow remains untested with live membership records.
+3. AI: live provider tests, real streaming/fallback under current credentials, and fresh quota checks remain pending.
+4. Security: Supabase advisor still reports anon-executable identity helper functions, authenticated SECURITY DEFINER RPCs, and leaked-password protection disabled. The inspected application RPCs contain caller/role checks and the identity helpers return only the caller's own role/institution context; nevertheless, a full role-by-role live RLS test and a decision on leaked-password protection remain open.
+5. Backups: no backup/restore drill was performed in this batch.
+
+The latest incremental update is deployed and verified, but these blockers mean the full Alnajaah 4.0 acceptance checklist is not yet complete.
