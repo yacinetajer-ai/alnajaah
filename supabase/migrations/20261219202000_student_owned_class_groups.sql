@@ -123,21 +123,6 @@ alter table public.class_group_join_requests enable row level security;
 alter table public.class_group_reports enable row level security;
 alter table public.class_group_activity_logs enable row level security;
 
-drop policy if exists class_group_invites_manager_read on public.class_group_invites;
-create policy class_group_invites_manager_read on public.class_group_invites
-  for select to authenticated using (public.can_manage_class_group(group_id));
-
-drop policy if exists class_group_join_requests_scoped_read on public.class_group_join_requests;
-create policy class_group_join_requests_scoped_read on public.class_group_join_requests
-  for select to authenticated using (user_id=(select auth.uid()) or public.can_assist_class_group(group_id));
-
-drop policy if exists class_group_reports_scoped_read on public.class_group_reports;
-create policy class_group_reports_scoped_read on public.class_group_reports
-  for select to authenticated using (reporter_id=(select auth.uid()) or public.can_assist_class_group(group_id));
-
-drop policy if exists class_group_activity_logs_manager_read on public.class_group_activity_logs;
-create policy class_group_activity_logs_manager_read on public.class_group_activity_logs
-  for select to authenticated using (public.can_manage_class_group(group_id));
 
 revoke all on public.class_group_invites, public.class_group_join_requests,
   public.class_group_reports, public.class_group_activity_logs from public, anon;
@@ -177,7 +162,7 @@ language sql
 stable
 security definer
 set search_path = pg_catalog, public, pg_temp
-as $$
+as $
   select public.can_manage_class_group(p_group_id)
     or exists (
       select 1 from public.class_group_members m
@@ -186,7 +171,23 @@ as $$
       where m.group_id=p_group_id and m.user_id=(select auth.uid())
         and m.group_role='assistant' and p.is_active=true and g.is_active=true
     );
-$$;
+$;
+
+drop policy if exists class_group_invites_manager_read on public.class_group_invites;
+create policy class_group_invites_manager_read on public.class_group_invites
+  for select to authenticated using (public.can_manage_class_group(group_id));
+
+drop policy if exists class_group_join_requests_scoped_read on public.class_group_join_requests;
+create policy class_group_join_requests_scoped_read on public.class_group_join_requests
+  for select to authenticated using (user_id=(select auth.uid()) or public.can_assist_class_group(group_id));
+
+drop policy if exists class_group_reports_scoped_read on public.class_group_reports;
+create policy class_group_reports_scoped_read on public.class_group_reports
+  for select to authenticated using (reporter_id=(select auth.uid()) or public.can_assist_class_group(group_id));
+
+drop policy if exists class_group_activity_logs_manager_read on public.class_group_activity_logs;
+create policy class_group_activity_logs_manager_read on public.class_group_activity_logs
+  for select to authenticated using (public.can_manage_class_group(group_id));
 
 create or replace function public.create_class_group(
   p_name text, p_subject_id uuid, p_academic_year text
