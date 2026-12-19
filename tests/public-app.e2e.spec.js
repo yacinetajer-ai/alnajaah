@@ -611,6 +611,23 @@ test('homepage and assistant layout remain usable from 320px through 430px', asy
   }
 });
 
+
+test('dark mode toggle is accessible and persists across app routes', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.goto('/');
+  const toggle = page.locator('#themeToggle');
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(page.locator('body')).toHaveClass(/dark-theme/);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => localStorage.getItem('alnajaah-theme'))).toBe('dark');
+  await page.goto('/assistant');
+  await expect(page.locator('body')).toHaveClass(/dark-theme/);
+  await page.locator('#themeToggle').click();
+  await expect(page.locator('body')).not.toHaveClass(/dark-theme/);
+  expect(await page.evaluate(() => localStorage.getItem('alnajaah-theme'))).toBe('light');
+});
+
 test('model quota usage is located in model management, not statistics', async ({ page }) => {
   await loginAiTestStudent(page, '88888888-8888-4888-8888-888888888888', 'super_admin');
   await page.locator('#accountBtn').click();
