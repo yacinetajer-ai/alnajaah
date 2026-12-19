@@ -108,6 +108,7 @@ async function loginAiTestStudent(page, userId, role = 'student') {
 test('homepage exposes unified navigation and destination pages load on demand', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('console', message => console.log('BROWSER CONSOLE', message.text()));
   await mockPublicSupabase(page);
   await page.goto('/');
   await expect(page.locator('.hero h1')).toContainText('طريقك إلى');
