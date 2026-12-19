@@ -75,8 +75,11 @@ test('4.2 shared navigation and learning route are separate from the lesson arch
 
 test('assistant supports a direct camera capture option without hiding the voice recorder on mobile', async () => {
   assert.match(html, /id="aiCameraAttachment"[^>]*capture="environment"/);
+  assert.match(html, /id="aiFrontCameraAttachment"[^>]*capture="user"/);
   assert.match(html, /data-ai-attach="camera"/);
   assert.match(app, /aiCameraAttachment/);
   assert.match(app, /action==='camera'/);
+  assert.match(app, /action==='camera-front'/);
+  assert.match(app, /aiFrontCameraAttachment/);
   assert.doesNotMatch(html, /#aiVoiceRecordBtn\{display:none\}/);
 });
