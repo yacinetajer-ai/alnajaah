@@ -52,3 +52,11 @@ test('client-side route canonical URLs use the active production hostname', asyn
   assert.ok(source.includes('canonical.href=SITE_ORIGIN+path'));
   assert.doesNotMatch(source, /https:\/\/alnajaah\.vercel\.app/);
 });
+
+
+test('lesson search retains matches found in detailed content', async () => {
+  const source = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(source, /x\.detailed_content/);
+  assert.match(source, /lessonSearch.*addEventListener\('input',renderLessonResults\)/s);
+  assert.doesNotMatch(source, /lessonSearch'\)\.oninput=/);
+});
