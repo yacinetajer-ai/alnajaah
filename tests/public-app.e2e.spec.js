@@ -540,7 +540,7 @@ test('verified BEM exam session saves, resumes and submits a digital answer shee
   await page.locator('#bemSimulatorAnswers input[data-bem-question-ref]').first().fill('التمرين 1 - السؤال 1');
   await page.locator('#bemSimulatorAnswers textarea[data-bem-response]').first().fill('الإجابة التجريبية للحفظ والاستعادة');
   await expect.poll(() => saved.length).toBe(1);
-  await expect(page.locator('#bemSimulatorSaveStatus')).toContainText('حُفظت الإجابة تلقائياً');
+  await expect(page.locator('#bemSimulatorSaveStatus')).toContainText('تم حفظ الإجابة تلقائياً');
   await page.locator('#bemSimulatorClose').click();
   await page.locator('#examList [data-start-bem-session="bem-verified-2025-math"]').click();
   await expect(page.locator('#bemSimulatorModal')).toBeVisible();
