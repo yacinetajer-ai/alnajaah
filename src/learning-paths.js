@@ -240,6 +240,13 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
     }
   });
 
+  window.addEventListener('alnajaah:public-data-ready', () => {
+    render().catch(error => { console.error(error); root.textContent = 'تعذر تحميل المسارات التعليمية.'; });
+  });
+  window.addEventListener('alnajaah:account-ready', () => {
+    render().catch(error => { console.error(error); root.textContent = 'تعذر تحميل تقدمك المحفوظ.'; });
+  });
+
   window.addEventListener('alnajaah:route', event => {
     if (event.detail?.path !== '/learn') return;
     selectedSubjectId = new URLSearchParams(location.search).get('subject') || '';
