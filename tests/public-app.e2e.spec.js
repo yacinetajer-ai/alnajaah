@@ -15,25 +15,639 @@ const lessons = Array.from({ length: 79 }, (_, index) => ({
   term: ['Ø§Ù„ÙØµÙ„ Ø§Ù„Ø£ÙˆÙ„', 'Ø§Ù„ÙØµÙ„ Ø§Ù„Ø«Ø§Ù†ÙŠ', 'Ø§Ù„ÙØµÙ„ Ø§Ù„Ø«Ø§Ù„Ø«'][Math.floor(index / 27)] || 'Ø§Ù„ÙØµÙ„ Ø§Ù„Ø«Ø§Ù„Ø«',
   lesson_order: index + 1,
   content: 'Ù…Ù„Ø®Øµ ØªØ¹Ù„ÙŠÙ…ÙŠ Ù„Ù„Ø¯Ø±Ø³ ' + (index + 1),
-  detailed_content: index === 0 ? 'Ø§Ù„ØªÙˆÙƒÙŠØ¯ Ø§Ù„Ù„ÙØ¸ÙŠ ÙˆØ§Ù„ØªÙˆÙƒÙŠØ¯ Ø§Ù„Ù…Ø¹Ù†ÙˆÙŠ. Ø§Ù„ØªÙˆÙƒÙŠØ¯ Ø§Ù„Ù„ÙØ¸ÙŠ Ù‡Ùˆ Ø¥Ø¹Ø§Ø¯Ø© Ø§Ù„Ù„ÙØ¸ Ù†ÙØ³Ù‡ Ù„ØªÙ‚ÙˆÙŠØ© Ø§Ù„Ù…Ø¹Ù†Ù‰. ÙˆÙŠÙƒÙˆÙ† Ø§Ù„Ù…Ø¹Ù†ÙˆÙŠ Ø¨Ø£Ù„ÙØ§Ø¸ Ù…Ø®ØµÙˆØµØ© Ù…Ø«Ù„ Ù†ÙØ³ ÙˆØ¹ÙŠÙ† ÙˆÙƒÙ„ ÙˆØ¬Ù…Ù¶»§q«^uÍ½¹•Ñ…¥±5½‘…°œ¤¤¹Ñ½	•Y¥Í¥‰±” ¤ì(€…Ý…¥Ð•áÁ•Ð¡Á…”¹±½…Ñ½È œ±•ÍÍ½¹•Ñ…¥±	½‘äœ¤¤¹Ñ½½¹Ñ…¥¹Q•áÐ ŸbŸfb«f#ff+b¼ƒbŸfffbãf(œ¤ì(€…Ý…¥Ð•áÁ•Ð¡Á…”¹±½…Ñ½È œ±•ÍÍ½¹•Ñ…¥±á…µÁ±•Ì…ÉÑ¥±”œ¤¤¹Ñ½!…Ù•½Õ¹Ð Ä¤ì(€…Ý…¥Ð•áÁ•Ð¡Á…”¹±½…Ñ½È œ±•ÍÍ½¹•Ñ…¥±á•É¥Í•Ì…ÉÑ¥±”œ¤¤¹Ñ½!…Ù•½Õ¹Ð Ä¤ì(€…Ý…¥Ð•áÁ•Ð¡Á…”¤¹Ñ½!…Ù•UI0 ½±•ÍÍ½¸ô¼¤ì(€…Ý…¥ÐÁ…”¹±½…Ñ½È œ±½Í•1•ÍÍ½¹•Ñ…¥°œ¤¹±¥¬ ¤ì(€…Ý…¥Ð•áÁ•Ð¡Á…”¹±½…Ñ½È œ±•ÍÍ½¹•Ñ…¥±5½‘…°œ¤¤¹Ñ½	•!¥‘‘•¸ ¤ì(€…Ý…¥ÐÁ…”¹±½…Ñ½È œ±•ÍÍ½¹M•…É œ¤¹™¥±° ŸbŸfb¿bŸfb¤ƒbŸfb»bßf+b¤œ¤ì(€…Ý…¥Ð•áÁ•Ð¡Á…”¹±½…Ñ½È œ±•ÍÍ½¹1¥ÍÐ…ÉÑ¥±”œ¤¤¹Ñ½!…Ù•½Õ¹Ð Ä¤ì)ô¤ì(()Ñ•ÍÐ 	4…É¡¥Ù”•áÁ½Í•Ì½¹±äÁ±…Ñ™½É´µ¡½ÍÑ•A™¥±•Ì°¹•Ù•È•áÑ•É¹…°Á±…Ñ™½É´±¥¹­Ìœ°…Íå¹Œ€¡ìÁ…”ô¤€ôøì(€½¹ÍÐÁ…•ÉÉ½ÉÌ€ômtì(€Á…”¹½¸ Á…••ÉÉ½Èœ°•ÉÉ½È€ôøÁ…•ÉÉ½ÉÌ¹ÁÕÍ ¡•ÉÉ½È¹µ•ÍÍ…”¤¤ì(€…Ý…¥Ðµ½­AÕ‰±¥MÕÁ…‰…Í”¡Á…”¤ì(€…Ý…¥ÐÁ…”¹½Ñ¼ œ½•á…µÌœ¤ì(€…Ý…¥Ð•áÁ•Ð¡Á…”¹±½…Ñ½È œ•á…µ1¥ÍÐœ¤¤¹Ñ½½¹Ñ…¥¹Q•áÐ Ÿfbœƒb«f#b³b¼ƒff#bŸbÛf+bäƒbÓfbŸb¿b¤ƒbŸfb«bçff+fƒbŸffb«f#bÏbÜƒb£b×f+bëb¤Aœ¤ì(€…Ý…¥Ð•áÁ•Ð¡Á…”¹±½…Ñ½È µ•Ñ…m¹…µ”ô‰É½‰½ÑÌ‰tœ¤¤¹Ñ½!…Ù•ÑÑÉ¥‰ÕÑ” ½¹Ñ•¹Ðœ°¹½¥¹‘•à±¹½™½±±½Üœ¤ì(€…Ý…¥Ð•áÁ•Ð¡Á…”¹±½…Ñ½È œ•á…µÌ…m¡É•™xô‰¡ÑÑÀ‰tœ¤¤¹Ñ½!…Ù•½Õ¹Ð À¤ì(€…Ý…¥Ð•áÁ•Ð¡Á…”¹±½…Ñ½È œ•á…µÉ¡¥Ù•1¥ÍÐœ¤¤¹Ñ½!…Ù•½Õ¹Ð À¤ì(€…Ý…¥Ð•áÁ•Ð¡Á…”¹±½…Ñ½È œ…¥QÕÑ½Èœ¤¤¹Ñ½	•!¥‘‘•¸ ¤ì(€…Ý…¥Ð•áÁ•Ð¡Á…”¹±½…Ñ½È œ…¥A•ÉÍ½¹…±A…¹•°œ¤¤¹Ñ½	•!¥‘‘•¸ ¤ì(€…Ý…¥Ð•áÁ•Ð¡Á…”¹±½…Ñ½È œ…½Õ¹ÑÑ¥½¹	Ñ¸œ¤¤¹Ñ½	•!¥‘‘•¸ ¤ì(€•áÁ•Ð¡Á…•ÉÉ½ÉÌ¤¹Ñ½ÅÕ…°¡mt¤ì)ô¤ì()Ñ•ÍÐ 	4A…É‘Ì½Á•¸Ñ¡”•µ‰•‘‘•Ù¥•Ý–ÚîÆ­yÖæÖRr’æf–ÆÂ‚wVæ¶æ÷vâ×W6W"r“°¢v—BvRæÆö6F÷"‚r777v÷&Br’æf–ÆÂ‚v–æ6÷'&V7B×FW7B×77v÷&Br“°¢v—BvRæÆö6F÷"‚r6WF…7V&Ö—Br’æ6Æ–6²‚“°¢v—BW‡V7B‡vRæÆö6F÷"‚r6WF„ÖW76vRr’’çFô6öçF–åFW‡B‚}‹­˜­‹‹]ŠÝ˜­ŠÝŠ’âr“°¢v—BW‡V7B‡vRæÆö6F÷"‚r6WF…7V&Ö—Br’’çFô&TVæ&ÆVB‚“°¢v—BW‡V7B‡vRæÆö6F÷"‚r6WF„ÖöFÂr’’çFô&Uf—6–&ÆR‚“°§Ò“°  §FW7B‚t’GWF÷"F—7Æ—2F†R7V&Ö—GFVBVW7F–öâæB&WGW&æVBç7vW"ÂæBW‡÷6W26÷’öVF—B7F–öç2rÂ7–æ2‡²vRÒ’Óâ°¢6öç7BvTW'&÷'2ÒµÓ²vRæöâ‚wvVW'&÷"rÂW'&÷"ÓâvTW'&÷'2çW6‚†W'&÷"æÖW76vR’“°¢v—BÆöv–ä•FW7E7GVFVçB‡vRÂs33333332Ó3332ÓC332Óƒ332Ó333333333332r“°¢v—BvRæWfÇVFR‚‚’Óâö&¦V7BæFVf–æU&÷W'G’†æf–vF÷"Âv6Æ—&ö&BrÂ²6öæf–wW&&ÆS¢G'VRÂfÇVS¢²w&—FUFW‡C¢7–æ2fÇVRÓâ²v–æF÷råõö6÷–VEFW‡BÒfÇVS²ÒÒÒ’“°¢v—BvRç&÷WFR‚r¢¢ögVæ7F–öç2÷cö’ÖvFWv’rÂ7–æ2&÷WFRÓâ°¢v—B&÷WFRægVÆf–ÆÂ‡²7FGW3¢#Â6öçFVçEG—S¢vÆ–6F–öâö§6öârÂ†VFW'3¢²t66W72Ô6öçG&öÂÔÆÆ÷rÔ÷&–v–âs¢r¢rÂt66W72Ô6öçG&öÂÔÆÆ÷rÔ†VFW'2s¢vWF†÷&—¦F–öâÂ–¶W’Â‚Ö6Æ–VçBÖ–æfòÂ6öçFVçB×G—RrÂt66W72Ô6öçG&öÂÔÆÆ÷rÔÖWF†öG2s¢uõ5BÂõD”ôå2rÒÂ&öG“¢¥4ôâç7G&–æv–g’‡²ö³¢G'VRÂ6öçFVçC¢}˜}‹˜rŠ]ŠÍŠ}ŠŠ’Š}ŠíŠ­ŠŠ}‹˜­Š’‹Š}˜}‹Š’˜˜¢Š}˜M˜]ŠÝŠ}ŠýŠ½Š’ârÒ’Ò“°¢Ò“°¢v—BvRæÆö6F÷"‚r6”6†Df÷&Òr’æWfÇVFR†f÷&ÒÓâf÷&ÒæFDWfVçDÆ—7FVæW"‚w7V&Ö—BrÂ‚’Óâ²v–æF÷råõö•7V&Ö—E6VVâÒG'VS²Ò’“°¢v—BvRæÆö6F÷"‚r6•VW7F–öâr’æf–ÆÂ‚}Š}‹M‹ŠÒ˜M˜¢˜-Š}‹ŠýŠ’˜˜¢Š}˜M‹˜­Š}‹m˜­Š}Š¢r“°¢v—BvRæÆö6F÷"‚r6•6VæKkºwµç[ØØ]ÜŠ	ÈÙ^[S\ÝÜ›ÛOH˜[\—IÊJKÐÛÛZ[•^
-	ö*¶.v,6,H6*¶+vavb¶a6)öa6)öav*¶+v)öa¶)ö*‰ÊNÂˆ]ØZ]^XÝ
-YÙK›ØØ]ÜŠ	ÈÙ^[S\Ý	ÊJKÐÛÛZ[•^
-	ö*¶.v,6,H6*¶+vavb¶a6)öa6)öav*¶+v)öa¶)ö*‰ÊNÂˆ]ØZ]^XÝ
-YÙK›ØØ]ÜŠ	ÈÙ^[\ÈVÚ™Y—Hš—IÊJKÒ]™PÛÝ[
-
-NÂŸJNÂ‚\Ý
-	ÐRHÛÛ\ÜÙ\ˆ™[XZ[œÈš\ÚX›HÚ[HÛ›HHY\ÜØYÙH\ÝÜžHØÜ›ÛÈÛˆHÛ™IË\Þ[˜È
-ÈYÙHJHOˆÂˆ]ØZ]YÙKœÙ]šY]ÜÜÚ^™JÈÚYˆÎLZYÚˆJNÂˆ]ØZ][ØÚÔX›XÔÝ\X˜\ÙJYÙJNÂˆ]ØZ]YÙK™ÛÝÊ	ËØ\ÜÚ\Ý[	ÊNÂˆ]ØZ]^XÝ
-YÙK›ØØ]ÜŠ	ÈØZPÚ]›Ü›IÊJKÐ™Uš\ÚX›J
-NÂˆÛÛœÝ™Y›Ü™HH]ØZ]YÙK™]˜[X]J
+  detailed_content: index === 0 ? 'Ø§Ù„ØªÙˆÙƒÙŠØ¯ Ø§Ù„Ù„ÙØ¸ÙŠ ÙˆØ§Ù„ØªÙˆÙƒÙŠØ¯ Ø§Ù„Ù…Ø¹Ù†ÙˆÙŠ. Ø§Ù„ØªÙˆÙƒÙŠØ¯ Ø§Ù„Ù„ÙØ¸ÙŠ Ù‡Ùˆ Ø¥Ø¹Ø§Ø¯Ø© Ø§Ù„Ù„ÙØ¸ Ù†ÙØ³Ù‡ Ù„ØªÙ‚ÙˆÙŠØ© Ø§Ù„Ù…Ø¹Ù†Ù‰. ÙˆÙŠÙƒÙˆÙ† Ø§Ù„Ù…Ø¹Ù†ÙˆÙŠ Ø¨Ø£Ù„ÙØ§Ø¸ Ù…Ø®ØµÙˆØµØ© Ù…Ø«Ù„ Ù†ÙØ³ ÙˆØ¹ÙŠÙ† ÙˆÙƒÙ„ ÙˆØ¬Ù…ÙŠØ¹ØŒ ÙˆÙŠØªØ¨Ø¹ Ø§Ù„ØªÙˆÙƒÙŠØ¯ Ø§Ù„Ù…Ø¤ÙƒØ¯ ÙÙŠ Ø§Ù„Ø¥Ø¹Ø±Ø§Ø¨. Ù†Ø­Ø¯Ø¯ Ø§Ù„Ù…Ø¤ÙƒØ¯ Ø«Ù… Ù†ÙˆØ¹ Ø§Ù„ØªÙˆÙƒÙŠØ¯ ÙˆØ¹Ù„Ø§Ù…Ø© Ø¥Ø¹Ø±Ø§Ø¨Ù‡ ÙˆÙ†Ø¹Ù„Ù„ Ø°Ù„Ùƒ.' : 'Ø´Ø±Ø­ ØªØ¬Ø±ÙŠØ¨ÙŠ Ù…ÙØµÙ„ ÙŠØªÙ†Ø§ÙˆÙ„ Ø§Ù„Ù…ÙØ§Ù‡ÙŠÙ… Ø§Ù„Ø£Ø³Ø§Ø³ÙŠØ© ÙˆØªØ¹Ø±ÙŠÙØ§ØªÙ‡Ø§ØŒ ÙˆÙŠØ¨ÙŠÙ† Ø§Ù„Ù‚ÙˆØ§Ø¹Ø¯ ÙˆØ§Ù„Ø®Ø·ÙˆØ§Øª Ø§Ù„Ø¹Ù…Ù„ÙŠØ© ÙˆØ£Ø³Ø¨Ø§Ø¨ Ø§Ø³ØªØ¹Ù…Ø§Ù„Ù‡Ø§ØŒ Ù…Ø¹ Ø±Ø¨Ø·Ù‡Ø§ Ø¨ØªØ·Ø¨ÙŠÙ‚ ÙˆØ§Ù‚Ø¹ÙŠ ÙŠØ³Ø§Ø¹Ø¯ Ø§Ù„ØªÙ„Ù…ÙŠØ° Ø¹Ù„Ù‰ Ø§Ù„ÙÙ‡Ù… ÙˆØ§Ù„Ù…Ø±Ø§Ø¬Ø¹Ø© ÙˆØ§Ù„Ø§Ø³ØªØ¹Ø¯Ø§Ø¯ Ù„Ù„ØªÙ…Ø§Ø±ÙŠÙ†.',
+  examples: [{ title: 'Ù…Ø«Ø§Ù„ Ù…Ø­Ù„ÙˆÙ„', prompt: 'Ø§Ø³ØªØ®Ø±Ø¬ Ø§Ù„Ø¹Ù†ØµØ± Ø§Ù„Ù…Ø·Ù„ÙˆØ¨ Ù…Ù† Ø§Ù„Ø¬Ù…Ù„Ø©.', solution: 'Ù†Ø­Ø¯Ø¯ Ø§Ù„Ø¹Ù†ØµØ± Ø«Ù… Ù†Ø¹Ù„Ù„ Ø§Ù„Ø¥Ø¬Ø§Ø¨Ø©.' }],
+  exercises: [{ prompt: 'ØªØ¯Ø±Ø¨ Ø¹Ù„Ù‰ ØªØ·Ø¨ÙŠÙ‚ Ø§Ù„Ù‚Ø§Ø¹Ø¯Ø©.', solution: 'Ø§Ù„ØªØµØ­ÙŠØ­ Ø§Ù„Ù†Ù…ÙˆØ°Ø¬ÙŠ Ù…ØªØ§Ø­.' }],
+  youtube_url: null,
+  is_published: true,
+  created_at: new Date(2026, 0, index + 1).toISOString()
+}));
 
-HOˆÂˆÛÛœÝY\ÜØYÙ\ÈHØÝ[Y[œ]Y\žTÙ[XÝÜŠ	ÈØZSY\ÜØYÙ\ÉÊNÂˆY\ÜØYÙ\Ëš[›™\’SH\œ˜^K™œ›ÛJÈ[™ÝˆÍHK
-ËJHOˆ	Ï¶,v,ö)öa6*H6)ö+¶*¶*6)ö,H6-öb6b¶a6*H6,v`¶aH	È
-ÈH
-È	È6a6`¶b¶)ö,È6av,ö)ö+v*H6)öa6av+v)ö+ö*ö*KÜ‰ÊKš›Ú[Š	ÉÊNÂˆY\ÜØYÙ\ËœØÜ›ÛÜHÂˆÛÛœÝ›Ü›HHØÝ[Y[œ]Y\žTÙ[XÝÜŠ	ÈØZPÚ]›Ü›IÊK™Ù]›Ý[™[™ÐÛY[™XÝ
+async function mockPublicSupabase(page) {
+  await page.route('**/rest/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    let body = [];
+    if (path.endsWith('/subjects')) body = subjects;
+    else if (path.endsWith('/lessons')) body = lessons;
+    else if (path.endsWith('/exam_papers') || path.endsWith('/announcements')) body = [];
+    else body = [];
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' },
+      body: JSON.stringify(body)
+    });
+  });
+}
 
-NÂˆ™]\›ˆÈÜˆ›Ü›KÜ›ÝÛNˆ›Ü›K˜›ÝÛKšY]ÜÜˆ[›™\’ZYÚY\ÜØYÙSÝ™\™›ÝÎˆÙ]ÛÛ\]YÝ[JY\ÜØYÙ\ÊK›Ý™\™›ÝÖKY\ÜØYÙRZYÚˆY\ÜØYÙ\Ë˜ÛY[ZYÚY\ÜØYÙTØÜ›ÛˆY\ÜØYÙ\ËœØÜ›ÛZYÚYÙUÚYˆØÝ[Y[™ØÝ[Y[[[Y[œØÜ›ÛÚYNÂˆJNÂˆ]ØZ]YÙK›ØØ]ÜŠ	ÈØZSY\ÜØYÙ\ÉÊK™]˜[X]J[OˆÈ[œØÜ›ÛÜH[œØÜ›ÛZYÚÈJNÂˆÛÛœÝY\ˆH]ØZ]YÙK™]˜[X]J
+async function loginAiTestStudent(page, userId, role = 'student') {
+  await mockPublicSupabase(page);
+  const user = { id: userId, aud: 'authenticated', role: 'authenticated', email: 'student@example.test', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: { username: 'student-test' }, created_at: new Date().toISOString() };
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const accessToken = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, aud: 'authenticated', role: 'authenticated', exp })}.test-signature`;
+  await page.route('**/functions/v1/username-login', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ role, session: { access_token: accessToken, refresh_token: 'test-refresh-token', token_type: 'bearer', expires_in: 3600, expires_at: exp, user } }) }));
+  await page.route('**/rest/v1/profiles**', route => { const row = { id: user.id, username: 'student-test', full_name: role === 'super_admin' ? 'Ù…Ø³Ø¤ÙˆÙ„ Ø£Ø¹Ù„Ù‰ ØªØ¬Ø±ÙŠØ¨ÙŠ' : 'ØªÙ„Ù…ÙŠØ° ØªØ¬Ø±ÙŠØ¨ÙŠ', role, is_active: true, can_use_personal_ai_key: false }; const single = (route.request().headers()['accept'] || '').includes('application/vnd.pgrst.object+json'); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(single ? row : [row]) }); });
+  const aiConversations = [], aiMessages = [];
+  await page.route('**/rest/v1/ai_conversations**', async route => {
+    const request = route.request(), method = request.method(), url = new URL(request.url());
+    if (method === 'GET') { const rows = aiConversations.filter(x => url.searchParams.get('user_id') ? x.user_id === url.searchParams.get('user_id').replace('eq.','') : true).filter(x => url.searchParams.get('id') ? x.id === url.searchParams.get('id').replace('eq.','') : true).sort((a,b) => b.updated_at.localeCompare(a.updated_at)); const single = (request.headers()['accept'] || '').includes('application/vnd.pgrst.object+json'); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(single ? rows[0] || {} : rows) }); }
+    if (method === 'POST') {
+      const body = request.postDataJSON(), row = { id: 'conversation-' + (aiConversations.length + 1), user_id: body.user_id, title: body.title, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+      aiConversations.push(row);
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(row) });
+    }
+    if (method === 'PATCH') {
+      const id = url.searchParams.get('id')?.replace('eq.',''), body = request.postDataJSON(), row = aiConversations.find(x => x.id === id);
+      if (row) Object.assign(row, body);
+      return route.fulfill({ status: 204, body: '' });
+    }
+    if (method === 'DELETE') {
+      const id = url.searchParams.get('id')?.replace('eq.','');
+      const index = aiConversations.findIndex(x => x.id === id);
+      if (index >= 0) aiConversations.splice(index,1);
+      for (let i=aiMessages.length-1;i>=0;i--) if (aiMessages[i].conversation_id === id) aiMessages.splice(i,1);
+      return route.fulfill({ status: 204, body: '' });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
+  await page.route('**/rest/v1/ai_conversation_messages**', async route => {
+    const request = route.request(), method = request.method(), url = new URL(request.url());
+    if (method === 'GET') {
+      const id = url.searchParams.get('conversation_id')?.replace('eq.','');
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(aiMessages.filter(x => x.conversation_id === id).sort((a,b) => a.created_at.localeCompare(b.created_at))) });
+    }
+    if (method === 'POST') {
+      const body = request.postDataJSON();
+      for (const item of Array.isArray(body) ? body : [body]) aiMessages.push({ ...item, id: 'message-' + (aiMessages.length + 1), created_at: new Date().toISOString() });
+      return route.fulfill({ status: 201, contentType: 'application/json', body: '[]' });
+    }
+    if (method === 'DELETE') {
+      const id = url.searchParams.get('conversation_id')?.replace('eq.','');
+      for (let i=aiMessages.length-1;i>=0;i--) if (aiMessages[i].conversation_id === id) aiMessages.splice(i,1);
+      return route.fulfill({ status: 204, body: '' });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
+  await page.route('**/functions/v1/ai-gateway', async route => {
+    const payload = route.request().postDataJSON() || {};
+    if (payload.operation === 'list') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, providers: [] }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, content: 'Ø¥Ø¬Ø§Ø¨Ø© Ø§ÙØªØ±Ø§Ø¶ÙŠØ© Ù„Ù„Ø§Ø®ØªØ¨Ø§Ø±.' }) });
+  });
+  await page.route('**/auth/v1/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user }) }));
+  await page.goto('/');
+  await page.locator('#accountBtn').click();
+  await page.locator('#username').fill('student-test');
+  await page.locator('#password').fill('correct-test-password');
+  await page.locator('#authSubmit').click();
+  await expect(page.locator('#authModal')).toBeHidden({ timeout: 12000 });
+  await expect(page.locator('#accountBtn')).toContainText(role === 'super_admin' ? 'Ù…Ø³Ø¤ÙˆÙ„ Ø£Ø¹Ù„Ù‰ ØªØ¬Ø±ÙŠØ¨ÙŠ' : 'ØªÙ„Ù…ÙŠØ° ØªØ¬Ø±ÙŠØ¨ÙŠ', { timeout: 12000 });
+  await page.goto('/assistant');
+}
 
-HOˆÂˆÛÛœÝ›Ü›HHØÝ[Y[œ]Y\žTÙ[XÝÜŠ	ÈØZPÚ]›Ü›IÊK™Ù]›Ý[™[™ÐÛY[™XÝ
+test('homepage shows the introduction and four navigation actions; destination pages load on demand', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await mockPublicSupabase(page);
+  await page.goto('/');
+  await expect(page.locator('.hero h1')).toContainText('Ø·Ø±ÙŠÙ‚Ùƒ Ø¥Ù„Ù‰');
+  await expect(page.locator('#platformQuickBar a')).toHaveCount(4);
+  await expect(page.locator('#lessons')).toBeHidden();
+  await expect(page.locator('#chat')).toBeHidden();
+  await expect(page.locator('#aiTutor')).toBeHidden();
+  await expect(page.locator('#platformQuickBar')).toBeVisible();
+  await page.locator('#platformQuickBar a[href="/lessons"]').click();
+  await expect(page).toHaveURL(/\/lessons$/);
+  await expect(page.locator('#lessonList article')).toHaveCount(79);
+  await expect(page.locator('#platformQuickBar')).toBeVisible();
+  await expect(page.locator('#platformQuickBar a[href="/exams"]')).toBeVisible();
+  await page.locator('a.quick-link[href="/assistant"]').click();
+  await expect(page.locator('#aiTutor')).toBeVisible();
+  await expect(page.locator('#platformQuickBar')).toBeVisible();
+  await expect(page.locator('#aiMessages')).toContainText('Ù…Ø±Ø­Ø¨Ù‹Ø§ Ø¨Ùƒ! Ø£Ù†Ø§ Ø§Ù„Ù†Ø¬Ø§Ø­');
+  expect(pageErrors).toEqual([]);
+});
 
-NÂˆ™]\›ˆÈÜˆ›Ü›KÜ›ÝÛNˆ›Ü›K˜›ÝÛKYÙVNˆØÜ›ÛHNÂˆJNÂˆ-®éÜj×
+test('super-admin sees the normal public homepage until the account button is pressed', async ({ page }) => {
+  await loginAiTestStudent(page, '88888888-8888-4888-8888-888888888888', 'super_admin');
+  await page.goto('/');
+  await expect(page.locator('.hero h1')).toContainText('Ø·Ø±ÙŠÙ‚Ùƒ Ø¥Ù„Ù‰');
+  await expect(page.locator('#platformQuickBar a')).toHaveCount(4);
+  await expect(page.locator('#adminModal')).toBeHidden();
+  await expect(page.locator('#adminQuickNav')).toBeHidden();
+  await page.locator('#accountBtn').click();
+  await expect(page).toHaveURL(/\/admin\/overview$/);
+  await expect(page.locator('#adminModal')).toBeVisible();
+  await expect(page.locator('#adminQuickNav')).toBeVisible();
+});
+
+test('exam navigation remains visible and quarterly exam controls are available', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.goto('/');
+  await page.locator('#platformQuickBar a[href="/exams"]').click();
+  await expect(page).toHaveURL(/\/exams$/);
+  await expect(page.locator('#platformQuickBar')).toBeVisible();
+  await expect(page.locator('#quarterlyExamList')).toBeVisible();
+  await expect(page.locator('#examFilterType')).toBeVisible();
+  await expect(page.locator('#examFilterType option[value="Ø§Ù„ÙØµÙ„ Ø§Ù„Ø£ÙˆÙ„"]')).toHaveText('Ø§Ù„ÙØµÙ„ Ø§Ù„Ø£ÙˆÙ„');
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  await expect(page.locator('#examList')).toBeVisible();
+  expect(html).toContain('name="exam_type"');
+});
+
+test('lesson details, deep links, Ø§Ù„ÙØµÙ„ grouping and search work', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.goto('/lessons');
+  const lessonCard = page.locator('#lessonList article').filter({ hasText: 'Ø§Ù„ØªÙˆÙƒÙŠØ¯' }).first();
+  await lessonCard.locator('[data-open-lesson]').click();
+  console.log('DETAIL MODAL DIAGNOSTIC', await page.locator('#lessonList').innerText());
+  await expect(page.locator('#lessonDetailModal')).toBeVisible();
+  await expect(page.locator('#lessonDetailBody')).toContainText('Ø§Ù„ØªÙˆÙƒÙŠØ¯ Ø§Ù„Ù„ÙØ¸ÙŠ');
+  await expect(page.locator('#lessonDetailExamples article')).toHaveCount(1);
+  await expect(page.locator('#lessonDetailExercises article')).toHaveCount(1);
+  await expect(page).toHaveURL(/lesson=/);
+  await page.locator('#closeLessonDetail').click();
+  await expect(page.locator('#lessonDetailModal')).toBeHidden();
+  await page.locator('#lessonSearch').fill('Ø§Ù„Ø¯Ø§Ù„Ø© Ø§Ù„Ø®Ø·ÙŠØ©');
+  await expect(page.locator('#lessonList article')).toHaveCount(1);
+});
+
+
+test('BEM archive exposes only platform-hosted PDF files, never external platform links', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await mockPublicSupabase(page);
+  await page.goto('/exams');
+  await expect(page.locator('#examList')).toContainText('Ù„Ø§ ØªÙˆØ¬Ø¯ Ù…ÙˆØ§Ø¶ÙŠØ¹ Ø´Ù‡Ø§Ø¯Ø© Ø§Ù„ØªØ¹Ù„ÙŠÙ… Ø§Ù„Ù…ØªÙˆØ³Ø· Ø¨ØµÙŠØºØ© PDF');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content','noindex,nofollow');
+  await expect(page.locator('#exams a[href^="http"]')).toHaveCount(0);
+  await expect(page.locator('#examArchiveList')).toHaveCount(0);
+  await expect(page.locator('#aiTutor')).toBeHidden();
+  await expect(page.locator('#aiPersonalPanel')).toBeHidden();
+  await expect(page.locator('#accountActionBtn')).toBeHidden();
+  expect(pageErrors).toEqual([]);
+});
+
+test('BEM PDF cards open the embedded viewer and offer optional downloads only for platform files', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.route('**/rest/v1/exam_papers**', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{
+      id: 'bem-2025-math',
+      title: 'Ø§Ù…ØªØ­Ø§Ù† Ø§Ù„Ø±ÙŠØ§Ø¶ÙŠØ§Øª 2025',
+      subject_id: subjects[1].id,
+      year: 2025,
+      exam_type: 'BEM',
+      image_paths: ['papers/bem/2025/math.pdf', 'https://external.example/paper.pdf'],
+      solution_paths: ['solutions/bem/2025/math.pdf'],
+      is_published: true
+    }])
+  }));
+  await page.route('**/files/exams/**', route => route.fulfill({status:404,contentType:'text/plain',body:'PDF unavailable'}));
+  await page.goto('/exams');
+  await expect(page.locator('#examList')).toContainText('Ø§Ù…ØªØ­Ø§Ù† Ø§Ù„Ø±ÙŠØ§Ø¶ÙŠØ§Øª 2025');
+  await expect(page.locator('#examList [data-open-exam-pdf]')).toHaveCount(2);
+  await expect(page.locator('#examList a[href^="/files/exams/"]')).toHaveCount(2);
+  await expect(page.locator('#examList a[href*="?download=1"]')).toHaveCount(2);
+  await expect(page.locator('#examList a[href*="external.example"]')).toHaveCount(0);
+  await page.locator('#examList [data-open-exam-pdf]').first().click();
+  await expect(page.locator('#examPdfModal')).toBeVisible();
+  await expect(page.locator('#examPdfStatus')).toContainText('ØªØ¹Ø°Ø± ØªØ­Ù…ÙŠÙ„ Ù…Ù„Ù Ø§Ù„Ø§Ù…ØªØ­Ø§Ù†');
+  await expect(page).toHaveURL(/\/exams$/);
+});
+
+test('assistant plus menu opens searchable lesson picker and keeps attachment inputs hidden by default', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.goto('/assistant');
+  await expect(page.locator('#aiAttachBtn')).toBeVisible();
+  await expect(page.locator('#aiAttachMenu')).toBeHidden();
+  await expect(page.locator('#aiAttachment')).toBeHidden();
+  await page.locator('#aiAttachBtn').click();
+  await expect(page.locator('#aiAttachMenu')).toBeVisible();
+  await page.locator('[data-ai-attach="lesson"]').click();
+  await expect(page.locator('#aiLessonPicker')).toBeVisible();
+  await expect(page.locator('#aiLessonSelect option').nth(1)).toBeAttached({ timeout: 10000 });
+  await page.locator('#aiLessonSearch').fill('Ø§Ù„Ø¯Ø§Ù„Ø© Ø§Ù„Ø®Ø·ÙŠØ©');
+  await expect(page.locator('#aiLessonSelect option:not([hidden])')).toHaveCount(1);
+  await expect(page.locator('#aiLessonSelect option:not([hidden])').first()).toContainText('Ø§Ù„Ø¯Ø§Ù„Ø© Ø§Ù„Ø®Ø·ÙŠØ©');
+});
+
+test('AI history opens as an overlay drawer and chat fills the phone viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockPublicSupabase(page);
+  await page.goto('/assistant');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content','noindex,nofollow');
+  await expect(page.locator('#aiHistoryToggle')).toBeVisible();
+  await page.locator('#aiHistoryToggle').click();
+  await expect(page.locator('body')).toHaveClass(/ai-history-open/);
+  await expect(page.locator('#aiHistoryPanel')).toBeVisible();
+  await expect(page.locator('#aiHistoryBackdrop')).toBeVisible();
+  const layout = await page.evaluate(() => ({
+    drawerPosition: getComputedStyle(document.querySelector('#aiHistoryPanel')).position,
+    chatHeight: document.querySelector('.ai-chat-panel').getBoundingClientRect().height,
+    viewport: innerHeight,
+    width: document.documentElement.scrollWidth
+  }));
+  expect(layout.drawerPosition).toBe('fixed');
+  expect(layout.chatHeight).toBeGreaterThan(500);
+  expect(layout.width).toBeLessThanOrEqual(390);
+  await page.locator('#aiHistoryBackdrop').click();
+  await expect(page.locator('body')).not.toHaveClass(/ai-history-open/);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const desktop = await page.evaluate(() => ({ chatHeight: document.querySelector('.ai-chat-panel').getBoundingClientRect().height, chatWidth: document.querySelector('.ai-chat-panel').getBoundingClientRect().width, pageWidth: document.documentElement.scrollWidth }));
+  expect(desktop.chatHeight).toBeGreaterThan(500);
+  expect(desktop.chatWidth).toBeGreaterThan(700);
+  expect(desktop.pageWidth).toBeLessThanOrEqual(1440);
+  await page.locator('#aiHistoryToggle').click();
+  await expect(page.locator('#aiHistoryPanel')).toBeVisible();
+});
+
+
+test('top navigation opens independent page routes instead of scrolling to sections', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.goto('/');
+  await expect(page.locator('#lessons')).toBeHidden();
+  await page.locator('a.quick-link[href="/lessons"]').click();
+  await expect(page).toHaveURL(/\/lessons$/);
+  await expect(page.locator('#lessons')).toBeVisible();
+  await expect(page.locator('#exams')).toBeHidden();
+  await page.locator('a.quick-link[href="/classroom"]').click();
+  await expect(page).toHaveURL(/\/classroom$/);
+  await expect(page.locator('#chat')).toBeVisible();
+  await expect(page.locator('#lessons')).toBeHidden();
+  await expect(page.locator('#exams')).toBeHidden();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/lessons$/);
+  await expect(page.locator('#lessons')).toBeVisible();
+  await page.goto('/classroom');
+  await expect(page.locator('#chat')).toBeVisible();
+  await expect(page.locator('#lessons')).toBeHidden();
+});
+
+
+test('super-admin interface stays hidden for a student account', async ({ page }) => {
+  await loginAiTestStudent(page, '66666666-6666-4666-8666-666666666666', 'student');
+  await expect(page.locator('#aiAdminSidebar')).toBeHidden();
+  await expect(page.locator('#aiAdminOnlyHeader')).toBeHidden();
+  await page.locator('#accountBtn').click();
+  await expect(page.locator('#adminModal')).toBeHidden();
+});
+
+test('super-admin controls stay hidden on the assistant page until account navigation', async ({ page }) => {
+  await loginAiTestStudent(page, '77777777-7777-4777-8777-777777777777', 'super_admin');
+  await expect(page.locator('#aiAdminSidebar')).toBeHidden();
+  await expect(page.locator('#aiAdminOnlyHeader')).toBeHidden();
+  await page.locator('#accountBtn').click();
+  await expect(page).toHaveURL(/\/admin\/overview$/);
+  await expect(page.locator('#adminModal')).toBeVisible();
+  await expect(page.locator('#adminOverview')).toBeVisible();
+  await expect(page.locator('#adminQuickNav')).toBeVisible();
+});
+
+
+test('super-admin quick navigation opens independent admin pages', async ({ page }) => {
+  await loginAiTestStudent(page, '88888888-8888-4888-8888-888888888888', 'super_admin');
+  await page.locator('#accountBtn').click();
+  await expect(page).toHaveURL(/\/admin\/overview$/);
+  await expect(page.locator('#adminModal')).toBeVisible();
+  await page.locator('#adminQuickNav a[data-admin-page-link="/admin/users"]').click();
+  await expect(page).toHaveURL(/\/admin\/users$/);
+  await expect(page.locator('#adminUsers')).toBeVisible();
+  await expect(page.locator('#adminGroupPanel')).toBeHidden();
+  await page.locator('#adminQuickNav a[data-admin-page-link="/admin/groups"]').click();
+  await expect(page).toHaveURL(/\/admin\/groups$/);
+  await expect(page.locator('#adminGroupPanel')).toBeVisible();
+  await expect(page.locator('#adminUsers')).toBeHidden();
+  await page.locator('#adminQuickNav a[data-admin-page-link="/admin/conversations"]').click();
+  await expect(page).toHaveURL(/\/admin\/conversations$/);
+  await expect(page.locator('#adminConversationMetrics')).toBeVisible();
+  await expect(page.locator('#adminMetricCards')).toBeHidden();
+});
+
+test('PWA resources are served', async ({ page }) => {
+  const manifest = await page.request.get('/manifest.webmanifest');
+  const worker = await page.request.get('/sw.js');
+  expect(manifest.ok()).toBeTruthy();
+  expect(worker.ok()).toBeTruthy();
+  expect((await manifest.json()).dir).toBe('rtl');
+});
+
+
+test('username login completes, account refresh does not deadlock, and logout restores guest state', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await mockPublicSupabase(page);
+  const user = { id: '11111111-1111-4111-8111-111111111111', aud: 'authenticated', role: 'authenticated', email: 'student@example.test', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: { username: 'student-test' }, created_at: new Date().toISOString() };
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const accessToken = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, aud: 'authenticated', role: 'authenticated', exp })}.test-signature`;
+  await page.route('**/functions/v1/username-login', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ role: 'student', session: { access_token: accessToken, refresh_token: 'test-refresh-token', token_type: 'bearer', expires_in: 3600, expires_at: exp, user } }) }));
+  await page.route('**/rest/v1/profiles**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: user.id, username: 'student-test', full_name: 'Ø·Ø§Ù„Ø¨ Ø§Ù„Ø§Ø®ØªØ¨Ø§Ø±', role: 'student', can_use_personal_ai_key: false }) }));
+  await page.route('**/auth/v1/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user }) }));
+  await page.goto('/');
+  await page.locator('#accountBtn').click();
+  await page.locator('#username').fill('student-test');
+  await page.locator('#password').fill('correct-test-password');
+  await page.locator('#authSubmit').click();
+  await expect(page.locator('#authModal')).toBeHidden({ timeout: 12000 });
+  await expect(page.locator('#accountBtn')).toContainText('Ø·Ø§Ù„Ø¨ Ø§Ù„Ø§Ø®ØªØ¨Ø§Ø±', { timeout: 12000 });
+  await expect(page.locator('#accountActionBtn')).toBeVisible();
+  await page.locator('#accountActionBtn').click();
+  await expect(page.locator('#accountBtn')).toHaveText('Ø¯Ø®ÙˆÙ„ / Ø­Ø³Ø§Ø¨ Ø¬Ø¯ÙŠØ¯', { timeout: 12000 });
+  await expect(page.locator('#accountActionBtn')).toBeHidden();
+  expect(pageErrors).toEqual([]);
+});
+
+test('failed username login displays an error and re-enables the submit button', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.route('**/functions/v1/username-login', route => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'Ø§Ø³Ù… Ø§Ù„Ù…Ø³ØªØ®Ø¯Ù… Ø£Ùˆ ÙƒÙ„Ù…Ø© Ø§Ù„Ù…Ø±ÙˆØ± ØºÙŠØ± ØµØ­ÙŠØ­Ø©.' }) }));
+  await page.goto('/');
+  await page.locator('#accountBtn').click();
+  await page.locator('#username').fill('unknown-user');
+  await page.locator('#password').fill('incorrect-test-password');
+  await page.locator('#authSubmit').click();
+  await expect(page.locator('#authMessage')).toContainText('ØºÙŠØ± ØµØ­ÙŠØ­Ø©.');
+  await expect(page.locator('#authSubmit')).toBeEnabled();
+  await expect(page.locator('#authModal')).toBeVisible();
+});
+
+
+test('AI tutor displays the submitted question and returned answer, and exposes copy/edit actions', async ({ page }) => {
+  const pageErrors = []; page.on('pageerror', error => pageErrors.push(error.message));
+  await loginAiTestStudent(page, '33333333-3333-4333-8333-333333333333');
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__copiedText = value; } } }));
+  await page.route('**/functions/v1/ai-gateway', async route => {
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }, body: JSON.stringify({ ok: true, content: 'Ù‡Ø°Ù‡ Ø¥Ø¬Ø§Ø¨Ø© Ø§Ø®ØªØ¨Ø§Ø±ÙŠØ© Ø¸Ø§Ù‡Ø±Ø© ÙÙŠ Ø§Ù„Ù…Ø­Ø§Ø¯Ø«Ø©.' }) });
+  });
+  await page.locator('#aiChatForm').evaluate(form => form.addEventListener('submit', () => { window.__aiSubmitSeen = true; }));
+  await page.locator('#aiQuestion').fill('Ø§Ø´Ø±Ø­ Ù„ÙŠ Ù‚Ø§Ø¹Ø¯Ø© ÙÙŠ Ø§Ù„Ø±ÙŠØ§Ø¶ÙŠØ§Øª');
+  await page.locator('#aiSendBtn').click();
+  await expect(page.locator('#aiMessages .ai-message-wrap')).toHaveCount(2);
+  expect(pageErrors).toEqual([]);
+  await expect(page.locator('#aiMessages')).toContainText('Ø§Ø´Ø±Ø­ Ù„ÙŠ Ù‚Ø§Ø¹Ø¯Ø© ÙÙŠ Ø§Ù„Ø±ÙŠØ§Ø¶ÙŠØ§Øª');
+  await expect(page.locator('#aiMessages')).toContainText('Ù‡Ø°Ù‡ Ø¥Ø¬Ø§Ø¨Ø© Ø§Ø®ØªØ¨Ø§Ø±ÙŠØ© Ø¸Ø§Ù‡Ø±Ø© ÙÙŠ Ø§Ù„Ù…Ø­Ø§Ø¯Ø«Ø©.');
+  await page.locator('#aiMessages .ai-message-wrap[data-role="user"] [data-copy-ai]').click();
+  await expect.poll(() => page.evaluate(() => window.__copiedText)).toBe('Ø§Ø´Ø±Ø­ Ù„ÙŠ Ù‚Ø§Ø¹Ø¯Ø© ÙÙŠ Ø§Ù„Ø±ÙŠØ§Ø¶ÙŠØ§Øª');
+  await page.locator('#aiMessages .ai-message-wrap[data-role="assistant"] [data-copy-ai]').click();
+  await expect.poll(() => page.evaluate(() => window.__copiedText)).toBe('Ù‡Ø°Ù‡ Ø¥Ø¬Ø§Ø¨Ø© Ø§Ø®ØªØ¨Ø§Ø±ÙŠØ© Ø¸Ø§Ù‡Ø±Ø© ÙÙŠ Ø§Ù„Ù…Ø­Ø§Ø¯Ø«Ø©.');
+  await page.locator('#aiMessages .ai-message-wrap[data-role="user"] [data-edit-ai]').click();
+  await page.locator('#aiMessages .ai-edit-area').fill('Ø³Ø¤Ø§Ù„ Ù…Ø¹Ø¯Ù„ Ù„Ù„Ø§Ø®ØªØ¨Ø§Ø±');
+  await page.getByRole('button', { name: 'Ø¥Ø±Ø³Ø§Ù„ Ø§Ù„ØªØ¹Ø¯ÙŠÙ„' }).click();
+  await expect(page.locator('#aiMessages')).toContainText('Ø³Ø¤Ø§Ù„ Ù…Ø¹Ø¯Ù„ Ù„Ù„Ø§Ø®ØªØ¨Ø§Ø±');
+  await expect(page.locator('#aiMessages')).toContainText('Ù‡Ø°Ù‡ Ø¥Ø¬Ø§Ø¨Ø© Ø§Ø®ØªØ¨Ø§Ø±ÙŠØ© Ø¸Ø§Ù‡Ø±Ø© ÙÙŠ Ø§Ù„Ù…Ø­Ø§Ø¯Ø«Ø©.');
+});
+
+
+test('AI conversations are saved, can be reopened, and new chats are independent', async ({ page }) => {
+  const pageErrors = []; page.on('pageerror', error => pageErrors.push(error.message));
+  await loginAiTestStudent(page, '55555555-5555-4555-8555-555555555555');
+  await page.route('**/functions/v1/ai-gateway', route => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }, body: JSON.stringify({ ok: true, content: 'Ø¥Ø¬Ø§Ø¨Ø© Ù…Ø­ÙÙˆØ¸Ø© Ù„Ù„Ø§Ø®ØªØ¨Ø§Ø±.' }) }));
+  await page.locator('#aiQuestion').fill('Ù…Ø§ Ù…Ø¹Ù†Ù‰ Ø§Ù„ØªÙ†Ø§Ø³Ø¨ØŸ');
+  await page.locator('#aiSendBtn').click();
+  await expect(page.locator('#aiMessages')).toContainText('Ø¥Ø¬Ø§Ø¨Ø© Ù…Ø­ÙÙˆØ¸Ø© Ù„Ù„Ø§Ø®ØªØ¨Ø§Ø±.');
+  await expect(page.locator('#aiHistoryList .ai-history-row')).toHaveCount(1);
+  await page.locator('#aiHistoryToggle').click();
+  await page.locator('#aiNewConversation').click();
+  await expect(page.locator('#aiMessages')).toContainText('Ù…Ø±Ø­Ø¨Ù‹Ø§ Ø¨Ùƒ');
+  await page.locator('#aiHistoryList [data-ai-history]').first().click();
+  await expect(page.locator('#aiMessages')).toContainText('Ù…Ø§ Ù…Ø¹Ù†Ù‰ Ø§Ù„ØªÙ†Ø§Ø³Ø¨ØŸ');
+  await expect(page.locator('#aiMessages')).toContainText('Ø¥Ø¬Ø§Ø¨Ø© Ù…Ø­ÙÙˆØ¸Ø© Ù„Ù„Ø§Ø®ØªØ¨Ø§Ø±.');
+  expect(pageErrors).toEqual([]);
+});
+
+test('Arabic speech recognition replaces interim text instead of duplicating Ø§Ù„Ø³Ù„Ø§Ù… Ø¹Ù„ÙŠÙƒÙ…', async ({ page }) => {
+  await loginAiTestStudent(page, '99999999-9999-4999-8999-999999999999');
+  await page.evaluate(() => {
+    window.SpeechRecognition = class {
+      start() {
+        const result = { 0: { transcript: 'Ø§Ù„Ø³Ù„Ø§Ù… Ø¹Ù„ÙŠÙƒÙ…' }, isFinal: false };
+        this.onresult({ results: [result], resultIndex: 0 });
+        const finalResult = { 0: { transcript: 'Ø§Ù„Ø³Ù„Ø§Ù… Ø¹Ù„ÙŠÙƒÙ…' }, isFinal: true };
+        this.onresult({ results: [finalResult], resultIndex: 0 });
+      }
+      stop() {}
+    };
+  });
+  await page.locator('#aiDictateBtn').click();
+  await expect(page.locator('#aiQuestion')).toHaveValue('Ø§Ù„Ø³Ù„Ø§Ù… Ø¹Ù„ÙŠÙƒÙ… ');
+});
+
+test('long AI answers remain complete in the scrollable message history', async ({ page }) => {
+  await loginAiTestStudent(page, '99999999-9999-4999-8999-999999999998');
+  const longAnswer = 'Ù‡Ø°Ù‡ Ø¥Ø¬Ø§Ø¨Ø© Ø·ÙˆÙŠÙ„Ø© ÙˆÙ…ÙØµÙ„Ø©. '.repeat(500);
+  await page.route('**/functions/v1/ai-gateway', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, content: longAnswer }) }));
+  await page.locator('#aiQuestion').fill('Ø§ÙƒØªØ¨ Ø´Ø±Ø­Ù‹Ø§ Ù…ÙØµÙ„Ù‹Ø§');
+  await page.locator('#aiSendBtn').click();
+  await expect(page.locator('#aiMessages')).toContainText('Ù‡Ø°Ù‡ Ø¥Ø¬Ø§Ø¨Ø© Ø·ÙˆÙŠÙ„Ø© ÙˆÙ…ÙØµÙ„Ø©.');
+  const layout = await page.locator('#aiMessages').evaluate(el => ({ overflowY: getComputedStyle(el).overflowY, height: el.clientHeight, scrollHeight: el.scrollHeight, text: el.innerText }));
+  expect(layout.overflowY).toBe('auto');
+  expect(layout.scrollHeight).toBeGreaterThan(layout.height);
+  expect(layout.text.split('Ù‡Ø°Ù‡ Ø¥Ø¬Ø§Ø¨Ø© Ø·ÙˆÙŠÙ„Ø© ÙˆÙ…ÙØµÙ„Ø©.').length - 1).toBe(500);
+  await expect(page.locator('#aiChatForm')).toBeInViewport();
+});
+
+test('AI tutor stop button cancels a pending response and leaves the question visible', async ({ page }) => {
+  const pageErrors = []; page.on('pageerror', error => pageErrors.push(error.message));
+  await loginAiTestStudent(page, '44444444-4444-4444-8444-444444444444');
+  await page.route('**/functions/v1/ai-gateway', async route => {
+    await new Promise(resolve => setTimeout(resolve, 5000));
+    try { await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }, body: JSON.stringify({ ok: true, content: 'late response' }) }); } catch {}
+  });
+  await page.locator('#aiChatForm').evaluate(form => form.addEventListener('submit', () => { window.__aiSubmitSeen = true; }));
+  await page.locator('#aiQuestion').fill('Ø£ÙˆÙ‚Ù Ø§Ù„Ø¥Ø¬Ø§Ø¨Ø© Ø¨Ø¹Ø¯ Ø¥Ø±Ø³Ø§Ù„ Ø§Ù„Ø³Ø¤Ø§Ù„');
+  await page.locator('#aiSendBtn').click();
+  await expect(page.locator('#aiStopBtn')).toBeVisible();
+  expect(pageErrors).toEqual([]);
+  await page.locator('#aiStopBtn').click();
+  await expect(page.locator('#aiMessages')).toContainText('ØªÙ… Ø¥ÙŠÙ‚Ø§Ù Ø§Ù„Ø±Ø¯.');
+  await expect(page.locator('#aiMessages')).toContainText('Ø£ÙˆÙ‚Ù Ø§Ù„Ø¥Ø¬Ø§Ø¨Ø© Ø¨Ø¹Ø¯ Ø¥Ø±Ø³Ø§Ù„ Ø§Ù„Ø³Ø¤Ø§Ù„');
+  await expect(page.locator('#aiStopBtn')).toBeHidden();
+});
+
+
+test('super-admin-only assistant header and role-specific user explorer are present and guarded', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const [html, js] = await Promise.all([readFile(new URL('../index.html', import.meta.url), 'utf8'), readFile(new URL('../src/main.js', import.meta.url), 'utf8')]);
+  expect(html).not.toContain('id="aiAdminOnlyHeader"');
+  expect(html).not.toContain('Ø§Ù„Ù†Ø¬Ø§Ø­ Â· Ù…Ø­Ø±Ùƒ Ø°ÙƒØ§Ø¡ Ø§ØµØ·Ù†Ø§Ø¹ÙŠ Ù…ØªØ¹Ø¯Ø¯ Ø§Ù„Ù†Ù…Ø§Ø°Ø¬');
+  expect(html).toContain('Ø§Ù„Ù†Ø¬Ø§Ø­ â€“ Ù…Ø³Ø§Ø¹Ø¯Ùƒ Ø§Ù„Ø¯Ø±Ø§Ø³ÙŠ');
+  expect(js).toContain("const isSuperAdmin=profile?.role==='super_admin'");
+  expect(js).toContain("['adminOverview','adminQuickNav','aiAdminPanel','adminGroupPanel','lessonAdminPanel']");
+  expect(js).toContain("'/lessons':{selector:'#lessons'");
+  expect(js).toContain("'/assistant':{selector:'#aiTutor'");
+  expect(js).toContain('main>section[hidden]{display:none!important} #adminModal[hidden],#adminModal.hidden{display:none!important}');
+  expect(js).toContain('data-admin-role=');
+  expect(html).toContain('adminUserSearchName');
+  expect(html).toContain('adminUserSearchUsername');
+  expect(html).toContain('adminUserSearchStatus');
+  expect(html).toContain('adminUserSearchAi');
+  expect(html).toContain('adminUserSearchInstitution');
+  expect(js).toContain('function renderAdminRoleUsers()');
+  expect(js).toContain('async function showAdminUserDetail(id)');
+  expect(js).toContain('function showAdminConversation(id)');
+  expect(js).toContain('Ù„Ø§ ÙŠÙ…ÙƒÙ† Ø§Ø³ØªØ±Ø¬Ø§Ø¹ ÙƒÙ„Ù…Ø© Ø§Ù„Ù…Ø±ÙˆØ± Ø§Ù„Ø­Ø§Ù„ÙŠØ©');
+});
+
+
+test('reference navy-blue dashboard layout and password visibility control are present', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const [html, js] = await Promise.all([readFile(new URL('../index.html', import.meta.url), 'utf8'), readFile(new URL('../src/main.js', import.meta.url), 'utf8')]);
+  expect(html).toContain('class="site-header sticky top-0 z-40"');
+  expect(html).toContain('class="platform-quickbar"');
+  expect(html).toContain('grid-template-areas:"history chat admin"');
+  expect(html).toContain('id="aiAdminSidebar"');
+  expect(html).toContain('background:linear-gradient(110deg,#082f58,#0b477e)');
+  expect(html.indexOf('id="aiAdminSidebar"')).toBeGreaterThan(html.indexOf('class="ai-workspace"'));
+  expect(js).toContain("document.body.dataset.role=profile?.role||'guest'");
+  expect(js).toContain("new MutationObserver");
+  expect(js).toContain("b.setAttribute('aria-pressed',String(show))");
+  expect(js).toContain("input.type=show?'text':'password'");
+});
+
+
+test('password visibility toggle shows and hides the entered password', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#accountBtn').click();
+  const password = page.locator('#password');
+  await password.fill('correct-horse-123');
+  await expect(password).toHaveAttribute('type', 'password');
+  await page.locator('#authForm .password-toggle').click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await expect(page.locator('#authForm .password-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#authForm .password-toggle').click();
+  await expect(password).toHaveAttribute('type', 'password');
+  await expect(page.locator('#authForm .password-toggle')).toHaveAttribute('aria-pressed', 'false');
+});
+
+
+test('super-admin controls remain hidden until the account button is opened', async ({ page }) => {
+  await loginAiTestStudent(page, '55555555-5555-4555-8555-555555555555', 'super_admin');
+  await page.goto('/');
+  await expect(page.locator('#aiAdminSidebar')).toBeHidden();
+  await expect(page.locator('#adminModal')).toBeHidden();
+  await page.locator('#accountBtn').click();
+  await expect(page.locator('#adminModal')).toBeVisible();
+  await expect(page.locator('#adminQuickNav')).toBeVisible();
+});
+
+
+test('published lessons still render when the exams endpoint is unavailable', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.route('**/rest/v1/exam_papers**', route => route.fulfill({
+    status: 503, contentType: 'application/json',
+    body: JSON.stringify({ message: 'temporary exam endpoint failure' })
+  }));
+  await page.goto('/');
+  await expect(page.locator('#lessonList article')).toHaveCount(79);
+  await page.locator('#platformQuickBar a[href="/exams"]').click();
+  await expect(page.locator('#examList [role="alert"]')).toContainText('ØªØ¹Ø°Ø± ØªØ­Ù…ÙŠÙ„ Ø§Ù„Ø§Ù…ØªØ­Ø§Ù†Ø§Øª');
+  await expect(page.locator('#examList')).toContainText('ØªØ¹Ø°Ø± ØªØ­Ù…ÙŠÙ„ Ø§Ù„Ø§Ù…ØªØ­Ø§Ù†Ø§Øª');
+  await expect(page.locator('#exams a[href^="http"]')).toHaveCount(0);
+});
+
+test('AI composer remains visible while only the message history scrolls on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockPublicSupabase(page);
+  await page.goto('/assistant');
+  await expect(page.locator('#aiChatForm')).toBeVisible();
+  const before = await page.evaluate(() => {
+    const messages = document.querySelector('#aiMessages');
+    messages.innerHTML = Array.from({ length: 35 }, (_, i) => '<p>Ø±Ø³Ø§Ù„Ø© Ø§Ø®ØªØ¨Ø§Ø± Ø·ÙˆÙŠÙ„Ø© Ø±Ù‚Ù… ' + i + ' Ù„Ù‚ÙŠØ§Ø³ Ù…Ø³Ø§Ø­Ø© Ø§Ù„Ù…Ø­Ø§Ø¯Ø«Ø©.</p>').join('');
+    messages.scrollTop = 0;
+    const form = document.querySelector('#aiChatForm').getBoundingClientRect();
+    return { top: form.top, bottom: form.bottom, viewport: innerHeight, messageOverflow: getComputedStyle(messages).overflowY, messageHeight: messages.clientHeight, messageScroll: messages.scrollHeight, pageWidth: document.documentElement.scrollWidth };
+  });
+  await page.locator('#aiMessages').evaluate(el => { el.scrollTop = el.scrollHeight; });
+  const after = await page.evaluate(() => {
+    const form = document.querySelector('#aiChatForm').getBoundingClientRect();
+    return { top: form.top, bottom: form.bottom, pageY: scrollY };
+  });
+  expect(before.messageOverflow).toBe('auto');
+  expect(before.messageScroll).toBeGreaterThan(before.messageHeight);
+  expect(before.bottom).toBeLessThanOrEqual(before.viewport);
+  expect(Math.abs(after.top - before.top)).toBeLessThanOrEqual(2);
+  expect(after.pageY).toBe(0);
+  expect(before.pageWidth).toBeLessThanOrEqual(390);
+});
+
+test('model quota usage is located in model management, not statistics', async ({ page }) => {
+  await loginAiTestStudent(page, '88888888-8888-4888-8888-888888888888', 'super_admin');
+  await page.locator('#accountBtn').click();
+  await expect(page.locator('#adminModal')).toBeVisible();
+  const placement = await page.evaluate(() => ({
+    modelPanelContains: !!document.querySelector('#aiAdminPanel #adminModelMetrics'),
+    statisticsContains: !!document.querySelector('#adminOverview #adminModelMetrics'),
+    heading: document.querySelector('#aiAdminPanel #adminModelMetrics')?.previousElementSibling?.textContent || ''
+  }));
+  expect(placement.modelPanelContains).toBeTruthy();
+  expect(placement.statisticsContains).toBeFalsy();
+  expect(placement.heading).toContain('Ø§Ø³ØªÙ‡Ù„Ø§Ùƒ Ø§Ù„Ù†Ù…Ø§Ø°Ø¬ ÙˆØ¥Ø¹Ø§Ø¯Ø© Ø¶Ø¨Ø· Ø§Ù„Ø­ØµØµ');
+});
+
+
+test('super-admin dashboard remains usable without horizontal overflow on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginAiTestStudent(page, '99999999-9999-4999-8999-999999999999', 'super_admin');
+  await page.goto('/');
+  await page.locator('#accountBtn').click();
+  await expect(page.locator('#adminModal')).toBeVisible();
+  const layout = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth,
+    nav: getComputedStyle(document.querySelector('#adminQuickNav')).overflowX
+  }));
+  expect(layout.document).toBeLessThanOrEqual(layout.viewport);
+  expect(layout.nav).toBe('auto');
+});
+
+
+test('contact page is directly navigable and public contact channels render', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.goto('/contact');
+  await expect(page.locator('#contactChannelsPublic')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ø§ØªØµÙ„ Ø¨Ù†Ø§' })).toBeVisible();
+  await expect(page.locator('#contactChannelsPublic')).toContainText('Ù„Ù… ØªÙØ¶Ù Ø¥Ø¯Ø§Ø±Ø© Ø§Ù„Ù…Ù†ØµØ© ÙˆØ³Ø§Ø¦Ù„ ØªÙˆØ§ØµÙ„ Ø¨Ø¹Ø¯');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index,follow');
+});
+
+test('super-admin navigation includes contact channel management', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#adminQuickNav a[href="/admin/contact"]')).toHaveText('ÙˆØ³Ø§Ø¦Ù„ Ø§Ù„ØªÙˆØ§ØµÙ„');
+  await expect(page.locator('#contactChannelsForm')).toHaveCount(1);
+});
+
+
+test('adaptive practice page loads as an independent route and hides authoring from guests', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.goto('/practice');
+  await expect(page.locator('#practice')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ø§Ù„ØªØ¯Ø±ÙŠØ¨ Ø§Ù„Ø°ÙƒÙŠ ÙˆØ§Ù„Ù…Ø±Ø§Ø¬Ø¹Ø©' })).toBeVisible();
+  await expect(page.locator('#questionAuthorPanel')).toBeHidden();
+  await expect(page.locator('#practiceStart')).toBeVisible();
+});
+
+test('student practice workspace shows personal learning progress but not content authoring', async ({ page }) => {
+  await loginAiTestStudent(page, '88888888-8888-4888-8888-888888888888', 'student');
+  await page.goto('/practice');
+  await expect(page.locator('#practiceProgress')).toBeVisible();
+  await expect(page.locator('#questionAuthorPanel')).toBeHidden();
+  await expect(page.locator('#practiceSkills')).toBeVisible();
+});
+
+test('only super-admin can access practice question and review-card authoring tools', async ({ page }) => {
+  await loginAiTestStudent(page, '77777777-7777-4777-8777-777777777777', 'super_admin');
+  await page.goto('/practice');
+  await expect(page.locator('#questionAuthorPanel')).toBeVisible();
+  await expect(page.locator('#questionAuthorForm')).toBeVisible();
+  await expect(page.locator('#reviewCardAuthorForm')).toBeVisible();
+});
+
+
+test('assigned teachers see written-answer review but not super-admin authoring', async ({ page }) => {
+  await loginAiTestStudent(page, '66666666-6666-4666-8666-666666666666', 'teacher');
+  await page.goto('/practice');
+  await expect(page.locator('#teacherReviewPanel')).toBeVisible();
+  await expect(page.locator('#questionAuthorPanel')).toBeHidden();
+});
