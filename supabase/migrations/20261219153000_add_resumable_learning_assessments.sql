@@ -33,11 +33,25 @@ declare
   v_role text;
   v_attempt_id uuid;
   v_question_count integer;
+  v_lesson public.lessons%rowtype;
 begin
   if v_uid is null then raise exception 'authentication_required' using errcode='42501'; end if;
   select p.role into v_role from public.profiles p where p.id=v_uid and p.is_active=true;
   if v_role is distinct from 'student' then raise exception 'active_student_required' using errcode='42501'; end if;
   if p_lesson_id is null then raise exception 'lesson_required'; end if;
+
+  -- Do not allow starting an assessment through a direct RPC call for an
+  -- unpublished lesson or a lesson outside the student's institution.
+  select l.* into v_lesson
+  from public.lessons l
+  join public.profiles p on p.id=v_uid
+  where l.id=p_lesson_id
+    and l.is_published=true
+    and (l.institution_id is null or l.institution_id=p.institution_id);
+  if not found then
+    raise exception 'lesson_not_available' using errcode='42501';
+  end if;
+
   if coalesce(cardinality(p_question_ids),0)<1 or cardinality(p_question_ids)>50 then
     raise exception 'question_count_must_be_1_to_50';
   end if;
@@ -49,6 +63,7 @@ begin
   join public.practice_answer_keys k on k.question_id=q.id
   where q.id=any(p_question_ids)
     and q.lesson_id=p_lesson_id
+    and q.subject_id=v_lesson.subject_id
     and q.status='published'
     and (q.institution_id is null or q.institution_id=(select p.institution_id from public.profiles p where p.id=v_uid));
   if v_question_count <> cardinality(p_question_ids) then
