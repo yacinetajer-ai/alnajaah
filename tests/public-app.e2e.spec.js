@@ -105,34 +105,66 @@ async function loginAiTestStudent(page, userId, role = 'student') {
   await page.goto('/assistant');
 }
 
-test('homepage shows the introduction and four navigation actions; destination pages load on demand', async ({ page }) => {
+test('homepage exposes unified navigation and destination pages load on demand', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await mockPublicSupabase(page);
   await page.goto('/');
   await expect(page.locator('.hero h1')).toContainText('طريقك إلى');
-  await expect(page.locator('#platformQuickBar a')).toHaveCount(4);
+  await expect(page.locator('#mainNav a')).toHaveCount(7);
   await expect(page.locator('#lessons')).toBeHidden();
   await expect(page.locator('#chat')).toBeHidden();
   await expect(page.locator('#aiTutor')).toBeHidden();
-  await expect(page.locator('#platformQuickBar')).toBeVisible();
+  await expect(page.locator('#mainNav')).toBeVisible();
   await page.locator('#platformQuickBar a[href="/lessons"]').click();
   await expect(page).toHaveURL(/\/lessons$/);
   await expect(page.locator('#lessonList article')).toHaveCount(79);
-  await expect(page.locator('#platformQuickBar')).toBeVisible();
+  await expect(page.locator('#mainNav')).toBeVisible();
   await expect(page.locator('#platformQuickBar a[href="/exams"]')).toBeVisible();
   await page.locator('a.quick-link[href="/assistant"]').click();
   await expect(page.locator('#aiTutor')).toBeVisible();
-  await expect(page.locator('#platformQuickBar')).toBeVisible();
+  await expect(page.locator('#mainNav')).toBeVisible();
   await expect(page.locator('#aiMessages')).toContainText('مرحبًا بك! أنا النجاح');
   expect(pageErrors).toEqual([]);
+});
+
+
+test('learning path opens the selected subject and renders the published lesson as a guided stage', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await mockPublicSupabase(page);
+  await page.goto('/');
+  await expect(page.locator('#mainNav a[href="/learn"]')).toBeVisible();
+  await page.locator('.home-subject-card [data-learning-open-subject]').first().click();
+  await expect(page).toHaveURL(/\/learn\?subject=subject-1$/);
+  await expect(page.locator('#learningPaths')).toBeVisible();
+  await expect(page.locator('#learningPathContent')).toContainText('اللغة العربية');
+  await page.locator('[data-learning-open-stage="lesson-1"]').click();
+  await expect(page.locator('.learning-stage-view h2')).toContainText('التوكيد');
+  await expect(page.locator('.learning-rich-text')).toContainText('التوكيد اللفظي');
+  await expect(page.locator('[data-learning-complete="lesson-1"]')).toBeVisible();
+  await expect(page.locator('.learning-stage-view')).toContainText('أمثلة توضيحية');
+  expect(pageErrors).toEqual([]);
+});
+
+test('assistant attachment menu exposes a camera capture input and voice recording remains visible on phones', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/assistant');
+  await expect(page.locator('#aiAttachBtn')).toBeVisible();
+  await page.locator('#aiAttachBtn').click();
+  await expect(page.locator('[data-ai-attach="camera"]')).toBeVisible();
+  await expect(page.locator('#aiCameraAttachment')).toHaveAttribute('capture', 'environment');
+  await expect(page.locator('#aiVoiceRecordBtn')).toBeVisible();
+  await expect(page.locator('#aiDictateBtn')).toBeVisible();
+  await expect(page.locator('#aiSendBtn')).toBeVisible();
 });
 
 test('super-admin sees the normal public homepage until the account button is pressed', async ({ page }) => {
   await loginAiTestStudent(page, '88888888-8888-4888-8888-888888888888', 'super_admin');
   await page.goto('/');
   await expect(page.locator('.hero h1')).toContainText('طريقك إلى');
-  await expect(page.locator('#platformQuickBar a')).toHaveCount(4);
+  await expect(page.locator('#mainNav a')).toHaveCount(7);
   await expect(page.locator('#adminModal')).toBeHidden();
   await expect(page.locator('#adminQuickNav')).toBeHidden();
   await page.locator('#accountBtn').click();
@@ -146,7 +178,7 @@ test('exam navigation remains visible and quarterly exam controls are available'
   await page.goto('/');
   await page.locator('#platformQuickBar a[href="/exams"]').click();
   await expect(page).toHaveURL(/\/exams$/);
-  await expect(page.locator('#platformQuickBar')).toBeVisible();
+  await expect(page.locator('#mainNav')).toBeVisible();
   await expect(page.locator('#quarterlyExamList')).toBeVisible();
   await expect(page.locator('#examFilterType')).toBeVisible();
   await expect(page.locator('#examFilterType option[value="الفصل الأول"]')).toHaveText('الفصل الأول');
