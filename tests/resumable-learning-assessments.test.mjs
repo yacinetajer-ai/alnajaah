@@ -69,8 +69,8 @@ test('learning progression is enforced server-side with the same deterministic s
   const start = sql.slice(sql.indexOf('create or replace function public.start_learning_stage_attempt'), sql.indexOf('create or replace function public.save_learning_stage_answer'));
   const client = await readFile(new URL('../src/learning-paths.js', import.meta.url), 'utf8');
   assert.match(start, /previous_learning_stage_incomplete/);
-  assert.match(start, /public\\.lesson_progress lp/);
-  assert.match(start, /previous\\.created_at < v_lesson\\.created_at/);
-  assert.match(start, /previous\\.id < v_lesson\\.id/);
-  assert.match(client, /new Date\\(a\\.created_at \\|\\| 0\\)/);
+  assert.match(start, /public\.lesson_progress lp/);
+  assert.match(start, /previous\.created_at < v_lesson\.created_at/);
+  assert.match(start, /previous\.id < v_lesson\.id/);
+  assert.match(client, /new Date\(a\.created_at \|\| 0\)/);
 });
