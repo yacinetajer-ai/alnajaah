@@ -320,6 +320,7 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
     const { data, error } = await db.from('practice_attempt_answers')
       .select('id,response,answered_at,practice_questions!inner(id,prompt,question_type,skill_label,max_points,subjects(name)),practice_attempts!inner(id,student_id,submitted_at)')
       .is('is_correct', null)
+      .eq('practice_attempts.status', 'needs_review')
       .order('answered_at', { ascending: true })
       .limit(50);
     if (error) {
