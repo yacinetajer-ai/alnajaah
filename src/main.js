@@ -200,7 +200,7 @@ async function loadGroups(){
  const ids=(membership.data||[]).map(x=>x.group_id);
  let groups=[];
  if(ids.length){
-  const result=await db.from('class_groups').select('id,name,description,academic_year,invite_code,subject_id,teacher_id,owner_id,institution_id,group_type,visibility,join_policy,is_active').in('id',ids).eq('is_active',true).order('name');
+  const result=await db.from('class_groups').select('id,name,description,academic_year,subject_id,teacher_id,owner_id,institution_id,group_type,visibility,join_policy,is_active').in('id',ids).eq('is_active',true).order('name');
   if(result.error){$('groupList').innerHTML='<p class="text-sm text-red-600">تعذر تحميل أقسامك: '+esc(result.error.message)+'</p>';return}
   groups=result.data||[];
  }
@@ -261,7 +261,7 @@ async function loadGroupJoinRequests(groupId,canManage){
  list.innerHTML=(result.data||[]).map(x=>'<article class="border rounded-lg p-3 flex flex-wrap justify-between gap-2"><div><b class="text-sm">'+esc(x.full_name||x.username||'تلميذ')+'</b><p class="text-xs muted">'+esc(x.message||'طلب انضمام')+'</p></div><div class="flex gap-2"><button type="button" class="btn primary text-xs" data-review-request="'+x.id+'" data-approve="true">قبول</button><button type="button" class="btn soft text-xs" data-review-request="'+x.id+'" data-approve="false">رفض</button></div></article>').join('');
 }
 async function openGroup(id){
- const result=await db.from('class_groups').select('*').eq('id',id).single();
+ const result=await db.from('class_groups').select('id,institution_id,name,grade,academic_year,subject_id,teacher_id,owner_id,created_by,description,group_type,visibility,join_policy,cover_path,is_active,created_at,updated_at').eq('id',id).single();
  if(result.error)return toast(result.error.message);
  activeGroup=result.data;
  const canManage=canManageClassGroup(activeGroup);
