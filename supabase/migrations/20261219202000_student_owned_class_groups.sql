@@ -13,6 +13,9 @@ alter table public.class_groups
 
 -- Students are owners, not teachers. Keep teacher_id for legacy teacher-led groups.
 alter table public.class_groups alter column teacher_id drop not null;
+alter table public.class_groups drop constraint if exists class_groups_teacher_id_fkey;
+alter table public.class_groups add constraint class_groups_teacher_id_fkey
+  foreign key (teacher_id) references auth.users(id) on delete set null;
 
 alter table public.class_group_members
   add column if not exists group_role text not null default 'member';
@@ -62,7 +65,7 @@ create table if not exists public.class_group_invites (
   id uuid primary key default gen_random_uuid(),
   group_id uuid not null references public.class_groups(id) on delete cascade,
   invite_code text not null unique,
-  created_by uuid not null references public.profiles(id) on delete restrict,
+  created_by uuid references public.profiles(id) on delete set null,
   expires_at timestamptz not null,
   max_uses integer not null default 20 check (max_uses between 1 and 200),
   use_count integer not null default 0 check (use_count >= 0),
@@ -584,6 +587,44 @@ begin
 end;
 $$;
 
+create or replace function public.list_class_group_invites(p_group_id uuid)
+returns table(id uuid,expires_at timestamptz,max_uses integer,use_count integer,revoked_at timestamptz,created_at timestamptz)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $
+begin
+  if not public.can_manage_class_group(p_group_id) then raise exception 'forbidden' using errcode='42501'; end if;
+  return query
+  select i.id,i.expires_at,i.max_uses,i.use_count,i.revoked_at,i.created_at
+  from public.class_group_invites i
+  where i.group_id=p_group_id order by i.created_at desc limit 30;
+end;
+$;
+
+create or replace function public.review_class_group_report(p_report_id uuid,p_status text)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $
+declare v_group_id uuid;
+begin
+  if p_status not in ('reviewed','closed') then raise exception 'invalid_report_status'; end if;
+  select group_id into v_group_id from public.class_group_reports where id=p_report_id;
+  if v_group_id is null or not public.can_manage_class_group(v_group_id) then
+    raise exception 'forbidden' using errcode='42501';
+  end if;
+  update public.class_group_reports
+  set status=p_status,reviewed_by=(select auth.uid()),reviewed_at=now()
+  where id=p_report_id;
+  insert into public.class_group_activity_logs(group_id,actor_id,action,details)
+  values(v_group_id,(select auth.uid()),'report_reviewed',jsonb_build_object('report_id',p_report_id,'status',p_status));
+  return true;
+end;
+$;
+
 create or replace function public.revoke_class_group_invite(p_invite_id uuid)
 returns boolean
 language plpgsql
@@ -884,6 +925,8 @@ revoke all on function public.join_public_class_group(uuid) from public, anon;
 revoke all on function public.request_class_group_join(uuid,text) from public, anon;
 revoke all on function public.cancel_class_group_join_request(uuid) from public, anon;
 revoke all on function public.review_class_group_join_request(uuid,boolean) from public, anon;
+revoke all on function public.list_class_group_invites(uuid) from public, anon;
+revoke all on function public.review_class_group_report(uuid,text) from public, anon;
 revoke all on function public.create_class_group_invite(uuid,integer,integer) from public, anon;
 revoke all on function public.revoke_class_group_invite(uuid) from public, anon;
 revoke all on function public.list_class_group_members(uuid) from public, anon;
@@ -905,6 +948,8 @@ grant execute on function public.join_public_class_group(uuid) to authenticated;
 grant execute on function public.request_class_group_join(uuid,text) to authenticated;
 grant execute on function public.cancel_class_group_join_request(uuid) to authenticated;
 grant execute on function public.review_class_group_join_request(uuid,boolean) to authenticated;
+grant execute on function public.list_class_group_invites(uuid) to authenticated;
+grant execute on function public.review_class_group_report(uuid,text) to authenticated;
 grant execute on function public.create_class_group_invite(uuid,integer,integer) to authenticated;
 grant execute on function public.revoke_class_group_invite(uuid) to authenticated;
 grant execute on function public.list_class_group_members(uuid) to authenticated;
