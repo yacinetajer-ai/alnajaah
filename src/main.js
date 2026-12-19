@@ -71,8 +71,9 @@ async function renderExamResults(){
   const sourceLink=x.source_url&&/^https:\/\//i.test(x.source_url)?'<a class="text-xs underline text-blue-700" href="'+esc(x.source_url)+'" target="_blank" rel="noopener noreferrer">المصدر: '+esc(x.source_label||'فتح المصدر')+'</a>':(x.source_label?'<p class="text-xs muted">'+esc(x.source_label)+'</p>':'');const verification=x.verification_status==='verified'&&x.is_official?'<span class="badge bg-emerald-50 text-emerald-800">ملف موثّق</span>':'';
   const verifiedBem=String(x.exam_type||'BEM')==='BEM'&&x.is_published===true&&x.is_official===true&&x.verification_status==='verified'&&(x.image_paths||[]).some(p=>String(p).toLowerCase().endsWith('.pdf'));
   const simulator=verifiedBem?'<button type="button" class="btn primary text-xs" data-start-bem-session="'+x.id+'">ابدأ المحاكاة / استئنافها</button>':'';
+  const adminDuration=verifiedBem&&profile?.role==='super_admin'?'<button type="button" class="btn soft text-xs" data-set-bem-duration="'+x.id+'" data-current-duration="'+(x.duration_minutes||'')+'">تحديد/تعديل المدة الموثقة</button>':'';
   const durationLabel=verifiedBem?(x.duration_minutes?'المدة الموثقة: '+Number(x.duration_minutes)+' دقيقة':'المدة غير محددة — المؤقت غير مفعل'):'';
-return '<article class="card p-5"><span class="badge">'+esc(subjectName(x.subject_id))+' · '+esc(kind)+' · '+x.year+'</span><h3 class="font-black mt-3">'+esc(x.title)+'</h3>'+(verification?'<div class="mt-2">'+verification+'</div>':'')+(sourceLink?'<div class="mt-2">'+sourceLink+'</div>':'')+(durationLabel?'<p class="text-xs muted mt-2">'+esc(durationLabel)+'</p>':'')+(files||images||solutions?'<div class="flex flex-wrap gap-2 mt-3">'+files+solutions+simulator+'</div>'+images:'<p class="text-sm text-amber-800 bg-amber-50 rounded-xl p-3 mt-3">لا يتوفر لهذا السجل ملف PDF داخلي صالح للتحميل.</p>')+'</article>';
+return '<article class="card p-5"><span class="badge">'+esc(subjectName(x.subject_id))+' · '+esc(kind)+' · '+x.year+'</span><h3 class="font-black mt-3">'+esc(x.title)+'</h3>'+(verification?'<div class="mt-2">'+verification+'</div>':'')+(sourceLink?'<div class="mt-2">'+sourceLink+'</div>':'')+(durationLabel?'<p class="text-xs muted mt-2">'+esc(durationLabel)+'</p>':'')+(files||images||solutions?'<div class="flex flex-wrap gap-2 mt-3">'+files+solutions+simulator+adminDuration+'</div>'+images:'<p class="text-sm text-amber-800 bg-amber-50 rounded-xl p-3 mt-3">لا يتوفر لهذا السجل ملف PDF داخلي صالح للتحميل.</p>')+'</article>';
  });
  const quarterly=rows.filter(x=>String(x.exam_type||'BEM')!=='BEM'),bem=rows.filter(x=>String(x.exam_type||'BEM')==='BEM');
  const qBox=$('quarterlyExamList'),bemBox=$('examList');
@@ -278,6 +279,21 @@ async function openBemExamSimulator(examId){
 $('bemSimulatorAddAnswer')?.addEventListener('click',()=>{if(activeBemSession?.status==='in_progress')addBemExamAnswerRow()});
 $('bemSimulatorSubmit')?.addEventListener('click',()=>submitBemExamSession(false));
 $('bemSimulatorClose')?.addEventListener('click',()=>{stopBemExamTimer();$('bemSimulatorModal').classList.add('hidden');$('bemSimulatorModal').classList.remove('flex')});
+$('examList')?.addEventListener('click',async event=>{
+ const button=event.target.closest('[data-set-bem-duration]');if(!button)return;
+ if(profile?.role!=='super_admin')return toast('تحديد مدة الامتحان متاح للمسؤول الأعلى فقط.');
+ const raw=prompt('أدخل المدة بالدقائق من 30 إلى 240 من مصدر موثق، أو اتركها فارغة لإلغاء المؤقت:',button.dataset.currentDuration||'');
+ if(raw===null)return;
+ const duration=raw.trim()===''?null:Number(raw);
+ if(duration!==null&&(!Number.isInteger(duration)||duration<30||duration>240))return toast('يجب إدخال عدد صحيح بين 30 و240 دقيقة.');
+ button.disabled=true;
+ const result=await db.rpc('admin_set_bem_exam_duration',{p_exam_paper_id:button.dataset.setBemDuration,p_duration_minutes:duration});
+ button.disabled=false;
+ if(result.error)return toast('تعذر تحديث المدة: '+result.error.message+'. تحقق من تطبيق ترحيل جلسات BEM أولاً.');
+ toast(duration===null?'أُزيلت مدة الامتحان وأُوقف المؤقت.':'تم حفظ المدة الموثقة: '+duration+' دقيقة.');
+ await loadPublic();
+});
+
 $('bemSimulatorModal')?.addEventListener('click',event=>{if(event.target===$('bemSimulatorModal')){stopBemExamTimer();$('bemSimulatorModal').classList.add('hidden');$('bemSimulatorModal').classList.remove('flex')}});
 document.addEventListener('click',event=>{
  const start=event.target.closest('[data-start-bem-session]');
