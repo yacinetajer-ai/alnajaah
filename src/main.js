@@ -219,6 +219,21 @@ async function loadGroups(){
  }
  if(activeGroup&&ids.includes(activeGroup.id))await openGroup(activeGroup.id);
 }
+async function loadGroupInvites(groupId,canManage){
+ const panel=$('groupInvitesPanel'),list=$('groupInvitesList');
+ if(!panel||!list)return;
+ if(!canManage){panel.classList.add('hidden');return}
+ const result=await db.rpc('list_class_group_invites',{p_group_id:groupId});
+ if(result.error){panel.classList.add('hidden');return}
+ const rows=result.data||[];
+ panel.classList.remove('hidden');
+ list.innerHTML=rows.map(invite=>{
+  const expired=new Date(invite.expires_at).getTime()<=Date.now();
+  const revoked=!!invite.revoked_at;
+  const status=revoked?'ملغى':expired?'منتهي':'نشط';
+  return '<article class="border rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2"><div><b class="text-xs">'+status+'</b><p class="text-[11px] muted">استخدم '+Number(invite.use_count||0)+' من '+Number(invite.max_uses||0)+' · ينتهي '+new Date(invite.expires_at).toLocaleDateString('ar-DZ')+'</p></div>'+(!revoked&&!expired?'<button type="button" class="text-xs text-rose-700 underline" data-revoke-group-invite="'+invite.id+'">إلغاء الرمز</button>':'')+'</article>';
+ }).join('')||'<p class="text-xs muted">لم تُنشأ رموز دعوة بعد.</p>';
+}
 async function loadGroupMembers(groupId,canManage){
  const panel=$('groupMembersPanel'),list=$('groupMembersList');
  if(!panel||!list)return;
@@ -260,8 +275,22 @@ async function openGroup(id){
   const invite=await db.rpc('create_class_group_invite',{p_group_id:activeGroup.id,p_valid_days:7,p_max_uses:20});
   if(invite.error)return toast('تعذر إنشاء الدعوة: '+invite.error.message);
   const code=invite.data;
+  await loadGroupInvites(id,canManage);
   try{await navigator.clipboard.writeText(code);toast('نُسخ رمز الدعوة الصالح 7 أيام: '+code)}
   catch{window.prompt('انسخ رمز الدعوة (صالح 7 أيام)',code)}
+ };
+ $('refreshGroupInvites').onclick=()=>loadGroupInvites(id,canManage);
+ $('editGroup').classList.toggle('hidden',!canManage);
+ $('editGroup').onclick=async()=>{
+  const name=window.prompt('اسم القسم',activeGroup.name);if(name===null)return;
+  const description=window.prompt('وصف القسم',activeGroup.description||'');if(description===null)return;
+  const typeMap={'study_class':'قسم دراسي','revision':'مراجعة','collaboration':'تعاون','bem_prep':'التحضير للبيام'};
+  const typeLabel=window.prompt('نوع القسم: study_class / revision / collaboration / bem_prep',activeGroup.group_type||'study_class');if(typeLabel===null)return;
+  const visibility=window.prompt('الخصوصية: public / private',activeGroup.visibility||'private');if(visibility===null)return;
+  const joinPolicy=window.prompt('الانضمام: open / approval / invite_only',activeGroup.join_policy||'invite_only');if(joinPolicy===null)return;
+  const updated=await db.rpc('update_class_group_details',{p_group_id:id,p_name:name,p_description:description,p_group_type:typeLabel,p_visibility:visibility,p_join_policy:joinPolicy,p_subject_id:activeGroup.subject_id||null});
+  if(updated.error)return toast('تعذر تعديل القسم: '+updated.error.message);
+  await openGroup(id);await loadGroups();toast('تم تحديث إعدادات القسم.');
  };
  $('deleteGroup').onclick=async()=>{
   if(!activeGroup||!confirm('سيتم أرشفة القسم مع الاحتفاظ برسائله وعضوياته. لا يمكن للمالك الطالب أرشفة قسم ما زال يضم أعضاء آخرين. هل تريد المتابعة؟'))return;
@@ -296,7 +325,7 @@ async function openGroup(id){
   toast('تم إرسال البلاغ إلى الجهة المشرفة.');
  };
  $('messageText').disabled=false;$('sendBtn').disabled=false;
- await Promise.all([loadGroupMembers(id,canManage),loadGroupJoinRequests(id,canManage),loadMessages()]);
+ await Promise.all([loadGroupMembers(id,canManage),loadGroupJoinRequests(id,canManage),loadGroupInvites(id,canManage),loadMessages()]);
  if(groupChannel)db.removeChannel(groupChannel);
  groupChannel=db.channel('class-chat-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'class_messages',filter:'group_id=eq.'+id},payload=>{if(payload.new.sender_id!==user.id)appendMessage(payload.new)}).subscribe();
 }
@@ -991,6 +1020,13 @@ $('groupMembersList').addEventListener('click',async e=>{
  if(role){const r=await db.rpc('set_class_group_member_role',{p_group_id:activeGroup.id,p_user_id:role.dataset.groupRoleUser,p_group_role:role.dataset.nextRole});if(r.error)return toast(r.error.message);await loadGroupMembers(activeGroup.id,true);toast('تم تحديث صلاحية العضو.');return}
  const remove=e.target.closest('[data-remove-member]');
  if(remove){if(!confirm('هل تريد إزالة هذا العضو من القسم؟'))return;const r=await db.rpc('remove_class_group_member',{p_group_id:activeGroup.id,p_user_id:remove.dataset.removeMember});if(r.error)return toast(r.error.message);await loadGroupMembers(activeGroup.id,true);toast('تمت إزالة العضو.')}
+});
+$('groupInvitesList').addEventListener('click',async e=>{
+ const revoke=e.target.closest('[data-revoke-group-invite]');if(!revoke)return;
+ if(!confirm('إلغاء رمز الدعوة؟ لن يتمكن الزملاء من استخدامه بعد الآن.'))return;
+ const result=await db.rpc('revoke_class_group_invite',{p_invite_id:revoke.dataset.revokeGroupInvite});
+ if(result.error)return toast('تعذر إلغاء الرمز: '+result.error.message);
+ await loadGroupInvites(activeGroup.id,canManageClassGroup(activeGroup));toast('تم إلغاء رمز الدعوة.');
 });
 $('groupRequestsList').addEventListener('click',async e=>{
  const review=e.target.closest('[data-review-request]');if(!review)return;
