@@ -173,7 +173,7 @@ language sql
 stable
 security definer
 set search_path = pg_catalog, public, pg_temp
-as $
+as $$
   select public.can_manage_class_group(p_group_id)
     or exists (
       select 1 from public.class_group_members m
@@ -182,7 +182,7 @@ as $
       where m.group_id=p_group_id and m.user_id=(select auth.uid())
         and m.group_role='assistant' and p.is_active=true and g.is_active=true
     );
-$;
+$$;
 
 drop policy if exists class_group_invites_manager_read on public.class_group_invites;
 create policy class_group_invites_manager_read on public.class_group_invites
@@ -255,7 +255,7 @@ create or replace function public.create_managed_class_group(
 language plpgsql
 security definer
 set search_path = pg_catalog, public, pg_temp
-as $
+as $$
 declare
   v_uid uuid:=(select auth.uid());
   v_role text;
@@ -279,7 +279,7 @@ begin
   where id=v_group_id;
   return v_group_id;
 end;
-$;
+$$;
 
 create or replace function public.create_student_class_group(
   p_name text,
@@ -604,7 +604,7 @@ language plpgsql
 stable
 security definer
 set search_path = pg_catalog, public, pg_temp
-as $
+as $$
 begin
   if not public.can_manage_class_group(p_group_id) then raise exception 'forbidden' using errcode='42501'; end if;
   return query
@@ -612,14 +612,14 @@ begin
   from public.class_group_invites i
   where i.group_id=p_group_id order by i.created_at desc limit 30;
 end;
-$;
+$$;
 
 create or replace function public.review_class_group_report(p_report_id uuid,p_status text)
 returns boolean
 language plpgsql
 security definer
 set search_path = pg_catalog, public, pg_temp
-as $
+as $$
 declare v_group_id uuid;
 begin
   if p_status not in ('reviewed','closed') then raise exception 'invalid_report_status'; end if;
@@ -634,7 +634,7 @@ begin
   values(v_group_id,(select auth.uid()),'report_reviewed',jsonb_build_object('report_id',p_report_id,'status',p_status));
   return true;
 end;
-$;
+$$;
 
 create or replace function public.revoke_class_group_invite(p_invite_id uuid)
 returns boolean
