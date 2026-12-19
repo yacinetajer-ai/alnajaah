@@ -104,7 +104,7 @@ test('mastery estimates use smoothing and recommendation thresholds require accu
 
 
 test('teacher review is limited to submitted attempts awaiting review', async () => {
-  const guard = await readFile(new URL('../supabase/migrations/20261219110000_guard_written_answer_review_submission.sql', import.meta.url), 'utf8');
+  const guard = await readFile(new URL('../supabase/migrations/20261219101644_guard_written_answer_review_submission.sql', import.meta.url), 'utf8');
   assert.ok(guard.includes('attempt_not_ready_for_review'));
   assert.ok(moduleSource.includes(".eq('practice_attempts.status', 'needs_review')"));
 });
