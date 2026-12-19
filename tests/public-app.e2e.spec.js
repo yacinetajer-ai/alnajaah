@@ -155,7 +155,7 @@ test('learning path assessment saves a submitted answer and unlocks stage comple
   await page.goto('/');
   await expect(page.locator('#mainNav a[href="/learn"]')).toBeVisible();
   await page.locator('.home-subject-card [data-learning-open-subject]').first().click();
-  await expect(page).toHaveURL(/\\/learn\\?subject=subject-1$/);
+  await expect(page).toHaveURL(/\/learn\?subject=subject-1$/);
   await expect(page.locator('#learningPaths')).toBeVisible();
   await expect(page.locator('#learningPathContent')).toContainText('اللغة العربية');
   await expect(page.locator('.learning-path-header h2')).toHaveText('اللغة العربية');
