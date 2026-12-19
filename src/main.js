@@ -11,6 +11,29 @@ const edge=SUPABASE_URL+'/functions/v1/';let user=null,profile=null,authReady=fa
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'\&amp;','<':'\&lt;','>':'\&gt;','"':'\&quot;',"'":'\&#39;'}[c]));
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),4000)}
 function subjectName(id){return subjects.find(x=>x.id===id)?.name||'عام'}
+
+function renderHomeDashboard(){
+ const grid=$('homeSubjectGrid');if(!grid)return;
+ const iconFor=name=>name.includes('رياض')?'∑':name.includes('عربي')?'أ':name.includes('فرنسي')?'🇫🇷':name.includes('إنجليزي')?'🇬🇧':name.includes('طبيعة')?'🧬':name.includes('فيزي')?'⚛️':name.includes('تاريخ')?'🌍':name.includes('إسلام')?'☪️':'⚖️';
+ const lessonCount=publicLessons.reduce((n,x)=>n+lessonTopics(x.title).length,0);
+ if($('homeSubjectCount'))$('homeSubjectCount').textContent=String(subjects.length);
+ if($('homeLessonCount'))$('homeLessonCount').textContent=String(lessonCount);
+ if($('homeExamCount'))$('homeExamCount').textContent=String(publicExams.length);
+ grid.innerHTML=subjects.map(subject=>{
+  const count=publicLessons.filter(x=>x.subject_id===subject.id).reduce((n,x)=>n+lessonTopics(x.title).length,0);
+  return '<article class="home-subject-card"><div class="home-subject-icon" aria-hidden="true">'+iconFor(subject.name)+'</div><div><b>'+esc(subject.name)+'</b><small>'+count+' درس منشور</small></div><a href="#lessons" data-home-subject="'+subject.id+'">ابدأ التعلم</a></article>';
+ }).join('')||'<p class="card p-4">لا توجد مواد نشطة متاحة حالياً.</p>';
+ const latest=[...publicLessons].sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0)).slice(0,3);
+ const latestBox=$('homeLatestLessons');
+ if(latestBox)latestBox.innerHTML=latest.map(x=>'<div class="home-latest-row"><span>'+esc(subjectName(x.subject_id))+' · '+esc(x.title)+'</span><a href="#lessons" data-home-subject="'+x.subject_id+'">فتح</a></div>').join('')||'<p class="muted text-sm">لا توجد دروس منشورة لعرضها حالياً.</p>';
+}
+document.addEventListener('click',event=>{
+ const subjectLink=event.target.closest('[data-home-subject]');
+ if(subjectLink){const filter=$('lessonFilterSubject');if(filter){filter.value=subjectLink.dataset.homeSubject;renderLessonResults()}}
+ if(event.target.closest('#mobileMoreToggle')){const menu=$('mobileMoreMenu'),button=$('mobileMoreToggle');const opening=menu?.classList.contains('hidden');menu?.classList.toggle('hidden',!opening);button?.setAttribute('aria-expanded',String(!!opening))}
+ else if(!event.target.closest('#mobileMoreMenu')){$('mobileMoreMenu')?.classList.add('hidden');$('mobileMoreToggle')?.setAttribute('aria-expanded','false')}
+});
+
 function showAuth(){ $('authModal').classList.remove('hidden');$('authModal').classList.add('flex') }
 function closeAuth(){ $('authModal').classList.add('hidden');$('authModal').classList.remove('flex') }
 function setAuthMode(m){authMode=m;$('signupOnly').classList.toggle('hidden',m!=='signup');$('tabLogin').className='btn flex-1 '+(m==='login'?'primary':'bg-slate-100');$('tabSignup').className='btn flex-1 '+(m==='signup'?'primary':'bg-slate-100');$('authSubmit').textContent=m==='login'?'تسجيل الدخول':'إنشاء الحساب'}
@@ -119,6 +142,7 @@ async function loadPublic(){
  const activeSubjectIds=new Set(subjects.map(x=>x.id));
  publicLessons=l.data.filter(x=>!activeSubjectIds.size||activeSubjectIds.has(x.subject_id));
  publicExams=e.data.filter(x=>!activeSubjectIds.size||activeSubjectIds.has(x.subject_id));
+ renderHomeDashboard();
  const showLoadError=(id,error,label)=>{const el=$(id);if(!el)return;if(error){el.innerHTML='<div class="card p-5 border border-rose-200 text-rose-800" role="alert">تعذر تحميل '+label+': '+esc(error.message||'خطأ في الاتصال')+'。 أعد تحميل الصفحة بعد التحقق من الاتصال.</div>'}};
  const lessonTotal=String(publicLessons.reduce((total,x)=>total+lessonTopics(x.title).length,0));
  const examTotal=String(publicExams.length);
@@ -355,7 +379,7 @@ let aiConversation=[],aiCurrentConversationId=null;
 function visibleAiContent(message){if(message.displayContent!==undefined)return String(message.displayContent);if(message.content&&typeof message.content==='object'&&message.content.type==='audio')return 'رسالة صوتية';if(typeof message.content==='string')return message.content;if(Array.isArray(message.content)){return message.content.filter(x=>x?.type==='text').map(x=>x.text||'').join('\n')+(message.content.some(x=>x?.type==='image_url')?'\n[صورة مرفقة]':'')}return String(message.content??'')}
 function addAiMessage(role,content,userIndex=-1){const wrap=document.createElement('div');wrap.className='ai-message-wrap '+(role==='user'?'ai-user-wrap':'ai-assistant-wrap');wrap.dataset.role=role;wrap.dataset.userIndex=userIndex;const node=document.createElement('div');node.className='bubble '+(role==='user'?'mine':'');node.style.whiteSpace='normal';if(content&&typeof content==='object'&&content.type==='audio'){node.classList.add('ai-audio-message');node.innerHTML='<span class="text-sm font-bold">🎙️ رسالة صوتية</span><audio controls preload="none" class="block w-full mt-2"></audio>';db.storage.from('ai-voice-notes').createSignedUrl(content.path,3600).then(r=>{if(!r.error){const player=node.querySelector('audio');if(player)player.src=r.data.signedUrl}})}else if(role==='assistant'){node.classList.add('ai-response');node.innerHTML=renderAiMarkdown(content)}else{node.textContent=content;node.style.whiteSpace='pre-wrap'}wrap.append(node);const bar=document.createElement('div');bar.className='ai-message-actions';const add=(label,action,svg)=>{const b=document.createElement('button');b.type='button';b.className='ai-icon-btn';b.title=label;b.setAttribute('aria-label',label);b.dataset[action]='';b.innerHTML=svg;bar.append(b)};add(role==='user'?'نسخ السؤال':'نسخ الإجابة','copyAi','<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5H5v11h3"/></svg>');if(role==='user'){add('تعديل السؤال','editAi','<svg viewBox="0 0 24 24"><path d="m14 5 5 5M4 20l4.5-1 11-11a2 2 0 0 0-3-3l-11 11Z"/></svg>');add('إعادة الطلب','retryAi','<svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M5 9a7 7 0 0 1 13-2l2 5M4 12l2 6a7 7 0 0 0 13-3"/></svg>')}wrap.append(bar);$('aiMessages').append(wrap);return wrap}
 let aiRequestBusy=false,aiRequestController=null;
-function renderAiConversation(statusText=''){const box=$('aiMessages');if(!box)return;box.replaceChildren();if(!aiConversation.length){const greeting=document.createElement('p');greeting.className='muted text-sm text-center m-auto';greeting.innerHTML='<span class="block text-xl md:text-2xl font-extrabold leading-relaxed">مرحبًا بك! أنا النجاح، اسألني عما تريد تعلمه.</span>';box.append(greeting)}else{let lastUser=-1;aiConversation.forEach((m,i)=>{if(m.role==='user')lastUser=i;addAiMessage(m.role,m.content,lastUser)})}if(statusText){const status=document.createElement('p');status.className='ai-status text-sm';status.setAttribute('role','status');status.textContent=statusText;box.append(status)}box.scrollTop=box.scrollHeight}
+function renderAiConversation(statusText=''){const box=$('aiMessages');if(!box)return;const wasNearBottom=window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-180;box.replaceChildren();if(!aiConversation.length){const greeting=document.createElement('p');greeting.className='muted text-sm text-center m-auto';greeting.innerHTML='<span class="block text-xl md:text-2xl font-extrabold leading-relaxed">مرحبًا بك! أنا النجاح، اسألني عما تريد تعلمه.</span>';box.append(greeting)}else{let lastUser=-1;aiConversation.forEach((m,i)=>{if(m.role==='user')lastUser=i;addAiMessage(m.role,m.content,lastUser)})}if(statusText){const status=document.createElement('p');status.className='ai-status text-sm';status.setAttribute('role','status');status.textContent=statusText;box.append(status)}if(wasNearBottom)requestAnimationFrame(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'auto'}))}
 
 function renderAiMarkdown(value){
  const raw=String(value??'');let safe=esc(raw);
@@ -460,7 +484,7 @@ async function extractAttachment(file){if(file.size>10*1024*1024)throw Error('ا
  throw Error('الصيغ المدعومة: PDF وDOCX وPPTX وXLSX وXLSM وODT وTXT وCSV وRTF والصور والملفات النصية')}
 async function fileData(file){const bitmap=await createImageBitmap(file),scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();const blob=await new Promise(ok=>canvas.toBlob(ok,'image/jpeg',0.78));if(!blob)throw Error('تعذر تجهيز الصورة للقراءة');return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result));r.onerror=()=>no(Error('تعذرت قراءة الصورة'));r.readAsDataURL(blob)})}
 const aiQuestion=$('aiQuestion');
-function resizeAiComposer(){aiQuestion.style.height='auto';aiQuestion.style.height=Math.min(aiQuestion.scrollHeight,240)+'px';aiQuestion.style.overflowY=aiQuestion.scrollHeight>240?'auto':'hidden'}
+function resizeAiComposer(){aiQuestion.style.height='auto';const height=Math.max(104,Math.min(aiQuestion.scrollHeight,240));aiQuestion.style.height=height+'px';aiQuestion.style.overflowY=aiQuestion.scrollHeight>240?'auto':'hidden'}
 aiQuestion.addEventListener('input',resizeAiComposer);
 aiQuestion.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('aiChatForm').requestSubmit()}});
 let pendingAiFile=null;
