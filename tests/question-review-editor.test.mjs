@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const root = new URL('../', import.meta.url);
+const read = path => readFile(new URL(path, root), 'utf8');
+
+test('question answer keys are returned for editing only by a super-admin through a protected RPC', async () => {
+  const migration = await read('supabase/migrations/20261219221000_practice_question_review_editor.sql');
+  const practice = await read('src/practice-lab.js');
+  assert.match(migration, /admin_get_practice_question_for_review/);
+  assert.match(migration, /p\.role='super_admin'/);
+  assert.match(migration, /q\.status in \('draft','review'\)/);
+  assert.match(migration, /'correct_answer',k\.correct_answer/);
+  assert.match(migration, /revoke all on function public\.admin_get_practice_question_for_review\(uuid\) from public,anon/);
+  assert.match(practice, /db\.rpc\('admin_get_practice_question_for_review'/);
+  assert.doesNotMatch(practice, /from\('practice_answer_keys'\)/);
+});
+
+test('question edits validate source, active subject, published lesson, type and correct answer, and cannot edit published questions', async () => {
+  const migration = await read('supabase/migrations/20261219221000_practice_question_review_editor.sql');
+  const editor = migration.slice(
+    migration.indexOf('create or replace function public.admin_update_practice_question'),
+    migration.indexOf('create or replace function public.admin_review_practice_questions')
+  );
+  assert.match(editor, /p\.role='super_admin'/);
+  assert.match(editor, /status in \('draft','review'\)/);
+  assert.match(editor, /l\.is_published=true/);
+  assert.match(editor, /multiple_choice_requires_2_to_6_options/);
+  assert.match(editor, /answer_must_match_one_option/);
+  assert.match(editor, /true_false_answer_must_be_boolean/);
+  assert.match(editor, /written_answer_required/);
+  assert.match(editor, /question_source_required/);
+  assert.match(editor, /update public\.practice_answer_keys/);
+  assert.match(editor, /practice_question_edited/);
+});
+
+test('batch question review checks ownership role, unique IDs, reviewable status and source/key before publishing', async () => {
+  const migration = await read('supabase/migrations/20261219221000_practice_question_review_editor.sql');
+  const bulk = migration.slice(migration.indexOf('create or replace function public.admin_review_practice_questions'));
+  assert.match(bulk, /p\.role='super_admin'/);
+  assert.match(bulk, /cardinality\(p_question_ids\)>50/);
+  assert.match(bulk, /count\(distinct x\)/);
+  assert.match(bulk, /status in \('draft','review'\)/);
+  assert.match(bulk, /all_questions_require_source_and_answer_key/);
+  assert.match(bulk, /status=case when p_approve then 'published' else 'rejected' end/);
+  assert.match(bulk, /practice_questions_bulk_published/);
+});
+
+test('review interface supports editing, selecting multiple questions and saves edits through RPC', async () => {
+  const html = await read('index.html');
+  const practice = await read('src/practice-lab.js');
+  for (const id of ['questionEditModal','questionEditForm','questionEditPrompt','questionEditOptions','questionEditAnswer','questionEditExplanation','approveSelectedQuestions','rejectSelectedQuestions']) {
+    assert.ok(html.includes('id="' + id + '"'), id);
+  }
+  assert.match(practice, /data-edit-question/);
+  assert.match(practice, /data-select-question/);
+  assert.match(practice, /admin_update_practice_question/);
+  assert.match(practice, /admin_review_practice_questions/);
+  assert.match(practice, /admin_get_practice_question_for_review/);
+});
