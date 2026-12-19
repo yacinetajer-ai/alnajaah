@@ -121,7 +121,7 @@ test('homepage exposes unified navigation and destination pages load on demand',
   await expect(page.locator('#lessonList article')).toHaveCount(79);
   await expect(page.locator('#mainNav')).toBeVisible();
   await expect(page.locator('#mainNav a[href="/exams"]')).toBeVisible();
-  await page.locator('a.quick-link[href="/assistant"]').click();
+  await page.locator('#mainNav a[href="/assistant"]').click();
   await expect(page.locator('#aiTutor')).toBeVisible();
   await expect(page.locator('#mainNav')).toBeVisible();
   await expect(page.locator('#aiMessages')).toContainText('مرحبًا بك! أنا النجاح');
@@ -301,11 +301,11 @@ test('top navigation opens independent page routes instead of scrolling to secti
   await mockPublicSupabase(page);
   await page.goto('/');
   await expect(page.locator('#lessons')).toBeHidden();
-  await page.locator('a.quick-link[href="/lessons"]').click();
+  await page.locator('.home-shortcut[href="/lessons"]').click();
   await expect(page).toHaveURL(/\/lessons$/);
   await expect(page.locator('#lessons')).toBeVisible();
   await expect(page.locator('#exams')).toBeHidden();
-  await page.locator('a.quick-link[href="/classroom"]').click();
+  await page.locator('#mainNav a[href="/classroom"]').click();
   await expect(page).toHaveURL(/\/classroom$/);
   await expect(page.locator('#chat')).toBeVisible();
   await expect(page.locator('#lessons')).toBeHidden();
@@ -629,7 +629,7 @@ test('homepage and assistant layout remain usable from 320px through 430px', asy
         messageHeight: messages.clientHeight,
         composerBottom: rect.bottom,
         textareaHeight: question.getBoundingClientRect().height,
-        mobileNavVisible: getComputedStyle(document.querySelector('.mobile-bottom-nav')).display !== 'none'
+        mainNavVisible: getComputedStyle(document.querySelector('#mainNav')).display !== 'none'
       };
     });
     expect(layout.pageWidth).toBeLessThanOrEqual(layout.viewportWidth);
@@ -637,7 +637,7 @@ test('homepage and assistant layout remain usable from 320px through 430px', asy
     expect(layout.messageHeight).toBeGreaterThanOrEqual(300);
     expect(layout.composerBottom).toBeLessThanOrEqual(844);
     expect(layout.textareaHeight).toBeGreaterThanOrEqual(100);
-    expect(layout.mobileNavVisible).toBeTruthy();
+    expect(layout.mainNavVisible).toBeTruthy();
     await expect(page.locator('#aiSendBtn')).toBeVisible();
     await expect(page.locator('#aiAttachBtn')).toBeVisible();
   }
