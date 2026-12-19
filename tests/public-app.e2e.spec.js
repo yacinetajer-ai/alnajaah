@@ -116,11 +116,11 @@ test('homepage exposes unified navigation and destination pages load on demand',
   await expect(page.locator('#chat')).toBeHidden();
   await expect(page.locator('#aiTutor')).toBeHidden();
   await expect(page.locator('#mainNav')).toBeVisible();
-  await page.locator('#platformQuickBar a[href="/lessons"]').click();
+  await page.locator('.home-shortcut[href="/lessons"]').click();
   await expect(page).toHaveURL(/\/lessons$/);
   await expect(page.locator('#lessonList article')).toHaveCount(79);
   await expect(page.locator('#mainNav')).toBeVisible();
-  await expect(page.locator('#platformQuickBar a[href="/exams"]')).toBeVisible();
+  await expect(page.locator('#mainNav a[href="/exams"]')).toBeVisible();
   await page.locator('a.quick-link[href="/assistant"]').click();
   await expect(page.locator('#aiTutor')).toBeVisible();
   await expect(page.locator('#mainNav')).toBeVisible();
@@ -176,7 +176,7 @@ test('super-admin sees the normal public homepage until the account button is pr
 test('exam navigation remains visible and quarterly exam controls are available', async ({ page }) => {
   await mockPublicSupabase(page);
   await page.goto('/');
-  await page.locator('#platformQuickBar a[href="/exams"]').click();
+  await page.locator('#mainNav a[href="/exams"]').click();
   await expect(page).toHaveURL(/\/exams$/);
   await expect(page.locator('#mainNav')).toBeVisible();
   await expect(page.locator('#quarterlyExamList')).toBeVisible();
@@ -573,7 +573,7 @@ test('published lessons still render when the exams endpoint is unavailable', as
   }));
   await page.goto('/');
   await expect(page.locator('#lessonList article')).toHaveCount(79);
-  await page.locator('#platformQuickBar a[href="/exams"]').click();
+  await page.locator('#mainNav a[href="/exams"]').click();
   await expect(page.locator('#examList [role="alert"]')).toContainText('تعذر تحميل الامتحانات');
   await expect(page.locator('#examList')).toContainText('تعذر تحميل الامتحانات');
   await expect(page.locator('#exams a[href^="http"]')).toHaveCount(0);
