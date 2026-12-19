@@ -170,7 +170,8 @@ test('learning path assessment saves a submitted answer and unlocks stage comple
     savedAttempts = [{ ...savedAttempts[0], status: 'submitted', score: 100, correct_count: 1, objective_questions: 1, pending_review_count: 0, submitted_at: new Date().toISOString() }];
     savedAnswers = [{ attempt_id: 'attempt-draft-1', question_id: 'question-1', response: 'B', is_correct: true, feedback: 'إجابة صحيحة.', points: 1 }];
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ attempt_id: 'attempt-draft-1', total_questions: 1, objective_questions: 1, score: 100, status: 'submitted', correct_count: 1, pending_review_count: 0, answers: [{ question_id: 'question-1', response: 'B', is_correct: true, feedback: 'إجابة صحيحة.', points: 1, correct_answer: 'B', explanation: 'تفسير الاختيار.' }] }) });
-  });  await page.route('**/rest/v1/rpc/complete_learning_stage_lesson', async route => {
+  });
+  await page.route('**/rest/v1/rpc/complete_learning_stage_lesson', async route => {
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
