@@ -157,7 +157,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
   async function render() {
     await loadProgress();
     const allSubjects = getSubjects() || [];
-    console.info('[learning-paths] render', JSON.stringify({ href: location.href, selectedSubjectId, allSubjects: allSubjects.map(item => ({ id: item.id, name: item.name })), coreSubjects: coreSubjects().length }));
+
     if (!allSubjects.length) {
       root.innerHTML = '<div class="card p-5">جار تحميل بيانات المواد والدروس...</div>';
       return;
@@ -189,7 +189,14 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
     const url = new URL(location.href);
     url.pathname = '/learn';
     url.searchParams.set('subject', id);
-    window.dispatchEvent(new CustomEvent('alnajaah:navigate', { detail: { url: url.pathname + url.search } }));
+    if (typeof window.alnajaahNavigate === 'function') window.alnajaahNavigate(url.pathname + url.search);
+    else {
+      history.pushState({ scrollY: window.scrollY }, '', url.pathname + url.search);
+      const page = document.getElementById('learningPaths');
+      document.querySelectorAll('main > section').forEach(section => { section.hidden = section !== page; });
+      window.dispatchEvent(new CustomEvent('alnajaah:route', { detail: { path: '/learn' } }));
+    }
+    await render();
   }
 
   document.addEventListener('click', event => {
@@ -254,7 +261,6 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
   });
 
   window.addEventListener('alnajaah:route', event => {
-    console.info('[learning-paths] route event', JSON.stringify({ detail: event.detail, href: location.href }));
     if (event.detail?.path !== '/learn') return;
     selectedSubjectId = new URLSearchParams(location.search).get('subject') || '';
     activeLessonId = new URLSearchParams(location.search).get('stage') || '';
