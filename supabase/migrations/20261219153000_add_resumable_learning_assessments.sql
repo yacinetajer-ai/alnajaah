@@ -15,6 +15,18 @@ alter table public.practice_attempt_answers
 revoke truncate, references, trigger on public.practice_attempts, public.practice_attempt_answers
   from public, anon, authenticated;
 
+-- Completion records must not be forgeable through direct PostgREST writes.
+-- Keep legacy rows intact, but trust only a server-validated successful stage attempt.
+drop policy if exists "users manage own progress" on public.lesson_progress;
+drop policy if exists "users read own progress" on public.lesson_progress;
+create policy "users read own progress"
+  on public.lesson_progress for select to authenticated
+  using (student_id=(select auth.uid()) or (select public.is_super_admin()));
+revoke insert, update, delete, truncate, references, trigger
+  on public.lesson_progress from public, anon, authenticated;
+revoke select on public.lesson_progress from public, anon;
+grant select on public.lesson_progress to authenticated;
+
 create index if not exists practice_attempts_active_learning_context_idx
   on public.practice_attempts (student_id, mode, (context->>'lesson_id'), started_at desc)
   where status='in_progress' and context->>'kind'='learning_stage';
@@ -52,13 +64,9 @@ begin
     raise exception 'lesson_not_available' using errcode='42501';
   end if;
 
-  -- Mirror the client stage order on the server. A direct RPC caller cannot
-  -- start a later content-bearing lesson before completing every prior one.
-  -- Previously completed lessons remain reviewable.
-  if not exists (
-    select 1 from public.lesson_progress lp
-    where lp.student_id=v_uid and lp.lesson_id=v_lesson.id
-  ) and exists (
+  -- Gate progression on a successfully submitted assessment, never on the
+  -- client-writable legacy lesson_progress table.
+  if exists (
     select 1
     from public.lessons previous
     where previous.subject_id=v_lesson.subject_id
@@ -75,9 +83,9 @@ begin
         or (
           coalesce(previous.term,'غير محدد')=coalesce(v_lesson.term,'غير محدد')
           and (
-            previous.lesson_order < v_lesson.lesson_order
+            coalesce(previous.lesson_order,0) < coalesce(v_lesson.lesson_order,0)
             or (
-              previous.lesson_order=v_lesson.lesson_order
+              coalesce(previous.lesson_order,0)=coalesce(v_lesson.lesson_order,0)
               and (
                 previous.created_at < v_lesson.created_at
                 or (previous.created_at=v_lesson.created_at and previous.id < v_lesson.id)
@@ -87,8 +95,14 @@ begin
         )
       )
       and not exists (
-        select 1 from public.lesson_progress lp
-        where lp.student_id=v_uid and lp.lesson_id=previous.id
+        select 1 from public.practice_attempts completed
+        where completed.student_id=v_uid
+          and completed.mode='practice'
+          and completed.status='submitted'
+          and completed.score>=70
+          and completed.pending_review_count=0
+          and completed.context->>'kind'='learning_stage'
+          and completed.context->>'lesson_id'=previous.id::text
       )
   ) then
     raise exception 'previous_learning_stage_incomplete' using errcode='42501';
@@ -312,9 +326,107 @@ begin
 end;
 $$;
 
+create or replace function public.complete_learning_stage_lesson(p_lesson_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_lesson public.lessons%rowtype;
+begin
+  if v_uid is null then raise exception 'authentication_required' using errcode='42501'; end if;
+  if not exists (
+    select 1 from public.profiles p
+    where p.id=v_uid and p.is_active=true and p.role='student'
+  ) then
+    raise exception 'active_student_required' using errcode='42501';
+  end if;
+  if p_lesson_id is null then raise exception 'lesson_required'; end if;
+
+  select l.* into v_lesson
+  from public.lessons l
+  join public.profiles p on p.id=v_uid
+  where l.id=p_lesson_id
+    and l.is_published=true
+    and (l.institution_id is null or l.institution_id=p.institution_id);
+  if not found then
+    raise exception 'lesson_not_available' using errcode='42501';
+  end if;
+
+  -- A lesson can be completed only from this student's own submitted,
+  -- objectively passed learning-stage attempt for this exact lesson.
+  if not exists (
+    select 1 from public.practice_attempts a
+    where a.student_id=v_uid
+      and a.mode='practice'
+      and a.status='submitted'
+      and a.score>=70
+      and a.pending_review_count=0
+      and a.context->>'kind'='learning_stage'
+      and a.context->>'lesson_id'=p_lesson_id::text
+  ) then
+    raise exception 'successful_stage_assessment_required' using errcode='42501';
+  end if;
+
+  -- Re-check prerequisites inside the trusted function to prevent direct RPC
+  -- calls from fabricating or skipping progression.
+  if exists (
+    select 1
+    from public.lessons previous
+    where previous.subject_id=v_lesson.subject_id
+      and previous.is_published=true
+      and coalesce(nullif(btrim(previous.detailed_content),''),nullif(btrim(previous.content),'')) is not null
+      and (
+        (case coalesce(previous.term,'غير محدد')
+          when 'الفصل الأول' then 1 when 'الفصل الثاني' then 2
+          when 'الفصل الثالث' then 3 else 4 end)
+        <
+        (case coalesce(v_lesson.term,'غير محدد')
+          when 'الفصل الأول' then 1 when 'الفصل الثاني' then 2
+          when 'الفصل الثالث' then 3 else 4 end)
+        or (
+          coalesce(previous.term,'غير محدد')=coalesce(v_lesson.term,'غير محدد')
+          and (
+            coalesce(previous.lesson_order,0) < coalesce(v_lesson.lesson_order,0)
+            or (
+              coalesce(previous.lesson_order,0)=coalesce(v_lesson.lesson_order,0)
+              and (
+                previous.created_at < v_lesson.created_at
+                or (previous.created_at=v_lesson.created_at and previous.id < v_lesson.id)
+              )
+            )
+          )
+        )
+      )
+      and not exists (
+        select 1 from public.practice_attempts completed
+        where completed.student_id=v_uid
+          and completed.mode='practice'
+          and completed.status='submitted'
+          and completed.score>=70
+          and completed.pending_review_count=0
+          and completed.context->>'kind'='learning_stage'
+          and completed.context->>'lesson_id'=previous.id::text
+      )
+  ) then
+    raise exception 'previous_learning_stage_incomplete' using errcode='42501';
+  end if;
+
+  insert into public.lesson_progress(student_id,lesson_id)
+  values(v_uid,p_lesson_id)
+  on conflict(student_id,lesson_id) do nothing;
+
+  return jsonb_build_object('lesson_id',p_lesson_id,'completed',true);
+end;
+$$;
+
 revoke all on function public.start_learning_stage_attempt(uuid[],uuid) from public, anon;
 revoke all on function public.save_learning_stage_answer(uuid,uuid,jsonb,bigint) from public, anon;
 revoke all on function public.finalize_learning_stage_attempt(uuid) from public, anon;
 grant execute on function public.start_learning_stage_attempt(uuid[],uuid) to authenticated;
 grant execute on function public.save_learning_stage_answer(uuid,uuid,jsonb,bigint) to authenticated;
 grant execute on function public.finalize_learning_stage_attempt(uuid) to authenticated;
+revoke all on function public.complete_learning_stage_lesson(uuid) from public, anon;
+grant execute on function public.complete_learning_stage_lesson(uuid) to authenticated;
