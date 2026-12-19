@@ -80,6 +80,209 @@ return '<article class="card p-5"><span class="badge">'+esc(subjectName(x.subjec
  if(bemBox)bemBox.innerHTML=makeCards(bem).join('')||'<div class="card p-5">لا توجد مواضيع شهادة التعليم المتوسط بصيغة PDF مرفوعة في أرشيف المنصة بعد. لا نعرض روابط لمواقع خارجية بديلة.</div>';
 }
 
+
+let activeBemSession=null;
+let activeBemExam=null;
+let bemAnswerVersions=new Map();
+let bemSaveTimers=new Map();
+let bemTimerHandle=null;
+let bemSubmitting=false;
+
+function getExamPdfProxyUrl(path){
+ const value=String(path||'');
+ if(!value||!value.toLowerCase().endsWith('.pdf'))return null;
+ if(value.startsWith('https://')){
+  try{
+   const url=new URL(value);
+   const allowed=['onec-dz.net','www.onec-dz.net','bem-algerie.net','www.bem-algerie.net','dzeducative.com','www.dzeducative.com','ency-education.net','www.ency-education.net','etudook.com','www.etudook.com','eddirasa.com','www.eddirasa.com'];
+   if(!allowed.includes(url.hostname.toLowerCase()))return null;
+   return '/api/exam-pdf?url='+encodeURIComponent(url.href);
+  }catch{return null}
+ }
+ if(value.startsWith('http://')||value.split('/').some(part=>!part||part==='..'))return null;
+ return '/files/exams/'+value.split('/').map(encodeURIComponent).join('/');
+}
+
+function setBemSimulatorStatus(message,isError=false){
+ const node=$('bemSimulatorSaveStatus');if(!node)return;
+ node.textContent=message;
+ node.classList.toggle('text-rose-700',!!isError);
+ node.classList.toggle('text-emerald-700',!isError);
+}
+
+function addBemExamAnswerRow(questionRef='',response='',version=0){
+ const host=$('bemSimulatorAnswers');if(!host)return null;
+ host.querySelector('[data-bem-empty]')?.remove();
+ const row=document.createElement('article');
+ row.className='card p-3 space-y-2';
+ row.dataset.bemAnswerRow='true';
+ const refLabel=document.createElement('label');
+ refLabel.className='block text-xs font-bold';
+ refLabel.textContent='رقم السؤال أو الجزء';
+ const ref=document.createElement('input');
+ ref.className='field mt-1';ref.maxLength=120;ref.placeholder='مثال: التمرين 1 — السؤال 2';
+ ref.value=questionRef;ref.dataset.bemQuestionRef='true';
+ const answerLabel=document.createElement('label');
+ answerLabel.className='block text-xs font-bold';
+ answerLabel.textContent='إجابتك';
+ const answer=document.createElement('textarea');
+ answer.className='field mt-1';answer.rows=4;answer.maxLength=12000;
+ answer.placeholder='اكتب إجابتك هنا...';answer.value=response;answer.dataset.bemResponse='true';
+ const status=document.createElement('p');
+ status.className='text-[11px] muted';status.dataset.bemAnswerStatus='true';
+ status.textContent=questionRef?'إجابة مستعادة — جاهزة للتعديل.':'لم تحفظ بعد.';
+ refLabel.append(ref);answerLabel.append(answer);row.append(refLabel,answerLabel,status);host.append(row);
+ if(questionRef){bemAnswerVersions.set(questionRef,Number(version||0));row.dataset.bemSavedRef=questionRef;if(Number(version)>0)ref.readOnly=true;}
+ ref.addEventListener('input',()=>queueBemAnswerSave(row));
+ answer.addEventListener('input',()=>queueBemAnswerSave(row));
+ return row;
+}
+
+function queueBemAnswerSave(row){
+ if(!activeBemSession||activeBemSession.status!=='in_progress')return;
+ const previous=bemSaveTimers.get(row);if(previous)clearTimeout(previous);
+ const timer=setTimeout(()=>saveBemAnswerRow(row).catch(error=>setBemSimulatorStatus('تعذر حفظ الإجابة: '+error.message,true)),650);
+ bemSaveTimers.set(row,timer);
+ const status=row.querySelector('[data-bem-answer-status]');if(status)status.textContent='جار حفظ التعديل...';
+}
+
+async function saveBemAnswerRow(row){
+ if(!activeBemSession||activeBemSession.status!=='in_progress')return false;
+ const timer=bemSaveTimers.get(row);if(timer)clearTimeout(timer);bemSaveTimers.delete(row);
+ const refInput=row.querySelector('[data-bem-question-ref]');
+ const responseInput=row.querySelector('[data-bem-response]');
+ const status=row.querySelector('[data-bem-answer-status]');
+ const ref=String(refInput?.value||'').trim();
+ const response=String(responseInput?.value||'');
+ if(!ref&&!response)return true;
+ if(!ref){if(status)status.textContent='أدخل رقم السؤال أو الجزء قبل الحفظ.';return false;}
+ const rows=[...($('bemSimulatorAnswers')?.querySelectorAll('[data-bem-answer-row]')||[])];
+ if(rows.some(other=>other!==row&&String(other.querySelector('[data-bem-question-ref]')?.value||'').trim()===ref)){
+  if(status)status.textContent='مرجع السؤال مكرر؛ اختر مرجعاً مختلفاً.';return false;
+ }
+ const savedRef=row.dataset.bemSavedRef||'';
+ if(savedRef&&savedRef!==ref){if(status)status.textContent='لا يمكن تغيير مرجع إجابة محفوظة؛ أضف صفاً جديداً.';return false;}
+ const expected=Number(bemAnswerVersions.get(ref)||0);
+ const {data,error}=await db.rpc('save_bem_exam_session_answer',{
+  p_session_id:activeBemSession.session_id,
+  p_question_ref:ref,
+  p_response:response,
+  p_expected_version:expected
+ });
+ if(error){
+  if(status)status.textContent=error.code==='40001'?'تعارض حفظ مع تعديل أحدث؛ أعد تحميل الجلسة قبل المتابعة.':error.message;
+  setBemSimulatorStatus('تعذر حفظ الإجابة: '+error.message,true);return false;
+ }
+ if(data?.status==='expired'){
+  activeBemSession.status='expired';setBemExamReadOnly(true);
+  if(status)status.textContent='انتهى وقت الامتحان؛ لم يُحفظ هذا التعديل.';
+  setBemSimulatorStatus('انتهى وقت الامتحان. الجلسة الآن للقراءة فقط.',true);return false;
+ }
+ const version=Number(data?.answer_version??expected+1);
+ bemAnswerVersions.set(ref,version);row.dataset.bemSavedRef=ref;refInput.readOnly=true;
+ if(status)status.textContent='حُفظت الإجابة · '+new Date(data?.saved_at||Date.now()).toLocaleTimeString('ar-DZ');
+ setBemSimulatorStatus('تم حفظ الإجابة تلقائياً.');
+ return true;
+}
+
+async function saveAllBemExamAnswers(){
+ const rows=[...($('bemSimulatorAnswers')?.querySelectorAll('[data-bem-answer-row]')||[])];
+ for(const row of rows){if(!(await saveBemAnswerRow(row)))return false}
+ return true;
+}
+
+function setBemExamReadOnly(readOnly){
+ $('bemSimulatorAddAnswer').disabled=readOnly;
+ $('bemSimulatorSubmit').disabled=readOnly;
+ $('bemSimulatorAnswers').querySelectorAll('[data-bem-question-ref],[data-bem-response]').forEach(node=>{node.disabled=readOnly});
+}
+
+function stopBemExamTimer(){
+ if(bemTimerHandle){clearInterval(bemTimerHandle);bemTimerHandle=null}
+}
+
+async function submitBemExamSession(fromTimer=false){
+ if(!activeBemSession||bemSubmitting||activeBemSession.status!=='in_progress')return;
+ if(!fromTimer&&!confirm('بعد التسليم لن تتمكن من تعديل الإجابات. هل تريد تسليم المحاولة؟'))return;
+ bemSubmitting=true;const button=$('bemSimulatorSubmit');button.disabled=true;
+ if(!fromTimer){
+  const saved=await saveAllBemExamAnswers();
+  if(!saved){bemSubmitting=false;button.disabled=false;return}
+ }
+ setBemSimulatorStatus(fromTimer?'انتهى الوقت؛ جار إغلاق الجلسة...':'جار حفظ الإجابات وتسليم الامتحان...');
+ const {data,error}=await db.rpc('submit_bem_exam_session',{p_session_id:activeBemSession.session_id});
+ bemSubmitting=false;
+ if(error){button.disabled=false;return setBemSimulatorStatus('تعذر تسليم الامتحان: '+error.message,true)}
+ activeBemSession.status=data?.status||'submitted';
+ stopBemExamTimer();setBemExamReadOnly(true);
+ $('bemSimulatorSessionState').textContent=activeBemSession.status==='expired'?'انتهت مدة الجلسة.':'تم تسليم المحاولة.';
+ $('bemSimulatorResult').textContent='تم حفظ '+(data?.answers||[]).length+' إجابات. لا تُحتسب درجة آلية لورقة PDF حرة؛ راجع التصحيح الموثق عند توفره.';
+ setBemSimulatorStatus(activeBemSession.status==='expired'?'انتهى الوقت وأُغلقت الجلسة.':'تم تسليم الامتحان وحفظ الإجابات.');
+ const solution=(activeBemExam?.solution_paths||[]).map(getExamPdfProxyUrl).find(Boolean);
+ if(solution){
+  const link=document.createElement('button');link.type='button';link.className='btn soft text-xs mr-2';
+  link.textContent='عرض التصحيح الموثق';
+  link.addEventListener('click',()=>openExamPdf(solution,'التصحيح النموذجي — '+activeBemExam.title).catch(error=>examPdfStatus(error.message,true)));
+  $('bemSimulatorResult').append(' ',link);
+ }
+}
+
+function updateBemExamTimer(){
+ if(!activeBemSession)return;
+ const timer=$('bemSimulatorTimer');
+ if(!activeBemSession.due_at){timer.textContent='المدة غير محددة — المؤقت غير مفعل';return}
+ const remaining=Math.max(0,Math.ceil((new Date(activeBemSession.due_at).getTime()-Date.now())/1000));
+ if(remaining<=0){
+  timer.textContent='انتهى الوقت';stopBemExamTimer();
+  submitBemExamSession(true).catch(error=>setBemSimulatorStatus('تعذر إنهاء الجلسة تلقائياً: '+error.message,true));return;
+ }
+ const hours=Math.floor(remaining/3600),minutes=Math.floor((remaining%3600)/60),seconds=remaining%60;
+ timer.textContent='الوقت المتبقي: '+[hours,minutes,seconds].map(v=>String(v).padStart(2,'0')).join(':');
+}
+
+async function openBemExamSimulator(examId){
+ if(!user)return showAuth();
+ const exam=publicExams.find(row=>row.id===examId);
+ if(!exam||exam.is_published!==true||exam.is_official!==true||exam.verification_status!=='verified'||String(exam.exam_type||'BEM')!=='BEM'){
+  toast('لا يمكن بدء محاكاة إلا لامتحان BEM منشور ومتحقق رسمياً.');return;
+ }
+ const paperPath=(exam.image_paths||[]).find(path=>String(path).toLowerCase().endsWith('.pdf'));
+ const paperUrl=getExamPdfProxyUrl(paperPath);
+ if(!paperUrl){toast('لا يتوفر ملف PDF صالح لهذا الامتحان.');return}
+ const {data,error}=await db.rpc('start_bem_exam_session',{p_exam_paper_id:exam.id});
+ if(error){toast('تعذر بدء المحاكاة: '+error.message+'. قد يحتاج تحديث قاعدة البيانات إلى التطبيق أولاً.');return}
+ activeBemSession=data;activeBemExam=exam;bemAnswerVersions=new Map();
+ bemSaveTimers.forEach(timer=>clearTimeout(timer));bemSaveTimers=new Map();
+ $('bemSimulatorTitle').textContent='محاكي شهادة التعليم المتوسط';
+ $('bemSimulatorMeta').textContent=subjectName(exam.subject_id)+' · '+exam.year+' · '+(exam.session||'الدورة العادية')+' · '+exam.title;
+ $('bemSimulatorOpenPaper').onclick=()=>openExamPdf(paperUrl,exam.title).catch(error=>examPdfStatus(error.message,true));
+ $('bemSimulatorDurationNote').textContent=exam.duration_minutes?'المدة الموثقة: '+exam.duration_minutes+' دقيقة.':'لا توجد مدة موثقة لهذا الامتحان؛ المؤقت غير مفعل.';
+ $('bemSimulatorResult').textContent='';
+ $('bemSimulatorSessionState').textContent=data.resumed?'استُعيدت جلسة سابقة وإجاباتها.':'بدأت جلسة جديدة.';
+ $('bemSimulatorAnswers').replaceChildren();
+ const {data:answers,error:answersError}=await db.from('bem_exam_session_answers')
+  .select('question_ref,response,answer_version,saved_at')
+  .eq('session_id',data.session_id).order('question_ref',{ascending:true});
+ if(answersError){setBemSimulatorStatus('تعذر استعادة الإجابات: '+answersError.message,true);return}
+ (answers||[]).forEach(answer=>addBemExamAnswerRow(answer.question_ref,answer.response,answer.answer_version));
+ if(!(answers||[]).length)addBemExamAnswerRow();
+ const status=data.status||'in_progress';setBemExamReadOnly(status!=='in_progress');
+ $('bemSimulatorSubmit').textContent=status==='in_progress'?'تسليم المحاولة':'أُغلقت المحاولة';
+ $('bemSimulatorModal').classList.remove('hidden');$('bemSimulatorModal').classList.add('flex');
+ stopBemExamTimer();
+ if(status==='in_progress'&&data.due_at)bemTimerHandle=setInterval(updateBemExamTimer,1000);
+ updateBemExamTimer();
+ setBemSimulatorStatus((answers||[]).length?'تم استعادة '+answers.length+' إجابات محفوظة.':'ابدأ بكتابة إجابتك في ورقة الإجابة الرقمية.');
+}
+
+$('bemSimulatorAddAnswer')?.addEventListener('click',()=>{if(activeBemSession?.status==='in_progress')addBemExamAnswerRow()});
+$('bemSimulatorSubmit')?.addEventListener('click',()=>submitBemExamSession(false));
+$('bemSimulatorClose')?.addEventListener('click',()=>{stopBemExamTimer();$('bemSimulatorModal').classList.add('hidden');$('bemSimulatorModal').classList.remove('flex')});
+$('bemSimulatorModal')?.addEventListener('click',event=>{if(event.target===$('bemSimulatorModal')){stopBemExamTimer();$('bemSimulatorModal').classList.add('hidden');$('bemSimulatorModal').classList.remove('flex')}});
+document.addEventListener('click',event=>{
+ const start=event.target.closest('[data-start-bem-session]');
+ if(start){event.preventDefault();openBemExamSimulator(start.dataset.startBemSession).catch(error=>toast('تعذر فتح المحاكي: '+error.message))}
+});
 let activeExamPdf=null,activeExamPage=1,activeExamScale=1,activeExamRender=null;
 function examPdfStatus(message,isError=false){const node=$('examPdfStatus');if(node){node.textContent=message||'';node.classList.toggle('text-rose-700',!!isError);node.classList.toggle('text-slate-500',!isError)}}
 async function renderActiveExamPage(){
