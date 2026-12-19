@@ -137,6 +137,14 @@ revoke truncate, references, trigger on public.class_groups, public.class_group_
   public.class_messages from public, anon, authenticated;
 revoke truncate, references, trigger on public.class_group_invites, public.class_group_join_requests,
   public.class_group_reports, public.class_group_activity_logs from public, anon, authenticated;
+drop policy if exists class_group_members_manage on public.class_group_members;
+drop policy if exists class_groups_insert_teacher on public.class_groups;
+drop policy if exists class_groups_update_manager on public.class_groups;
+drop policy if exists class_groups_delete_manager on public.class_groups;
+revoke insert, update, delete on public.class_groups, public.class_group_members from public, anon, authenticated;
+revoke all on public.class_groups, public.class_group_members from public, anon;
+grant select on public.class_groups, public.class_group_members to authenticated;
+
 
 create or replace function public.can_manage_class_group(p_group_id uuid)
 returns boolean
@@ -318,6 +326,7 @@ begin
   if p_subject_id is not null and not exists(select 1 from public.subjects where id=p_subject_id and is_active=true) then
     raise exception 'invalid_or_inactive_subject';
   end if;
+  perform pg_advisory_xact_lock(hashtextextended(v_profile.id::text || ':student-class-groups',0));
   select count(*) into v_owned_count from public.class_groups
   where owner_id=v_profile.id and is_active=true;
   if v_owned_count>=5 then raise exception 'student_group_limit_reached'; end if;
@@ -470,8 +479,10 @@ begin
   if v_group.join_policy<>'open' then raise exception 'approval_or_invite_required'; end if;
   insert into public.class_group_members(group_id,user_id,member_role,group_role)
   values(v_group.id,v_profile.id,'student','member') on conflict(group_id,user_id) do nothing;
-  insert into public.class_group_activity_logs(group_id,actor_id,action)
-  values(v_group.id,v_profile.id,'member_joined_public_group');
+  if found then
+    insert into public.class_group_activity_logs(group_id,actor_id,action)
+    values(v_group.id,v_profile.id,'member_joined_public_group');
+  end if;
   return v_group.id;
 end;
 $$;
