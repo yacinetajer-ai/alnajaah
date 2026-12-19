@@ -160,6 +160,9 @@ test('assistant attachment menu exposes a camera capture input and voice recordi
   await expect(page.locator('#aiVoiceRecordBtn')).toBeVisible();
   await expect(page.locator('#aiDictateBtn')).toBeVisible();
   await expect(page.locator('#aiSendBtn')).toBeVisible();
+  await page.locator('#aiCameraAttachment').setInputFiles({ name: 'camera-test.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j5Z8AAAAASUVORK5CYII=', 'base64') });
+  await expect(page.locator('.ai-file-preview-image')).toBeVisible();
+  await expect(page.locator('#aiFilePreview')).toContainText('camera-test.png');
 });
 
 test('super-admin sees the normal public homepage until the account button is pressed', async ({ page }) => {
