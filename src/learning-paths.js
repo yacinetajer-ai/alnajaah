@@ -113,7 +113,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
     }).join('');
     root.innerHTML = `
       <div class="learning-path-header">
-        <button class="btn soft" type="button" data-learning-back>← كل المسارات</button>
+        <button class="btn soft" type="button" data-learning-back="catalog">← كل المسارات</button>
         <span class="badge">مسار تعليمي</span>
         <h2>${escapeHtml(subject.name)}</h2>
         <p>تعلّم وفق الدروس المنشورة، وأكمل كل مرحلة لتسجيل تقدمك وفتح المرحلة التالية.</p>
@@ -138,7 +138,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
     const exerciseHtml = exercises.length ? exercises.map((item, i) => `<article class="learning-content-card"><h4>نشاط ${i+1}</h4><p>${escapeHtml(item.prompt || item.question || '')}</p>${item.solution ? '<details><summary>عرض التصحيح</summary><p>'+escapeHtml(item.solution)+'</p></details>' : '<small>لم يرفق تصحيح لهذا النشاط.</small>'}</article>`).join('') : '<p class="learning-inline-note">لا توجد أنشطة منشورة لهذه المرحلة بعد.</p>';
     root.innerHTML = `
       <div class="learning-stage-view">
-        <div class="learning-stage-toolbar"><button class="btn soft" type="button" data-learning-back>← خطة المادة</button><span class="badge">${index+1} / ${lessons.length}</span></div>
+        <div class="learning-stage-toolbar"><button class="btn soft" type="button" data-learning-back="subject">← خطة المادة</button><span class="badge">${index+1} / ${lessons.length}</span></div>
         <span class="learning-kicker">${escapeHtml(subject.name)} · ${escapeHtml(lesson.term || '')} · ${escapeHtml(lesson.unit || '')}</span>
         <h2>${escapeHtml(lesson.title)}</h2>
         <div class="learning-objective"><b>هدف هذه المرحلة</b><p>فهم محتوى الدرس المنشور، واستيعاب أمثلته، ومراجعة الأنشطة المرتبطة به.</p></div>
@@ -155,6 +155,9 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
   }
 
   async function render() {
+    const routeParams = new URLSearchParams(location.search);
+    selectedSubjectId = routeParams.get('subject') || '';
+    activeLessonId = routeParams.get('stage') || '';
     await loadProgress();
     const allSubjects = getSubjects() || [];
 
@@ -209,9 +212,16 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
   root.addEventListener('click', async event => {
     const subjectButton = event.target.closest('[data-learning-open-subject]');
     if (subjectButton) { event.preventDefault(); await openSubject(subjectButton.dataset.learningOpenSubject); return; }
-    if (event.target.closest('[data-learning-back]')) {
+    const backButton = event.target.closest('[data-learning-back]');
+    if (backButton) {
       activeLessonId = '';
-      const url = new URL(location.href); url.searchParams.delete('stage'); url.searchParams.delete('subject'); history.replaceState({}, '', url);
+      const url = new URL(location.href);
+      url.searchParams.delete('stage');
+      if (backButton.dataset.learningBack === 'catalog') {
+        selectedSubjectId = '';
+        url.searchParams.delete('subject');
+      }
+      history.replaceState({}, '', url);
       await render(); return;
     }
     const stageButton = event.target.closest('[data-learning-open-stage]');
