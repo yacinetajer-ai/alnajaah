@@ -33,7 +33,7 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
     const options = (getSubjects?.() || []).map((subject) =>
       '<option value="' + escapeHtml(subject.id) + '">' + escapeHtml(subject.name) + '</option>'
     ).join('');
-    ['practiceSubject', 'questionSubject', 'questionGenerationSubject', 'reviewCardSubject'].forEach((id) => {
+    ['practiceSubject', 'questionSubject', 'questionGenerationSubject', 'questionEditSubject', 'reviewCardSubject'].forEach((id) => {
       const select = $(id);
       if (select) select.innerHTML = '<option value="">كل المواد</option>' + options;
     });
@@ -623,23 +623,127 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
     }
     $('questionAuthorPanel')?.classList.remove('hidden');
     const [{ data, error }, cards] = await Promise.all([
-      db.from('practice_questions').select('id,prompt,skill_label,source_label,status,subjects(name)').in('status', ['draft', 'review']).order('created_at', { ascending: false }).limit(50),
-      db.from('review_cards').select('id,front,source_label,status,subjects(name)').in('status', ['draft', 'review']).order('created_at', { ascending: false }).limit(50)
+      db.from('practice_questions')
+        .select('id,subject_id,lesson_id,prompt,question_type,difficulty,skill_label,source_label,status,subjects(name)')
+        .in('status', ['draft', 'review'])
+        .order('created_at', { ascending: false })
+        .limit(50),
+      db.from('review_cards').select('id,front,source_label,status,subjects(name)')
+        .in('status', ['draft', 'review'])
+        .order('created_at', { ascending: false }).limit(50)
     ]);
     const target = $('questionReviewQueue');
     if (!target) return;
     if (error) { target.textContent = 'تعذر تحميل قائمة المراجعة: ' + error.message; return; }
     target.innerHTML = data?.length ? data.map((item) =>
-      '<article class="card p-3"><b>' + escapeHtml(item.prompt) + '</b><p class="text-xs muted mt-1">' +
-      escapeHtml(item.subjects?.name || '') + ' · ' + escapeHtml(item.skill_label) + ' · ' + escapeHtml(item.source_label || 'المصدر غير محدد') +
-      '</p><div class="flex gap-2 mt-3"><button type="button" class="btn primary text-xs" data-approve-question="' + item.id + '">اعتماد ونشر</button>' +
+      '<article class="card p-3">' +
+      '<label class="flex items-start gap-2"><input type="checkbox" class="mt-1" data-select-question="' + item.id + '"><span><b>' + escapeHtml(item.prompt) + '</b></span></label>' +
+      '<p class="text-xs muted mt-2">' + escapeHtml(item.subjects?.name || '') + ' · ' + escapeHtml(item.lesson_id || 'غير مرتبط بدرس') +
+      ' · ' + escapeHtml(item.question_type) + ' · ' + difficultyLabel(item.difficulty) + ' · ' + escapeHtml(item.skill_label || '') +
+      ' · ' + escapeHtml(item.source_label || 'المصدر غير محدد') + ' · ' + escapeHtml(item.status) + '</p>' +
+      '<div class="flex flex-wrap gap-2 mt-3"><button type="button" class="btn soft text-xs" data-edit-question="' + item.id + '">تحرير السؤال والإجابة</button>' +
+      '<button type="button" class="btn primary text-xs" data-approve-question="' + item.id + '">اعتماد ونشر</button>' +
       '<button type="button" class="btn soft text-xs" data-reject-question="' + item.id + '">رفض</button></div></article>'
     ).join('') : '<p class="muted text-sm">لا توجد أسئلة بانتظار المراجعة.</p>';
     const cardTarget = $('reviewCardQueue');
     if (cardTarget) cardTarget.innerHTML = cards.error ? '<p class="text-sm text-rose-700">تعذر تحميل بطاقات المراجعة: ' + escapeHtml(cards.error.message) + '</p>' : cards.data?.length ? cards.data.map((card) =>
       '<article class="card p-3"><b>' + escapeHtml(card.front) + '</b><p class="text-xs muted mt-1">' + escapeHtml(card.subjects?.name || '') + ' · ' + escapeHtml(card.source_label || '') + '</p>' +
       '<div class="flex gap-2 mt-3"><button type="button" class="btn primary text-xs" data-approve-card="' + card.id + '">اعتماد البطاقة</button><button type="button" class="btn soft text-xs" data-reject-card="' + card.id + '">رفض</button></div></article>'
-    ).join('') : '<p class="muted text-sm">لا توجد بطاقات بانتظار المراجعة.</p>';
+    ).join('') : '<p class="muted text-sm">لا توجد بطاقات مراجعة بانتظار الاعتماد.</p>';
+  }
+
+  function closeQuestionEdit() {
+    $('questionEditModal')?.classList.add('hidden');
+    $('questionAuthorForm')?.querySelector('[name="prompt"]')?.focus();
+  }
+
+  async function openQuestionEditor(questionId) {
+    if (currentProfile()?.role !== 'super_admin') return notify('تحرير بنك الأسئلة متاح للمسؤول الأعلى فقط.');
+    const button = $('questionReviewQueue')?.querySelector('[data-edit-question="' + questionId + '"]');
+    if (button) button.disabled = true;
+    try {
+      const { data, error } = await db.rpc('admin_get_practice_question_for_review', { p_question_id: questionId });
+      if (error || !data?.question || !data?.answer_key) throw new Error(error?.message || 'لم يتم العثور على السؤال أو مفتاح إجابته.');
+      const q = data.question;
+      const key = data.answer_key;
+      $('questionEditId').value = q.id;
+      $('questionEditSubject').value = q.subject_id;
+      $('questionEditLessonId').value = q.lesson_id || '';
+      $('questionEditPrompt').value = q.prompt || '';
+      $('questionEditSkillCode').value = q.skill_code || '';
+      $('questionEditSkillLabel').value = q.skill_label || '';
+      $('questionEditDifficulty').value = String(q.difficulty || 2);
+      $('questionEditType').value = q.question_type || 'multiple_choice';
+      $('questionEditSource').value = q.source_label || '';
+      $('questionEditOptions').value = JSON.stringify(q.options || [], null, 2);
+      $('questionEditAnswer').value = JSON.stringify(key.correct_answer ?? null, null, 2);
+      $('questionEditExplanation').value = key.explanation || '';
+      $('questionEditModal').classList.remove('hidden');
+      $('questionEditPrompt').focus();
+    } catch (error) {
+      notify('تعذر فتح محرر السؤال: ' + String(error?.message || error));
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  async function saveQuestionEdit(event) {
+    event.preventDefault();
+    if (currentProfile()?.role !== 'super_admin') return notify('تحرير بنك الأسئلة متاح للمسؤول الأعلى فقط.');
+    const values = new FormData(event.currentTarget);
+    let options, answer;
+    try {
+      options = values.get('question_type') === 'multiple_choice'
+        ? JSON.parse(values.get('options') || '[]')
+        : [];
+      answer = JSON.parse(values.get('correct_answer') || 'null');
+    } catch {
+      notify('تحقق من صيغة JSON للخيارات ومفتاح الإجابة.');
+      return;
+    }
+    const payload = {
+      subject_id: values.get('subject_id'),
+      lesson_id: values.get('lesson_id') || null,
+      prompt: values.get('prompt'),
+      skill_code: values.get('skill_code'),
+      skill_label: values.get('skill_label'),
+      difficulty: Number(values.get('difficulty')),
+      question_type: values.get('question_type'),
+      options,
+      correct_answer: answer,
+      source_label: values.get('source_label'),
+      explanation: values.get('explanation')
+    };
+    const button = $('saveQuestionEdit');
+    button.disabled = true;
+    const { error } = await db.rpc('admin_update_practice_question', {
+      p_question_id: values.get('id'),
+      p_payload: payload
+    });
+    button.disabled = false;
+    if (error) return notify('تعذر حفظ التعديلات: ' + error.message);
+    closeQuestionEdit();
+    notify('حُفظت تعديلات السؤال كمسودة للمراجعة.');
+    await loadAdminQueue();
+  }
+
+  async function reviewSelectedQuestions(approve) {
+    if (currentProfile()?.role !== 'super_admin') return notify('اعتماد بنك الأسئلة متاح للمسؤول الأعلى فقط.');
+    const selected = [...($('questionReviewQueue')?.querySelectorAll('[data-select-question]:checked') || [])]
+      .map(input => input.dataset.selectQuestion);
+    if (!selected.length) return notify('حدد سؤالاً واحداً على الأقل أولاً.');
+    if (selected.length > 50) return notify('يمكن مراجعة 50 سؤالاً في الدفعة الواحدة.');
+    if (!confirm((approve ? 'سيتم اعتماد ونشر ' : 'سيتم رفض ') + selected.length + ' سؤالاً. هل تريد المتابعة؟')) return;
+    const button = $(approve ? 'approveSelectedQuestions' : 'rejectSelectedQuestions');
+    button.disabled = true;
+    const { data, error } = await db.rpc('admin_review_practice_questions', {
+      p_question_ids: selected,
+      p_approve: approve
+    });
+    button.disabled = false;
+    if (error) return notify('تعذرت مراجعة المجموعة: ' + error.message);
+    notify(approve ? 'تم اعتماد ونشر ' + Number(data || 0) + ' أسئلة.' : 'تم رفض ' + Number(data || 0) + ' أسئلة.');
+    await Promise.all([loadAdminQueue(), loadQuestionBank()]);
   }
 
   async function createQuestion(event) {
@@ -686,13 +790,19 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
   }
 
   async function reviewQuestion(event) {
+    const editButton = event.target.closest('[data-edit-question]');
+    if (editButton) {
+      await openQuestionEditor(editButton.dataset.editQuestion);
+      return;
+    }
     const button = event.target.closest('[data-approve-question],[data-reject-question],[data-approve-card],[data-reject-card]');
     if (!button) return;
     const isCard = button.hasAttribute('data-approve-card') || button.hasAttribute('data-reject-card');
     const approve = button.hasAttribute('data-approve-question') || button.hasAttribute('data-approve-card');
     const id = button.dataset.approveQuestion || button.dataset.rejectQuestion || button.dataset.approveCard || button.dataset.rejectCard;
     button.disabled = true;
-    const { error } = await db.rpc(isCard ? 'admin_review_review_card' : 'admin_review_practice_question', isCard ? { p_card_id: id, p_approve: approve } : { p_question_id: id, p_approve: approve });
+    const { error } = await db.rpc(isCard ? 'admin_review_review_card' : 'admin_review_practice_question',
+      isCard ? { p_card_id: id, p_approve: approve } : { p_question_id: id, p_approve: approve });
     if (error) { button.disabled = false; notify('تعذر تحديث حالة السؤال: ' + error.message); return; }
     notify(approve ? (isCard ? 'تم اعتماد بطاقة المراجعة ونشرها.' : 'تم اعتماد السؤال ونشره.') : (isCard ? 'تم رفض البطاقة.' : 'تم رفض السؤال.'));
     await Promise.all([loadAdminQueue(), loadQuestionBank(), loadReviewCard()]);
@@ -713,6 +823,12 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
   $('questionGenerationForm')?.addEventListener('submit', generateQuestionDrafts);
   $('reviewCardAuthorForm')?.addEventListener('submit', createReviewCard);
   $('questionReviewQueue')?.addEventListener('click', reviewQuestion);
+  $('questionEditForm')?.addEventListener('submit', saveQuestionEdit);
+  $('closeQuestionEdit')?.addEventListener('click', closeQuestionEdit);
+  $('cancelQuestionEdit')?.addEventListener('click', closeQuestionEdit);
+  $('questionEditModal')?.addEventListener('click', event => { if (event.target === $('questionEditModal')) closeQuestionEdit(); });
+  $('approveSelectedQuestions')?.addEventListener('click', () => reviewSelectedQuestions(true));
+  $('rejectSelectedQuestions')?.addEventListener('click', () => reviewSelectedQuestions(false));
   $('reviewCardQueue')?.addEventListener('click', reviewQuestion);
   $('teacherReviewQueue')?.addEventListener('click', reviewWrittenAnswer);
   $('practicePlan')?.addEventListener('click', async (event) => {
