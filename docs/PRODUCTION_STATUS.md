@@ -108,3 +108,9 @@ Do not describe the platform as a complete national BEM archive or nationally la
 - The new source test checks migration safety/guards; local Node suite passed 85/85 and source JavaScript syntax checks passed. Browser E2E was updated but awaits GitHub Actions; no local Playwright browser run was possible because the source artifact contains no node_modules and package downloads were unavailable in this environment.
 - Current bank: 9 internal drafts (1 per active subject), 0 published. Exam archive: 1 pending candidate, 0 verified official papers, 0 published corrections.
 - Current production still grants TRUNCATE, REFERENCES, and TRIGGER on practice_attempts and practice_attempt_answers to anon and authenticated at the PostgreSQL privilege layer, although direct INSERT/UPDATE/DELETE are denied and RLS policies restrict reads. A revoke is prepared in the new migration but has not been applied.
+
+
+## CI checkpoint — 2026-12-19 (commit 496fbfce)
+- GitHub Actions run 50503868426 passed: 38/38 Playwright browser tests, npm audit, syntax, smoke, production build, app-shell verification and source artifact upload.
+- Vercel preview READY: https://alnajaah-nzxpzrpni-yacinetajer-8675.vercel.app; HTTP 200 on /, /learn, /practice.
+- Playwright simulates the new RPCs. The production database migration remains unapplied, so autosave is not yet live against the actual Supabase database.

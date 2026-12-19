@@ -247,3 +247,12 @@
 3. تجهيز Supabase branch/بيئة Postgres اختبارية بعد موافقة التكلفة، وتشغيل migration الجديد هناك فقط؛ اختبر idempotency، ownership، concurrent version conflict، closed attempt، hidden answer key، teacher review integration.
 4. بعد نجاح الاختبارات وطلب موافقة صريحة، يمكن جدولة تطبيق migration على الإنتاج. لا تدمج PR ولا تنشر production قبل ذلك.
 5. بعد ذلك ابدأ مخطط BEM مستقل: جلسة امتحان، مدة/موعد انتهاء server-side، mapping للأسئلة، حفظ إجابات، تسليم idempotent، تصحيح، وسجل محاولات؛ لا تربطه بسجل exam_papers قبل وجود أسئلة موثقة ومصدر/حقوق واضحة.
+
+
+### تحقق CI والمعاينة بعد Commit 496fbfce — 2026-12-19
+- GitHub Actions run 50503868426 على commit 496fbfcecb763e7b3c35d2a1387577e1f73dd240: success.
+- Browser integration: 38/38 Playwright tests passed، بما فيها اختبار حفظ إجابة المرحلة ثم reload واستعادتها من محاكاة RPC، ثم التسليم والنتيجة.
+- Install، npm audit، syntax، smoke، production build، app-shell verification، source packaging/upload: جميعها passed.
+- Vercel deployment dpl_G2MDRp9b5FzW2xBNYqJCpCfQEMfv READY: https://alnajaah-nzxpzrpni-yacinetajer-8675.vercel.app. تحقق HTTP 200 للصفحة الرئيسية و/learn و/practice، وتأكد وجود RPC client code في bundle المنشور.
+- حدّ مهم: معاينة Vercel مرتبطة بقاعدة الإنتاج التي لم يُطبّق عليها migration الجديد؛ لذلك لا يُدّعى أن الحفظ التلقائي اختُبر حياً على قاعدة Supabase. اختبار Playwright حاكى RPCs. يلزم اختبار migration على بيئة PostgreSQL معزولة قبل تفعيل هذه الميزة فعلياً.
+- آخر commit وقت تسجيل هذا التحديث: 496fbfcecb763e7b3c35d2a1387577e1f73dd240. لا دمج إلى main ولا نشر إنتاج.
