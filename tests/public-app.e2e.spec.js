@@ -532,7 +532,7 @@ test('reference navy-blue dashboard layout and password visibility control are p
   const { readFile } = await import('node:fs/promises');
   const [html, js] = await Promise.all([readFile(new URL('../index.html', import.meta.url), 'utf8'), readFile(new URL('../src/main.js', import.meta.url), 'utf8')]);
   expect(html).toContain('class="site-header sticky top-0 z-40"');
-  expect(html).toContain('class="platform-quickbar"');
+  expect(html).toContain('id="mainNav"');
   expect(html).toContain('grid-template-areas:"history chat admin"');
   expect(html).toContain('id="aiAdminSidebar"');
   expect(html).toContain('background:linear-gradient(110deg,#082f58,#0b477e)');
