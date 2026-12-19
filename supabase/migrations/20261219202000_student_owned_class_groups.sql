@@ -166,7 +166,7 @@ as $$
     where g.id=p_group_id and g.is_active=true and p.is_active=true
       and (
         g.owner_id=p.id
-        or (g.teacher_id=p.id and p.role in ('teacher','institution_admin'))
+        or (g.teacher_id=p.id and p.role='teacher' and g.institution_id=p.institution_id)
         or p.role='super_admin'
         or (p.role='institution_admin' and g.institution_id=p.institution_id)
       )
