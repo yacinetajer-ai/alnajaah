@@ -110,12 +110,12 @@ The practice code is still on the draft feature branch and preview deployment. T
 | 4.0-RV-02 | Add written-answer grading schema and RPC | IMPLEMENTED | Live columns, functions and grants verified in Supabase | pending | Applied live; migration files restored into repository |
 | 4.0-RV-03 | Scope teacher review to assigned students | TESTED | RLS uses can_review_student_practice; anon execute false, authenticated execute true | pending | No active class groups exist for a real assignment test |
 | 4.0-RV-04 | Teacher review queue UI | TESTED | Focused Playwright teacher-role test passed | pending | UI hidden for non-reviewer roles; server RLS/RPC enforce access |
-| 4.0-RV-05 | Regression suite | TESTED | 76 unit tests passed; 34 E2E tests passed | pending | Browser tests use mocked roles, not a real teacher/student session |
+| 4.0-RV-05 | Regression suite | TESTED | 77 unit tests passed; 34 E2E tests passed | pending | Browser tests use mocked roles, not a real teacher/student session |
 | 4.0-RV-06 | Production build | TESTED | Build passed; 9 active subjects; 78 public lesson pages | pending | JSON-LD and robots output valid |
 | 4.0-RV-07 | Verify public versus tenant lesson indexing | TESTED | 78 global published + 6 tenant-private published | — | Six tenant-private lessons are correctly excluded from public SEO |
 | 4.0-RV-08 | Complete verified BEM PDF archive | BLOCKED | One pending unpublished record; zero published PDF pages | — | Source and rights are unverified; do not publish it |
 | 4.0-RV-09 | Live teacher assignment validation | BLOCKED | No active class groups found | — | Requires legitimate teacher/student membership data |
-| 4.0-RV-10 | Deploy current branch | VERIFIED_IN_PRODUCTION | Vercel deployment dpl_5Na9TtwJFsB7zRDXq7HYAYJrtfrx READY; production HTTP/browser smoke passed | 71ae82dea62680bfad309a2a40092062879e7f2f | Production alias https://alnajaah-git.vercel.app |
+| 4.0-RV-10 | Deploy current branch | VERIFIED_IN_PRODUCTION | Vercel deployment dpl_4yP93BzP9cYRq3VQBgMwqYg1KX8J READY; production HTTP/browser smoke passed | d4f2c82415f032da0c7a401b6ff8a156ce8d64d9 | Production alias https://alnajaah-git.vercel.app |
 
 
 ## Production verification — 2026-12-19
@@ -127,3 +127,14 @@ The practice code is still on the draft feature branch and preview deployment. T
 - Production browser check at 390x844: home loaded, AI composer and quick navigation present, practice route loaded, teacher-review panel exists but remains hidden for guest, zero page errors.
 - Full local verification: 76 unit tests passed; 34 Playwright E2E tests passed; production build and SEO verifier passed.
 - Remaining release blockers: verified BEM PDF files (currently zero published); live assigned teacher/student test data (no active class groups); live model-provider credentials and streaming/fallback check; cross-role RLS tests with separate live accounts; backup/restore drill.
+
+
+## Final verification update — 2026-12-19
+
+| ID | Task | Status | Evidence / test | Commit | Notes |
+|---|---|---|---|---|---|
+| 4.0-RV-11 | Prevent grading before submission | VERIFIED_IN_PRODUCTION | Migration 20261219110000 applied; RPC rejects attempts not in needs_review; teacher queue filters needs_review | d4f2c82415f032da0c7a401b6ff8a156ce8d64d9 | Prevents review of drafts/in-progress attempts |
+| 4.0-RV-12 | Latest production release after review guard | VERIFIED_IN_PRODUCTION | dpl_4yP93BzP9cYRq3VQBgMwqYg1KX8J READY; /, /practice, /sitemap.xml HTTP 200; browser 390x844 no page errors | d4f2c82415f032da0c7a401b6ff8a156ce8d64d9 | Alias https://alnajaah-git.vercel.app |
+| 4.0-RV-13 | GitHub Actions validation | TESTED | Run 50475387915 (run 573) completed success; install, audit, syntax, smoke, browser, build, app-shell verification all passed | d4f2c82415f032da0c7a401b6ff8a156ce8d64d9 | GitHub Actions run URL: https://github.com/yacinetajer-ai/alnajaah/actions/runs/50475387915 |
+| 4.0-RV-14 | Live AI provider validation | BLOCKED | 7 providers enabled and last_status healthy, but last_tested_at dates are Dec 12–16 | — | Requires authenticated super-admin live test; do not claim current provider health |
+| 4.0-RV-15 | Real teacher/student authorization test | BLOCKED | No active class groups found | — | Requires real class membership records |
