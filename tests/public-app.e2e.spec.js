@@ -139,7 +139,6 @@ test('learning path opens the selected subject and renders the published lesson 
   await expect(page).toHaveURL(/\/learn\?subject=subject-1$/);
   await expect(page.locator('#learningPaths')).toBeVisible();
   await expect(page.locator('#learningPathContent')).toContainText('اللغة العربية');
-  console.log('LEARNING PATH DEBUG', JSON.stringify({ url: page.url(), body: await page.locator('#learningPathContent').innerText(), cards: await page.locator('.learning-subject-card').count(), stages: await page.locator('.learning-stage').count(), homeSubjects: await page.locator('#homeSubjectGrid').innerText() }));
   await expect(page.locator('.learning-path-header h2')).toHaveText('اللغة العربية');
   await page.locator('[data-learning-open-stage="lesson-1"]').click();
   await expect(page.locator('.learning-stage-view h2')).toContainText('التوكيد');
