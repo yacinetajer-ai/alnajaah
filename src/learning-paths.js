@@ -178,7 +178,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
     const url = new URL(location.href);
     url.pathname = '/learn';
     url.searchParams.set('subject', id);
-    history.pushState({ learningSubject: id }, '', url);
+    window.dispatchEvent(new CustomEvent('alnajaah:navigate', { detail: { url: url.pathname + url.search } }));
     await render();
   }
 
