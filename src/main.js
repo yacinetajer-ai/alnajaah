@@ -960,7 +960,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
   $('adminModal')?.classList.add('hidden');
   const route=pageRoutes[path]||pageRoutes['/'];
   document.querySelectorAll('main > section').forEach(section=>{
-   section.hidden=path==='/'?section!==document.querySelector(route.selector):section!==document.querySelector(route.selector);
+   section.hidden=path==='/'?!section.hasAttribute('data-home-section'):section!==document.querySelector(route.selector);
   });
   document.querySelectorAll('a[data-page-link]').forEach(a=>{
    if(a.dataset.pageLink===path)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
