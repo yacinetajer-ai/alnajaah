@@ -144,6 +144,12 @@ drop policy if exists class_groups_delete_manager on public.class_groups;
 revoke insert, update, delete on public.class_groups, public.class_group_members from public, anon, authenticated;
 revoke all on public.class_groups, public.class_group_members from public, anon;
 grant select on public.class_groups, public.class_group_members to authenticated;
+-- Hide the legacy non-expiring group invite code from ordinary members.
+revoke select on public.class_groups from public, anon, authenticated;
+grant select (
+  id,institution_id,name,grade,academic_year,subject_id,teacher_id,owner_id,created_by,
+  description,group_type,visibility,join_policy,cover_path,is_active,created_at,updated_at
+) on public.class_groups to authenticated;
 
 
 create or replace function public.can_manage_class_group(p_group_id uuid)
