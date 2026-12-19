@@ -36,6 +36,8 @@ test('start RPC is idempotent for a student and learning stage; finalization is 
   assert.match(start, /a\.status='in_progress'/);
   assert.match(start, /return v_attempt_id/);
   assert.match(start, /join public\.practice_answer_keys k on k\.question_id=q\.id/);
+  assert.match(start, /l\.is_published=true/);
+  assert.match(start, /l\.institution_id is null or l\.institution_id=p\.institution_id/);
   assert.match(finalize, /if v_attempt\.status='in_progress' then/);
   assert.match(finalize, /elsif v_attempt\.status not in \('submitted','needs_review'\)/);
   assert.match(finalize, /'correct_answer',k\.correct_answer/);
@@ -52,6 +54,9 @@ test('learning path client restores active attempts, autosaves answers and final
   assert.match(client, /تغيرت مجموعة أسئلة هذه المرحلة/);
   assert.match(client, /اكتُشف تعديل متزامن من جهاز آخر/);
   assert.match(client, /data-learning-retry-assessment/);
+
+  assert.match(client, /lessons\.slice\(0, lessonIndex\)\.some/);
+  assert.match(client, /lessons\.slice\(0, index\)\.some/);
   assert.match(client, /setTimeout\(save, 500\)/);
   assert.match(client, /queueKey = attemptId \+ ':' \+ questionId/);
   assert.match(client, /stageAttemptId === attemptId/);
