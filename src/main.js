@@ -980,11 +980,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
   if(route==='/admin')route='/admin/overview';
   if(!pageRoutes[route]&&!adminRoutes[route]){route='/';target.search='';target.hash=''}
   const next=route+target.search+target.hash;
-  if(location.pathname+location.search+location.hash!==next)history.pushState({},'',next);
+  if(location.pathname+location.search+location.hash!==next){history.replaceState({...history.state,scrollY:window.scrollY},'',location.href);history.pushState({scrollY:0},'',next);}
   renderRoute();
  }
  window.addEventListener('alnajaah:navigate',event=>{if(event.detail?.url)navigate(event.detail.url)});
- window.addEventListener('popstate',()=>renderRoute());
  $('navAccountBtn')?.addEventListener('click',()=>{$('accountBtn')?.click()});
  document.addEventListener('click',event=>{
   const anchor=event.target.closest('a[data-page-link],a[data-admin-page-link]');
@@ -995,7 +994,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
  document.getElementById('aiHistoryBackdrop')?.addEventListener('click',()=>{document.body.classList.remove('ai-history-open');document.getElementById('aiHistoryToggle')?.setAttribute('aria-expanded','false');});
  const syncRouteMetadata=(path,title)=>{let robots=document.querySelector('meta[name="robots"]');if(!robots){robots=document.createElement('meta');robots.name='robots';document.head.append(robots)}const privatePath=path.startsWith('/admin')||path==='/assistant'||path==='/classroom';const emptyExamArchive=path==='/exams'&&!publicExams.length;robots.content=(privatePath||emptyExamArchive)?'noindex,nofollow':'index,follow';let canonical=document.querySelector('link[rel="canonical"]');if(!canonical){canonical=document.createElement('link');canonical.rel='canonical';document.head.append(canonical)}canonical.href=SITE_ORIGIN+path;document.title=title;};
  window.addEventListener('alnajaah:public-data-ready',()=>{if(location.pathname==='/exams')syncRouteMetadata('/exams','الامتحانات | النجاح')});
- window.addEventListener('popstate',renderRoute);
+ window.addEventListener('popstate',event=>{renderRoute();const savedTop=Number.isFinite(event.state?.scrollY)?event.state.scrollY:0;window.scrollTo({top:savedTop,left:0,behavior:'auto'})});
  window.addEventListener('alnajaah:account-ready',renderRoute);
  renderRoute();
 })();
