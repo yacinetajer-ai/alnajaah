@@ -181,6 +181,13 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
     window.dispatchEvent(new CustomEvent('alnajaah:navigate', { detail: { url: url.pathname + url.search } }));
   }
 
+  document.addEventListener('click', event => {
+    const subjectLink = event.target.closest('[data-learning-open-subject]');
+    if (!subjectLink || root.contains(subjectLink)) return;
+    event.preventDefault();
+    openSubject(subjectLink.dataset.learningOpenSubject);
+  });
+
   root.addEventListener('click', async event => {
     const subjectButton = event.target.closest('[data-learning-open-subject]');
     if (subjectButton) { event.preventDefault(); await openSubject(subjectButton.dataset.learningOpenSubject); return; }
