@@ -102,6 +102,11 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
       return;
     }
     button.disabled = true;
+    let generationRunId = null;
+    let savedCount = 0;
+    let duplicateCount = 0;
+    let generationProvider = '';
+    let generationModel = '';
     status.textContent = 'جار التحقق من الدرس والمحتوى...';
     status.className = 'text-xs muted mt-3';
     try {
@@ -114,7 +119,21 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
       if (lessonError || !lesson) throw new Error('الدرس غير منشور أو لا ينتمي إلى المادة المختارة.');
       const lessonText = String(lesson.detailed_content || lesson.content || '').trim();
       if (lessonText.length < 120) throw new Error('محتوى الدرس غير كافٍ لتوليد أسئلة مسؤولة. أكمل الشرح أولاً.');
-      status.textContent = 'جار التحقق من الأسئلة السابقة لمنع التكرار...';
+      const run = await db.rpc('begin_practice_question_generation', {
+        p_subject_id: subjectId,
+        p_lesson_id: lessonId,
+        p_question_type: questionType,
+        p_difficulty: difficulty,
+        p_requested_count: count
+      });
+      if (run.error) {
+        const message = run.error.message || '';
+        if (message.includes('daily_question_generation_limit_reached')) throw new Error('بلغت حد التوليد اليومي (20 سؤالاً). حاول غداً.');
+        if (message.includes('weekly_question_generation_limit_reached')) throw new Error('بلغت حد التوليد الأسبوعي (60 سؤالاً). حاول بعد تجدد الحصة الأسبوعية.');
+        throw new Error('تعذر بدء سجل التوليد أو التحقق من الحصة: ' + message);
+      }
+      generationRunId = run.data;
+      status.textContent = 'تم حجز دفعة التوليد ضمن السقف اليومي/الأسبوعي. جار فحص التكرار...';
       const { data: existing, error: existingError } = await db.from('practice_questions')
         .select('prompt')
         .eq('subject_id', subjectId)
@@ -149,6 +168,8 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
         body: { operation: 'chat', purpose: 'practice_question_generation', question_count: count, max_tokens: 2600, messages: [{ role: 'system', content: system }, { role: 'user', content: userPrompt }] }
       });
       if (generated.error) throw new Error('تعذر الاتصال بمزود الذكاء الاصطناعي: ' + generated.error.message);
+      generationProvider = String(generated.data?.provider || 'مزود غير محدد');
+      generationModel = String(generated.data?.model || 'نموذج غير محدد');
       const content = String(generated.data?.content || '').trim();
       if (!content) throw new Error('أعاد مزود الذكاء الاصطناعي إجابة فارغة.');
       const cleaned = content.replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/,'').trim();
@@ -158,7 +179,7 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
       if (!Array.isArray(items) || items.length !== count) throw new Error('عدد الأسئلة الناتجة لا يطابق العدد المطلوب.');
       const accepted = [];
       const seen = [...existingPrompts];
-      let duplicates = 0;
+      
       for (const item of items) {
         const prompt = String(item.prompt || '').trim();
         const skillCode = String(item.skill_code || '').trim();
@@ -177,7 +198,7 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
           if (previous === normalized) return true;
           return questionSimilarity(previous, normalized) >= 0.82;
         });
-        if (nearDuplicate) { duplicates += 1; continue; }
+        if (nearDuplicate) { duplicateCount += 1; continue; }
         let options = Array.isArray(item.options) ? item.options : [];
         let answer = item.correct_answer;
         if (type === 'multiple_choice') {
@@ -211,17 +232,45 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
       }
       if (!accepted.length) throw new Error('لم يبق أي سؤال جديد بعد فحص التكرار؛ لم تُحفظ أسئلة.');
       status.textContent = 'جار حفظ ' + accepted.length + ' أسئلة كمسودات للمراجعة...';
-      let saved = 0;
       for (const payload of accepted) {
-        const { error } = await db.rpc('admin_create_practice_question', { p_payload: payload });
-        if (error) throw new Error('حُفظ ' + saved + ' أسئلة، ثم تعذر حفظ سؤال آخر: ' + error.message);
-        saved += 1;
+        const created = await db.rpc('admin_create_practice_question', { p_payload: payload });
+        if (created.error || !created.data) throw new Error('حُفظ ' + savedCount + ' أسئلة، ثم تعذر حفظ سؤال آخر: ' + (created.error?.message || 'لم يعد معرّف السؤال.'));
+        savedCount += 1;
+        const attached = await db.rpc('attach_generated_practice_question', {
+          p_question_id: created.data,
+          p_run_id: generationRunId,
+          p_provider: generationProvider,
+          p_model: generationModel
+        });
+        if (attached.error) throw new Error('حُفظ السؤال كمسودة لكن تعذر ربط سجل توليده: ' + attached.error.message);
       }
-      status.textContent = 'تم حفظ ' + saved + ' مسودات جديدة، وتجاوز ' + duplicates + ' أسئلة متشابهة. لم يُنشر أي سؤال.';
+      const completedRun = await db.rpc('finish_practice_question_generation', {
+        p_run_id: generationRunId,
+        p_status: 'completed',
+        p_generated_count: savedCount,
+        p_duplicate_count: duplicateCount,
+        p_provider: generationProvider,
+        p_model: generationModel,
+        p_error_message: null
+      });
+      if (completedRun.error) throw new Error('حُفظت المسودات لكن تعذر إغلاق سجل التوليد: ' + completedRun.error.message);
+      status.textContent = 'تم حفظ ' + savedCount + ' مسودات جديدة، وتجاوز ' + duplicateCount + ' أسئلة متشابهة. لم يُنشر أي سؤال.';
       status.className = 'text-xs text-emerald-700 mt-3';
       await loadAdminQueue();
       await loadQuestionBank();
     } catch (error) {
+      if (generationRunId) {
+        const audit = await db.rpc('finish_practice_question_generation', {
+          p_run_id: generationRunId,
+          p_status: 'failed',
+          p_generated_count: savedCount,
+          p_duplicate_count: duplicateCount,
+          p_provider: generationProvider || null,
+          p_model: generationModel || null,
+          p_error_message: String(error?.message || error).slice(0, 450)
+        });
+        if (audit.error) console.warn('Question generation failure could not be audited:', audit.error);
+      }
       status.textContent = String(error?.message || error);
       status.className = 'text-xs text-rose-700 mt-3';
       notify('تعذر إكمال توليد المسودات: ' + status.textContent);
