@@ -179,7 +179,6 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
     url.pathname = '/learn';
     url.searchParams.set('subject', id);
     window.dispatchEvent(new CustomEvent('alnajaah:navigate', { detail: { url: url.pathname + url.search } }));
-    await render();
   }
 
   root.addEventListener('click', async event => {
@@ -187,7 +186,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
     if (subjectButton) { event.preventDefault(); await openSubject(subjectButton.dataset.learningOpenSubject); return; }
     if (event.target.closest('[data-learning-back]')) {
       activeLessonId = '';
-      const url = new URL(location.href); url.searchParams.delete('stage'); history.replaceState({}, '', url);
+      const url = new URL(location.href); url.searchParams.delete('stage'); url.searchParams.delete('subject'); history.replaceState({}, '', url);
       await render(); return;
     }
     const stageButton = event.target.closest('[data-learning-open-stage]');
