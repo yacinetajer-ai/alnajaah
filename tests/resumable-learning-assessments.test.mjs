@@ -72,6 +72,7 @@ test('learning progression is enforced server-side with the same deterministic s
   assert.match(start, /completed\.context->>'kind'='learning_stage'/);
   assert.match(start, /completed\.status='submitted'/);
   assert.match(start, /completed\.score>=70/);
+  assert.match(start, /previous\.institution_id is null or previous\.institution_id=\(select p\.institution_id/);
   assert.doesNotMatch(start, /public\.lesson_progress/);
   assert.match(start, /previous\.created_at < v_lesson\.created_at/);
   assert.match(start, /previous\.id < v_lesson\.id/);
@@ -92,6 +93,7 @@ test('lesson completion cannot be forged through direct table writes and require
   assert.match(completion, /a\.score>=70/);
   assert.match(completion, /a\.pending_review_count=0/);
   assert.match(completion, /a\.context->>'lesson_id'=p_lesson_id::text/);
+  assert.match(completion, /previous\.institution_id is null or previous\.institution_id=\(select p\.institution_id/);
   assert.match(completion, /insert into public\.lesson_progress/);
   assert.match(sql, /revoke all on function public\.complete_learning_stage_lesson\(uuid\) from public, anon/i);
   assert.match(client, /db\.rpc\('complete_learning_stage_lesson'/);
