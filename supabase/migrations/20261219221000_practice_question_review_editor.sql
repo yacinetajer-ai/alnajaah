@@ -168,8 +168,21 @@ begin
     select 1 from public.practice_questions q
     left join public.practice_answer_keys k on k.question_id=q.id
     where q.id=any(p_question_ids)
-      and (k.question_id is null or length(btrim(coalesce(q.source_label,'')))<3)
-  ) then raise exception 'all_questions_require_source_and_answer_key'; end if;
+      and (
+        k.question_id is null
+        or length(btrim(coalesce(q.source_label,'')))<3
+        or length(btrim(coalesce(q.prompt,'')))<5
+        or length(btrim(coalesce(k.explanation,'')))<3
+        or (q.question_type='multiple_choice' and (
+          jsonb_typeof(q.options) is distinct from 'array'
+          or jsonb_array_length(q.options)<2
+          or not exists(select 1 from jsonb_array_elements(q.options) o where o->'value'=k.correct_answer)
+        ))
+        or (q.question_type='true_false' and jsonb_typeof(k.correct_answer)<>'boolean')
+        or (q.question_type in ('short_answer','essay') and
+          (jsonb_typeof(k.correct_answer)<>'string' or length(btrim(k.correct_answer #>> '{}'))<2))
+      )
+  ) then raise exception 'all_questions_require_valid_source_and_answer_key'; end if;
 
   update public.practice_questions
   set status=case when p_approve then 'published' else 'rejected' end,
