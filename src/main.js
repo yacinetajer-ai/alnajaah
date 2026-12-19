@@ -14,16 +14,19 @@ function subjectName(id){return subjects.find(x=>x.id===id)?.name||'عام'}
 
 function renderHomeDashboard(){
  const grid=$('homeSubjectGrid');if(!grid)return;
+ const coreSubjects=subjects.filter(subject=>bemSubjects.some(core=>core.name===subject.name));
+ const coreIds=new Set(coreSubjects.map(subject=>subject.id));
  const iconFor=name=>name.includes('رياض')?'∑':name.includes('عربي')?'أ':name.includes('فرنسي')?'🇫🇷':name.includes('إنجليزي')?'🇬🇧':name.includes('طبيعة')?'🧬':name.includes('فيزي')?'⚛️':name.includes('تاريخ')?'🌍':name.includes('إسلام')?'☪️':'⚖️';
- const lessonCount=publicLessons.reduce((n,x)=>n+lessonTopics(x.title).length,0);
- if($('homeSubjectCount'))$('homeSubjectCount').textContent=String(subjects.length);
+ const coreLessons=publicLessons.filter(x=>coreIds.has(x.subject_id));
+ const lessonCount=coreLessons.reduce((n,x)=>n+lessonTopics(x.title).length,0);
+ if($('homeSubjectCount'))$('homeSubjectCount').textContent=String(coreSubjects.length);
  if($('homeLessonCount'))$('homeLessonCount').textContent=String(lessonCount);
- if($('homeExamCount'))$('homeExamCount').textContent=String(publicExams.length);
- grid.innerHTML=subjects.map(subject=>{
-  const count=publicLessons.filter(x=>x.subject_id===subject.id).reduce((n,x)=>n+lessonTopics(x.title).length,0);
+ if($('homeExamCount'))$('homeExamCount').textContent=String(publicExams.filter(x=>coreIds.has(x.subject_id)).length);
+ grid.innerHTML=coreSubjects.map(subject=>{
+  const count=coreLessons.filter(x=>x.subject_id===subject.id).reduce((n,x)=>n+lessonTopics(x.title).length,0);
   return '<article class="home-subject-card"><div class="home-subject-icon" aria-hidden="true">'+iconFor(subject.name)+'</div><div><b>'+esc(subject.name)+'</b><small>'+count+' درس منشور</small></div><a href="#lessons" data-home-subject="'+subject.id+'">ابدأ التعلم</a></article>';
  }).join('')||'<p class="card p-4">لا توجد مواد نشطة متاحة حالياً.</p>';
- const latest=[...publicLessons].sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0)).slice(0,3);
+ const latest=[...coreLessons].sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0)).slice(0,3);
  const latestBox=$('homeLatestLessons');
  if(latestBox)latestBox.innerHTML=latest.map(x=>'<div class="home-latest-row"><span>'+esc(subjectName(x.subject_id))+' · '+esc(x.title)+'</span><a href="#lessons" data-home-subject="'+x.subject_id+'">فتح</a></div>').join('')||'<p class="muted text-sm">لا توجد دروس منشورة لعرضها حالياً.</p>';
 }
