@@ -53,4 +53,7 @@ test('learning path client restores active attempts, autosaves answers and final
   assert.match(client, /اكتُشف تعديل متزامن من جهاز آخر/);
   assert.match(client, /data-learning-retry-assessment/);
   assert.match(client, /setTimeout\(save, 500\)/);
+  assert.match(client, /queueKey = attemptId \+ ':' \+ questionId/);
+  assert.match(client, /stageAttemptId === attemptId/);
+  assert.match(client, /submittingAttemptId/);
 });
