@@ -26,7 +26,7 @@ function renderHomeDashboard(){
  if($('homeExamCount'))$('homeExamCount').textContent=String(publicExams.filter(x=>coreIds.has(x.subject_id)).length);
  grid.innerHTML=coreSubjects.map(subject=>{
   const count=coreLessons.filter(x=>x.subject_id===subject.id).reduce((n,x)=>n+lessonTopics(x.title).length,0);
-  return '<article class="home-subject-card"><div class="home-subject-icon" aria-hidden="true">'+iconFor(subject.name)+'</div><div><b>'+esc(subject.name)+'</b><small>'+count+' درس منشور</small></div><a href="/learn?subject='+encodeURIComponent(subject.id)+'" data-learning-open-subject="'+subject.id+'">ابدأ التعلم</a></article>';
+  return '<article class="home-subject-card"><div class="home-subject-icon" aria-hidden="true">'+iconFor(subject.name)+'</div><div><b>'+esc(subject.name)+'</b><small>'+count+' درس منشور</small></div><a href="/learn?subject='+encodeURIComponent(subject.id)+'" data-page-link="/learn?subject='+encodeURIComponent(subject.id)+'" data-learning-open-subject="'+subject.id+'">ابدأ التعلم</a></article>';
  }).join('')||'<p class="card p-4">لا توجد مواد نشطة متاحة حالياً.</p>';
  const latest=[...coreLessons].sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0)).slice(0,3);
  const latestBox=$('homeLatestLessons');
