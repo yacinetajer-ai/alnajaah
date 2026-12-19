@@ -155,6 +155,8 @@ test('assistant attachment menu exposes a camera capture input and voice recordi
   await page.locator('#aiAttachBtn').click();
   await expect(page.locator('[data-ai-attach="camera"]')).toBeVisible();
   await expect(page.locator('#aiCameraAttachment')).toHaveAttribute('capture', 'environment');
+  await expect(page.locator('[data-ai-attach="camera-front"]')).toBeVisible();
+  await expect(page.locator('#aiFrontCameraAttachment')).toHaveAttribute('capture', 'user');
   await expect(page.locator('#aiVoiceRecordBtn')).toBeVisible();
   await expect(page.locator('#aiDictateBtn')).toBeVisible();
   await expect(page.locator('#aiSendBtn')).toBeVisible();
