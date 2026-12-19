@@ -105,6 +105,155 @@ async function loginAiTestStudent(page, userId, role = 'student') {
   await page.goto('/assistant');
 }
 
+
+async function installStudentGroupMocks(page, userId, state) {
+  const institutionId = 'institution-4am-test';
+  await page.route('**/rest/v1/profiles**', async route => {
+    const accept = route.request().headers()['accept'] || '';
+    const row = {
+      id: userId, username: 'student-' + userId.slice(0, 4),
+      full_name: 'تلميذ اختبار', role: 'student', is_active: true,
+      institution_id: institutionId, can_use_personal_ai_key: false
+    };
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify(accept.includes('application/vnd.pgrst.object+json') ? row : [row])
+    });
+  });
+  await page.route('**/rest/v1/class_group_members**', async route => {
+    const url = new URL(route.request().url());
+    const filter = url.searchParams.get('user_id')?.replace('eq.', '');
+    const rows = state.members.filter(member => !filter || member.user_id === filter);
+    const accept = route.request().headers()['accept'] || '';
+    const row = rows[0] || null;
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify(accept.includes('application/vnd.pgrst.object+json') ? (row || {}) : rows)
+    });
+  });
+  await page.route('**/rest/v1/class_groups**', async route => {
+    const accept = route.request().headers()['accept'] || '';
+    const rows = state.group && state.group.is_active ? [state.group] : [];
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify(accept.includes('application/vnd.pgrst.object+json') ? (rows[0] || {}) : rows)
+    });
+  });
+  await page.route('**/rest/v1/class_messages**', async route => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      const body = request.postDataJSON();
+      const row = { ...body, id: 'message-' + (state.messages.length + 1), created_at: new Date().toISOString(), edited_at: null, deleted_at: null };
+      state.messages.push(row);
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(row) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state.messages) });
+  });
+  await page.route('**/rest/v1/rpc/**', async route => {
+    const url = new URL(route.request().url());
+    const fn = url.pathname.split('/').pop();
+    const payload = route.request().postDataJSON() || {};
+    const groupId = state.group?.id || 'group-test-1';
+    if (fn === 'list_public_class_groups') return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    if (fn === 'create_student_class_group') {
+      state.createPayload = payload;
+      state.group = {
+        id: groupId, name: payload.p_name, description: payload.p_description,
+        group_type: payload.p_group_type, visibility: payload.p_visibility,
+        join_policy: payload.p_join_policy, subject_id: payload.p_subject_id,
+        academic_year: payload.p_academic_year, grade: '4 متوسط',
+        institution_id: 'institution-4am-test', owner_id: userId, teacher_id: null,
+        is_active: true, created_at: new Date().toISOString()
+      };
+      state.members = [{ group_id: groupId, user_id: userId, member_role: 'student', group_role: 'owner', joined_at: new Date().toISOString() }];
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(groupId) });
+    }
+    if (fn === 'create_class_group_invite') {
+      state.inviteCode = 'BEM61-INVITE';
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state.inviteCode) });
+    }
+    if (fn === 'list_class_group_members') {
+      const rows = state.members.map(member => ({
+        user_id: member.user_id,
+        full_name: member.user_id === state.ownerId ? 'منشئ القسم' : 'تلميذ منضم',
+        username: 'student-test',
+        profile_role: 'student',
+        group_role: member.group_role,
+        joined_at: member.joined_at
+      }));
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) });
+    }
+    if (fn === 'list_class_group_join_requests' || fn === 'list_class_group_invites') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    }
+    if (fn === 'join_class_group') {
+      if (!state.inviteCode || payload.p_invite_code !== state.inviteCode) {
+        return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'invalid_or_expired_invitation' }) });
+      }
+      if (!state.members.some(member => member.user_id === userId)) {
+        state.members.push({ group_id: groupId, user_id: userId, member_role: 'student', group_role: 'member', joined_at: new Date().toISOString() });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(groupId) });
+    }
+    if (fn === 'leave_class_group' || fn === 'deactivate_class_group' || fn === 'revoke_class_group_invite') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: 'true' });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
+}
+
+
+test('a student can create a private BEM group and a second student can join by invite code', async ({ browser }) => {
+  const state = { group: null, members: [], messages: [], inviteCode: null, createPayload: null, ownerId: '51000000-0000-4000-8000-000000000001' };
+  const firstContext = await browser.newContext();
+  await firstContext.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { window.__copiedInvite = text; } } });
+  });
+  const firstPage = await firstContext.newPage();
+  await loginAiTestStudent(firstPage, state.ownerId);
+  await installStudentGroupMocks(firstPage, state.ownerId, state);
+  await firstPage.reload();
+  await firstPage.goto('/classroom');
+  await expect(firstPage.locator('#chatApp')).toBeVisible();
+  await expect(firstPage.locator('#teacherTools')).toBeVisible();
+  await firstPage.locator('#groupName').fill('رفقاء البيام 2027');
+  await firstPage.locator('#groupDescription').fill('مجموعة مراجعة وتعاون بين تلاميذ الرابعة متوسط.');
+  await firstPage.locator('#groupType').selectOption('bem_prep');
+  await firstPage.locator('#groupVisibility').selectOption('private');
+  await firstPage.locator('#groupJoinPolicy').selectOption('invite_only');
+  await firstPage.locator('#groupAcademicYear').fill('2026-2027');
+  await firstPage.locator('#createGroup button[type="submit"]').click();
+  await expect(firstPage.locator('#activeGroupName')).toHaveText('رفقاء البيام 2027');
+  expect(state.createPayload).toMatchObject({
+    p_name: 'رفقاء البيام 2027',
+    p_group_type: 'bem_prep',
+    p_visibility: 'private',
+    p_join_policy: 'invite_only'
+  });
+  await expect(firstPage.locator('#deleteGroup')).toBeVisible();
+  await expect(firstPage.locator('#copyInvite')).toBeVisible();
+  await firstPage.locator('#copyInvite').click();
+  await expect.poll(() => state.inviteCode).toBe('BEM61-INVITE');
+
+  const secondContext = await browser.newContext();
+  const secondId = '51000000-0000-4000-8000-000000000002';
+  const secondPage = await secondContext.newPage();
+  await loginAiTestStudent(secondPage, secondId);
+  await installStudentGroupMocks(secondPage, secondId, state);
+  await secondPage.reload();
+  await secondPage.goto('/classroom');
+  await expect(secondPage.locator('#chatApp')).toBeVisible();
+  await expect(secondPage.locator('#teacherTools')).toBeVisible();
+  await secondPage.locator('#joinGroup input[name="code"]').fill('BEM61-INVITE');
+  await secondPage.locator('#joinGroup button[type="submit"]').click();
+  await expect(secondPage.locator('#activeGroupName')).toHaveText('رفقاء البيام 2027');
+  await expect(secondPage.locator('#groupMemberCount')).toContainText('2');
+  await expect(secondPage.locator('#deleteGroup')).toBeHidden();
+  await expect(secondPage.locator('#copyInvite')).toBeHidden();
+  expect(state.members.map(member => member.user_id)).toContain(secondId);
+  await firstContext.close();
+  await secondContext.close();
+});
 test('homepage exposes unified navigation and destination pages load on demand', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
