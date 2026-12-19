@@ -65,8 +65,8 @@ The active curriculum remains restricted to nine subjects: Arabic, mathematics, 
 - PDF inspection has moved client-side: the browser uses the existing PDF.js module and Vite-bundled worker. The serverless `api/exam-pdf.js` now only proxies allowlisted PDF bytes and HTTP Range; it no longer imports PDF.js. The worker asset was verified on production with HTTP 200.
 
 ## Database migrations
-- Supabase reports 44 applied migrations.
-- Repository contains 17 local migration files: 13 exact version matches, 4 historical version mismatches, and 27 applied historical migrations still without a matching local file.
+- Supabase reports 51 applied migrations (live check: 2026-12-19).
+- Repository contains 24 local migration files: 20 exact version matches, 4 historical version mismatches, and 27 applied historical migrations still without a matching local file. The written-answer review guard now uses the exact applied version 20261219101644.
 - The mismatch is documented in `docs/database/migration-reconciliation-2026-12-17.md`.
 - Do not run `supabase db push`, reset, or rewrite migration history until the remaining historical migrations are recovered or a separately tested baseline is prepared.
 
