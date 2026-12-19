@@ -54,3 +54,32 @@ test('AI chat messages expose copy controls, user edit/resend, and assistant reg
  assert.match(app,/aiConversation\.slice\(0,index\+1\)/);
  assert.match(html,/ai-message-actions/);assert.match(html,/ai-icon-btn/);
 });
+
+
+test('4.2 shared navigation and learning route are separate from the lesson archive and practice page', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  const learning = await readFile(new URL('../src/learning-paths.js', import.meta.url), 'utf8');
+  assert.match(html, /id="mainNav"/);
+  for (const path of ['/', '/learn', '/practice', '/exams', '/assistant', '/library', '/classroom']) {
+    assert.ok(html.includes('href="' + path + '"') || app.includes("'" + path + "':"), path);
+  }
+  assert.doesNotMatch(html, /id="platformQuickBar"/);
+  assert.match(html, /id="learningPaths"/);
+  assert.match(app, /'\/learn':\{selector:'#learningPaths'/);
+  assert.match(learning, /from\('lesson_progress'\)/);
+  assert.match(learning, /upsert\(/);
+  assert.match(learning, /student_id: user\.id/);
+  assert.match(learning, /detailed_content \|\| lesson\.content/);
+});
+
+test('assistant supports a direct camera capture option without hiding the voice recorder on mobile', async () => {
+  assert.match(html, /id="aiCameraAttachment"[^>]*capture="environment"/);
+  assert.match(html, /id="aiFrontCameraAttachment"[^>]*capture="user"/);
+  assert.match(html, /data-ai-attach="camera"/);
+  assert.match(app, /aiCameraAttachment/);
+  assert.match(app, /action==='camera'/);
+  assert.match(app, /action==='camera-front'/);
+  assert.match(app, /aiFrontCameraAttachment/);
+  assert.doesNotMatch(html, /#aiVoiceRecordBtn\{display:none\}/);
+});

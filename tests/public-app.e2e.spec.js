@@ -105,34 +105,77 @@ async function loginAiTestStudent(page, userId, role = 'student') {
   await page.goto('/assistant');
 }
 
-test('homepage shows the introduction and four navigation actions; destination pages load on demand', async ({ page }) => {
+test('homepage exposes unified navigation and destination pages load on demand', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('console', message => console.log('BROWSER CONSOLE', message.text()));
+  await mockPublicSupabase(page);
+  await page.goto('/');
+  await expect(page.locator('.hero h1')).toContainText('طريقك إلى');
+  await expect(page.locator('#mainNav a')).toHaveCount(7);
+  await expect(page.locator('#lessons')).toBeHidden();
+  await expect(page.locator('#chat')).toBeHidden();
+  await expect(page.locator('#aiTutor')).toBeHidden();
+  await expect(page.locator('#mainNav')).toBeVisible();
+  await page.locator('.home-shortcut[href="/lessons"]').click();
+  await expect(page).toHaveURL(/\/lessons$/);
+  await expect(page.locator('#lessonList article')).toHaveCount(79);
+  await expect(page.locator('#mainNav')).toBeVisible();
+  await expect(page.locator('#mainNav a[href="/exams"]')).toBeVisible();
+  await page.locator('#mainNav a[href="/assistant"]').click();
+  await expect(page.locator('#aiTutor')).toBeVisible();
+  await expect(page.locator('#mainNav')).toBeVisible();
+  await expect(page.locator('#aiMessages')).toContainText('مرحبًا بك! أنا النجاح');
+  expect(pageErrors).toEqual([]);
+});
+
+
+test('learning path opens the selected subject and renders the published lesson as a guided stage', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await mockPublicSupabase(page);
   await page.goto('/');
-  await expect(page.locator('.hero h1')).toContainText('طريقك إلى');
-  await expect(page.locator('#platformQuickBar a')).toHaveCount(4);
-  await expect(page.locator('#lessons')).toBeHidden();
-  await expect(page.locator('#chat')).toBeHidden();
-  await expect(page.locator('#aiTutor')).toBeHidden();
-  await expect(page.locator('#platformQuickBar')).toBeVisible();
-  await page.locator('#platformQuickBar a[href="/lessons"]').click();
-  await expect(page).toHaveURL(/\/lessons$/);
-  await expect(page.locator('#lessonList article')).toHaveCount(79);
-  await expect(page.locator('#platformQuickBar')).toBeVisible();
-  await expect(page.locator('#platformQuickBar a[href="/exams"]')).toBeVisible();
-  await page.locator('a.quick-link[href="/assistant"]').click();
-  await expect(page.locator('#aiTutor')).toBeVisible();
-  await expect(page.locator('#platformQuickBar')).toBeVisible();
-  await expect(page.locator('#aiMessages')).toContainText('مرحبًا بك! أنا النجاح');
+  await expect(page.locator('#mainNav a[href="/learn"]')).toBeVisible();
+  await page.locator('.home-subject-card [data-learning-open-subject]').first().click();
+  await expect(page).toHaveURL(/\/learn\?subject=subject-1$/);
+  await expect(page.locator('#learningPaths')).toBeVisible();
+  await expect(page.locator('#learningPathContent')).toContainText('اللغة العربية');
+  await expect(page.locator('.learning-path-header h2')).toHaveText('اللغة العربية');
+  await page.locator('[data-learning-open-stage="lesson-1"]').click();
+  await expect(page.locator('.learning-stage-view h2')).toContainText('التوكيد');
+  await expect(page.locator('.learning-rich-text')).toContainText('التوكيد اللفظي');
+  await expect(page.locator('[data-learning-complete="lesson-1"]')).toBeVisible();
+  await expect(page.locator('.learning-stage-view')).toContainText('أمثلة توضيحية');
+  await page.locator('[data-learning-back="subject"]').click();
+  await expect(page.locator('.learning-path-header h2')).toHaveText('اللغة العربية');
+  await page.locator('[data-learning-back="catalog"]').click();
+  await expect(page.locator('.learning-subject-card')).toHaveCount(9);
   expect(pageErrors).toEqual([]);
+});
+
+test('assistant attachment menu exposes a camera capture input and voice recording remains visible on phones', async ({ page }) => {
+  await mockPublicSupabase(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/assistant');
+  await expect(page.locator('#aiAttachBtn')).toBeVisible();
+  await page.locator('#aiAttachBtn').click();
+  await expect(page.locator('[data-ai-attach="camera"]')).toBeVisible();
+  await expect(page.locator('#aiCameraAttachment')).toHaveAttribute('capture', 'environment');
+  await expect(page.locator('[data-ai-attach="camera-front"]')).toBeVisible();
+  await expect(page.locator('#aiFrontCameraAttachment')).toHaveAttribute('capture', 'user');
+  await expect(page.locator('#aiVoiceRecordBtn')).toBeVisible();
+  await expect(page.locator('#aiDictateBtn')).toBeVisible();
+  await expect(page.locator('#aiSendBtn')).toBeVisible();
+  await page.locator('#aiCameraAttachment').setInputFiles({ name: 'camera-test.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j5Z8AAAAASUVORK5CYII=', 'base64') });
+  await expect(page.locator('.ai-file-preview-image')).toBeVisible();
+  await expect(page.locator('#aiFilePreview')).toContainText('camera-test.png');
 });
 
 test('super-admin sees the normal public homepage until the account button is pressed', async ({ page }) => {
   await loginAiTestStudent(page, '88888888-8888-4888-8888-888888888888', 'super_admin');
   await page.goto('/');
   await expect(page.locator('.hero h1')).toContainText('طريقك إلى');
-  await expect(page.locator('#platformQuickBar a')).toHaveCount(4);
+  await expect(page.locator('#mainNav a')).toHaveCount(7);
   await expect(page.locator('#adminModal')).toBeHidden();
   await expect(page.locator('#adminQuickNav')).toBeHidden();
   await page.locator('#accountBtn').click();
@@ -144,9 +187,9 @@ test('super-admin sees the normal public homepage until the account button is pr
 test('exam navigation remains visible and quarterly exam controls are available', async ({ page }) => {
   await mockPublicSupabase(page);
   await page.goto('/');
-  await page.locator('#platformQuickBar a[href="/exams"]').click();
+  await page.locator('#mainNav a[href="/exams"]').click();
   await expect(page).toHaveURL(/\/exams$/);
-  await expect(page.locator('#platformQuickBar')).toBeVisible();
+  await expect(page.locator('#mainNav')).toBeVisible();
   await expect(page.locator('#quarterlyExamList')).toBeVisible();
   await expect(page.locator('#examFilterType')).toBeVisible();
   await expect(page.locator('#examFilterType option[value="الفصل الأول"]')).toHaveText('الفصل الأول');
@@ -269,11 +312,11 @@ test('top navigation opens independent page routes instead of scrolling to secti
   await mockPublicSupabase(page);
   await page.goto('/');
   await expect(page.locator('#lessons')).toBeHidden();
-  await page.locator('a.quick-link[href="/lessons"]').click();
+  await page.locator('.home-shortcut[href="/lessons"]').click();
   await expect(page).toHaveURL(/\/lessons$/);
   await expect(page.locator('#lessons')).toBeVisible();
   await expect(page.locator('#exams')).toBeHidden();
-  await page.locator('a.quick-link[href="/classroom"]').click();
+  await page.locator('#mainNav a[href="/classroom"]').click();
   await expect(page).toHaveURL(/\/classroom$/);
   await expect(page.locator('#chat')).toBeVisible();
   await expect(page.locator('#lessons')).toBeHidden();
@@ -495,7 +538,7 @@ test('reference navy-blue dashboard layout and password visibility control are p
   const { readFile } = await import('node:fs/promises');
   const [html, js] = await Promise.all([readFile(new URL('../index.html', import.meta.url), 'utf8'), readFile(new URL('../src/main.js', import.meta.url), 'utf8')]);
   expect(html).toContain('class="site-header sticky top-0 z-40"');
-  expect(html).toContain('class="platform-quickbar"');
+  expect(html).toContain('id="mainNav"');
   expect(html).toContain('grid-template-areas:"history chat admin"');
   expect(html).toContain('id="aiAdminSidebar"');
   expect(html).toContain('background:linear-gradient(110deg,#082f58,#0b477e)');
@@ -541,7 +584,7 @@ test('published lessons still render when the exams endpoint is unavailable', as
   }));
   await page.goto('/');
   await expect(page.locator('#lessonList article')).toHaveCount(79);
-  await page.locator('#platformQuickBar a[href="/exams"]').click();
+  await page.locator('#mainNav a[href="/exams"]').click();
   await expect(page.locator('#examList [role="alert"]')).toContainText('تعذر تحميل الامتحانات');
   await expect(page.locator('#examList')).toContainText('تعذر تحميل الامتحانات');
   await expect(page.locator('#exams a[href^="http"]')).toHaveCount(0);
@@ -597,7 +640,7 @@ test('homepage and assistant layout remain usable from 320px through 430px', asy
         messageHeight: messages.clientHeight,
         composerBottom: rect.bottom,
         textareaHeight: question.getBoundingClientRect().height,
-        mobileNavVisible: getComputedStyle(document.querySelector('.mobile-bottom-nav')).display !== 'none'
+        mainNavVisible: getComputedStyle(document.querySelector('#mainNav')).display !== 'none'
       };
     });
     expect(layout.pageWidth).toBeLessThanOrEqual(layout.viewportWidth);
@@ -605,7 +648,7 @@ test('homepage and assistant layout remain usable from 320px through 430px', asy
     expect(layout.messageHeight).toBeGreaterThanOrEqual(300);
     expect(layout.composerBottom).toBeLessThanOrEqual(844);
     expect(layout.textareaHeight).toBeGreaterThanOrEqual(100);
-    expect(layout.mobileNavVisible).toBeTruthy();
+    expect(layout.mainNavVisible).toBeTruthy();
     await expect(page.locator('#aiSendBtn')).toBeVisible();
     await expect(page.locator('#aiAttachBtn')).toBeVisible();
   }
