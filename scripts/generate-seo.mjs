@@ -35,7 +35,7 @@ for (const [path,title,description,body] of staticPages) { await writePage(path.
 addUrl('/','1.0'); addUrl('/lessons','0.9');
 const [subjects, lessons, exams] = await Promise.all([
   request('subjects','select=id,name,code,is_active&is_active=eq.true&order=sort_order.asc'),
-  request('lessons','select=id,subject_id,title,unit,term,content,detailed_content,examples,exercises,youtube_url,lesson_order,is_published&is_published=eq.true&order=lesson_order.asc'),
+  request('lessons','select=id,subject_id,title,unit,term,content,detailed_content,examples,exercises,youtube_url,lesson_order,is_published&is_published=eq.true&institution_id=is.null&order=lesson_order.asc'),
   request('exam_papers','select=id,subject_id,year,exam_type,title,image_paths,solution_paths,is_published&is_published=eq.true&order=year.desc')
 ]);
 const byId = new Map(subjects.map(s=>[s.id,s]));
