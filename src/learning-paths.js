@@ -191,6 +191,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
     const examples = Array.isArray(lesson.examples) ? lesson.examples : [];
     const exercises = Array.isArray(lesson.exercises) ? lesson.exercises : [];
     const completed = completedIds.has(lesson.id);
+    const assessmentPassed = Number(stageResult?.score) >= 70 && Number(stageResult?.pending_review_count || 0) === 0;
     const canMoveNext = !next || completed;
     const exampleHtml = examples.length ? examples.map((item, i) => `<article class="learning-content-card"><h4>مثال ${i+1}: ${escapeHtml(item.title || 'تطبيق')}</h4><p>${escapeHtml(item.prompt || '')}</p>${item.solution ? '<div class="learning-solution"><b>الحل:</b><p>'+escapeHtml(item.solution)+'</p></div>' : ''}</article>`).join('') : '<p class="learning-inline-note">لا توجد أمثلة مرفقة بهذا الدرس حتى الآن.</p>';
     const exerciseHtml = exercises.length ? exercises.map((item, i) => `<article class="learning-content-card"><h4>نشاط ${i+1}</h4><p>${escapeHtml(item.prompt || item.question || '')}</p>${item.solution ? '<details><summary>عرض التصحيح</summary><p>'+escapeHtml(item.solution)+'</p></details>' : '<small>لم يرفق تصحيح لهذا النشاط.</small>'}</article>`).join('') : '<p class="learning-inline-note">لا توجد أنشطة منشورة لهذه المرحلة بعد.</p>';
