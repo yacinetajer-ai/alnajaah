@@ -104,3 +104,16 @@ test('new group tables enable RLS and do not grant direct browser writes', () =>
   assert.match(studentGroupsMigration, /revoke all on public\.class_group_invites, public\.class_group_join_requests,[\s\S]*from public, anon/);
   assert.match(studentGroupsMigration, /grant select on public\.class_group_invites, public\.class_group_join_requests,[\s\S]*to authenticated/);
 });
+
+
+test('new group RPC definitions use balanced dollar quoting and restrict legacy invite-code visibility', () => {
+  assert.equal((studentGroupsMigration.match(/as \\$\\$/g) || []).length,
+    (studentGroupsMigration.match(/\\$\\$;/g) || []).length);
+  assert.doesNotMatch(studentGroupsMigration, /as \\$\\s*\\n/);
+  assert.match(studentGroupsMigration, /revoke select on public\\.class_groups from public, anon, authenticated/);
+  assert.match(studentGroupsMigration, /grant select \\([\\s\\S]*updated_at\\s*\\) on public\\.class_groups to authenticated/);
+  assert.doesNotMatch(studentGroupsMigration.slice(studentGroupsMigration.indexOf('grant select (')),
+    /invite_code/);
+  assert.doesNotMatch(main, /select\\('id,name,description,academic_year,invite_code/);
+  assert.doesNotMatch(main, /class_groups'\\)\\.select\\('\*'\\)/);
+});
