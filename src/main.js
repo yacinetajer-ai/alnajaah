@@ -35,8 +35,6 @@ function renderHomeDashboard(){
 document.addEventListener('click',event=>{
  const subjectLink=event.target.closest('[data-home-subject]');
  if(subjectLink){const filter=$('lessonFilterSubject');if(filter){filter.value=subjectLink.dataset.homeSubject;renderLessonResults()}}
- if(event.target.closest('#mobileMoreToggle')){const menu=$('mobileMoreMenu'),button=$('mobileMoreToggle');const opening=menu?.classList.contains('hidden');menu?.classList.toggle('hidden',!opening);button?.setAttribute('aria-expanded',String(!!opening))}
- else if(!event.target.closest('#mobileMoreMenu')){$('mobileMoreMenu')?.classList.add('hidden');$('mobileMoreToggle')?.setAttribute('aria-expanded','false')}
 });
 
 function showAuth(){ $('authModal').classList.remove('hidden');$('authModal').classList.add('flex') }
