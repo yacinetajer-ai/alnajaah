@@ -266,3 +266,12 @@
 - معاينة Vercel لآخر commit موثق e1a3f4ca READY: https://alnajaah-pu1t3d0sp-yacinetajer-8675.vercel.app؛ / و/learn و/practice أعادت HTTP 200.
 - اختبار Playwright يثبت مسار الواجهة باستخدام RPC mocks فقط. migration الجديد لم يُطبّق على Supabase الإنتاج، لذلك autosave لا يزال غير مفعل فعلياً في قاعدة الإنتاج حتى اختبار الترحيل على بيئة معزولة ثم الموافقة.
 - لا يزال محاكي BEM الكامل، اختبار AI حي، واختبارات RLS بحسابات منفصلة للأدوار الأربعة غير منجزة. PR #6 بقي Draft ومفتوحاً، ولا دمج ولا نشر إنتاج.
+
+
+### آخر تحقق قبل التسليم — 2026-12-19
+- Commit التطبيق الأخير: 60467fa6c654031cc038b46bb7739cbc0aa06b7a. أصلح عزل طوابير autosave لكل attempt لمنع كتابة رد قديم في مرحلة جديدة.
+- Commit جرد المخطط: e1a3f4cad15f3044c73c4b9abb6bd164fb0fa302؛ يحتوي snapshot كامل لبيانات catalog: 30 table، 274 column، 141 constraint، 93 index، 57 RLS policy، 35 function، 1 trigger.
+- GitHub Actions run 50504627614 على commit التوثيق f1790c4a9b5ef562bb056e0eeb3c2df3deffad38: success؛ 38/38 Playwright ونجاح جميع خطوات التدقيق والبناء والتغليف.
+- Vercel preview للـcommit f1790c4a: READY على https://alnajaah-kyk4ybkly-yacinetajer-8675.vercel.app؛ HTTP 200 على / و/learn و/practice.
+- الاختبارات تحاكي RPCs؛ migration الحفظ لم يطبق على قاعدة الإنتاج، ولذلك لا يزال autosave غير فعال فعلياً في قاعدة الإنتاج. يلزم بيئة DB معزولة لاختبار SQL/RLS ثم موافقة صريحة قبل أي تطبيق إنتاجي.
+- PR #6 ما زال Draft ومفتوحاً. لا دمج إلى main ولا نشر إنتاج.

@@ -122,3 +122,11 @@ Do not describe the platform as a complete national BEM archive or nationally la
 - Read-only full catalog snapshot: docs/database/schema-snapshot-2026-12-19.md.
 - Vercel preview for e1a3f4ca READY at https://alnajaah-pu1t3d0sp-yacinetajer-8675.vercel.app; HTTP 200 on /, /learn, /practice.
 - The resumable assessment migration remains unapplied; Playwright uses RPC mocks and does not constitute a live database integration test.
+
+
+## Final 5.1 checkpoint — 2026-12-19
+- Last functional commit: 60467fa6c654031cc038b46bb7739cbc0aa06b7a (queued autosave race fix).
+- Full read-only catalog snapshot: docs/database/schema-snapshot-2026-12-19.md (30 tables, 274 columns, 141 constraints, 93 indexes, 57 RLS policies, 35 functions, 1 trigger).
+- GitHub Actions run 50504627614 passed on commit f1790c4a9b5ef562bb056e0eeb3c2df3deffad38: 38/38 Playwright and all audit/build steps passed.
+- Vercel preview READY: https://alnajaah-kyk4ybkly-yacinetajer-8675.vercel.app; HTTP 200 on /, /learn, /practice.
+- Migration remains unapplied; autosave RPC behavior is mocked in Playwright, not live-tested against Supabase.
