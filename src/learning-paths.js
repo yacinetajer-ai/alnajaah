@@ -424,7 +424,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
       const lessonIndex = lessons.findIndex(item => item.id === activeLessonId);
       const lesson = lessons[lessonIndex];
       const lockedByPrevious = lessonIndex > 0 && !completedIds.has(lesson.id) &&
-        hasLessonContent(lessons[lessonIndex-1]) && !completedIds.has(lessons[lessonIndex-1].id);
+        lessons.slice(0, lessonIndex).some(previous => hasLessonContent(previous) && !completedIds.has(previous.id));
       if (lesson && !lockedByPrevious) { await loadStageAssessment(lesson); renderStage(subject, lesson); return; }
       activeLessonId = '';
       const url = new URL(location.href); url.searchParams.delete('stage'); history.replaceState({}, '', url);
@@ -497,7 +497,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
       const subject = coreSubjects().find(item => item.id === selectedSubjectId);
       const lessons = subject ? lessonsFor(subject.id) : [];
       const index = lessons.findIndex(item => item.id === lessonId);
-      if (!completedIds.has(lessonId) && index > 0 && !completedIds.has(lessons[index-1].id) && hasLessonContent(lessons[index-1])) {
+      if (!completedIds.has(lessonId) && index > 0 && lessons.slice(0, index).some(previous => hasLessonContent(previous) && !completedIds.has(previous.id))) {
         toast('أكمل المرحلة السابقة أولاً، أو راجع محتواها.');
         return;
       }
