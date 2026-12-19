@@ -67,9 +67,10 @@ test('4.2 shared navigation and learning route are separate from the lesson arch
   assert.doesNotMatch(html, /id="platformQuickBar"/);
   assert.match(html, /id="learningPaths"/);
   assert.match(app, /'\/learn':\{selector:'#learningPaths'/);
-  assert.match(learning, /from\('lesson_progress'\)/);
-  assert.match(learning, /upsert\(/);
-  assert.match(learning, /student_id: user\.id/);
+  assert.match(learning, /from\('practice_attempts'\)/);
+  assert.match(learning, /context,score,status,pending_review_count/);
+  assert.match(learning, /rpc\('complete_learning_stage_lesson'/);
+  assert.doesNotMatch(learning, /from\('lesson_progress'\)\s*\.upsert/);
   assert.match(learning, /detailed_content \|\| lesson\.content/);
 });
 
