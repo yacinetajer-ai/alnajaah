@@ -499,8 +499,9 @@ async function openGroup(id){
   if(invite.error)return toast('تعذر إنشاء الدعوة: '+invite.error.message);
   const code=invite.data;
   await loadGroupInvites(id,canManage);
-  try{await navigator.clipboard.writeText(code);toast('نُسخ رمز الدعوة الصالح 7 أيام: '+code)}
-  catch{window.prompt('انسخ رمز الدعوة (صالح 7 أيام)',code)}
+  const inviteUrl=new URL('/classroom',location.origin);inviteUrl.searchParams.set('invite',code);
+  try{await navigator.clipboard.writeText(inviteUrl.toString());toast('نُسخ رابط الدعوة الصالح 7 أيام. الرمز: '+code)}
+  catch{window.prompt('انسخ رابط الدعوة (صالح 7 أيام)',inviteUrl.toString())}
  };
  $('refreshGroupInvites').onclick=()=>loadGroupInvites(id,canManage);
  $('editGroup').classList.toggle('hidden',!canManage);
@@ -586,11 +587,12 @@ async function createGroup(e){
 }
 async function joinGroup(e){
  e.preventDefault();
- const code=String(new FormData(e.target).get('code')||'').trim();
+ const params=new URL(location.href).searchParams;
+ const code=String(new FormData(e.target).get('code')||params.get('invite')||'').trim();
  if(!code)return toast('أدخل رمز الدعوة أولاً.');
  const joined=await db.rpc('join_class_group',{p_invite_code:code});
  if(joined.error)return toast('تعذر الانضمام: '+joined.error.message);
- e.target.reset();await loadGroups();await openGroup(joined.data);toast('تم الانضمام إلى القسم بنجاح.');
+ e.target.reset();params.delete('invite');history.replaceState({},'',location.pathname+(params.toString()?'?'+params.toString():''));await loadGroups();await openGroup(joined.data);toast('تم الانضمام إلى القسم بنجاح.');
 }
 async function loadNotifications(){const r=await db.from('user_notifications').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(30);if(r.error)return;const rows=r.data||[];$('notifyCount').textContent=rows.filter(x=>!x.is_read).length;$('notificationList').innerHTML=rows.map(x=>'<button class="w-full text-right p-3 rounded-xl border mb-2 '+(x.is_read?'bg-white':'bg-emerald-50')+'" data-notif="'+x.id+'"><b class="block">'+esc(x.title)+'</b><span class="text-xs">'+esc(x.body)+'</span></button>').join('')||'<p class="muted text-sm">لا توجد إشعارات.</p>'}
 function subscribeNotifications(){if(notificationChannel)db.removeChannel(notificationChannel);notificationChannel=db.channel('notifications-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'user_notifications',filter:'user_id=eq.'+user.id},loadNotifications).subscribe()}
