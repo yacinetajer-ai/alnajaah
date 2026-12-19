@@ -33,10 +33,201 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
     const options = (getSubjects?.() || []).map((subject) =>
       '<option value="' + escapeHtml(subject.id) + '">' + escapeHtml(subject.name) + '</option>'
     ).join('');
-    ['practiceSubject', 'questionSubject', 'reviewCardSubject'].forEach((id) => {
+    ['practiceSubject', 'questionSubject', 'questionGenerationSubject', 'reviewCardSubject'].forEach((id) => {
       const select = $(id);
       if (select) select.innerHTML = '<option value="">كل المواد</option>' + options;
     });
+  }
+
+  async function loadQuestionGenerationLessons(subjectId) {
+    const target = $('questionGenerationLesson');
+    if (!target) return;
+    if (!subjectId) {
+      target.innerHTML = '<option value="">اختر المادة أولاً</option>';
+      target.disabled = true;
+      return;
+    }
+    target.disabled = true;
+    target.innerHTML = '<option value="">جار تحميل الدروس المنشورة...</option>';
+    const { data, error } = await db.from('lessons')
+      .select('id,title,term,unit,detailed_content,content')
+      .eq('subject_id', subjectId)
+      .eq('is_published', true)
+      .order('lesson_order', { ascending: true })
+      .limit(120);
+    if (error) {
+      target.innerHTML = '<option value="">تعذر تحميل دروس المادة</option>';
+      notify('تعذر تحميل قائمة الدروس: ' + error.message);
+      return;
+    }
+    target.innerHTML = '<option value="">اختر الدرس</option>' + (data || []).map(lesson =>
+      '<option value="' + escapeHtml(lesson.id) + '">' + escapeHtml(lesson.title) + ' · ' + escapeHtml(lesson.term || '') + '</option>'
+    ).join('');
+    target.disabled = !(data || []).length;
+  }
+
+  const normalizeQuestionText = (value) => String(value || '')
+    .normalize('NFKC')
+    .toLocaleLowerCase('ar')
+    .replace(/[\u064B-\u065F\u0670]/g, '')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const questionSimilarity = (left, right) => {
+    const a = new Set(normalizeQuestionText(left).split(' ').filter(word => word.length > 1));
+    const b = new Set(normalizeQuestionText(right).split(' ').filter(word => word.length > 1));
+    if (!a.size || !b.size) return 0;
+    const intersection = [...a].filter(word => b.has(word)).length;
+    return intersection / (a.size + b.size - intersection);
+  };
+
+  async function generateQuestionDrafts(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const status = $('questionGenerationStatus');
+    const button = $('questionGenerateButton');
+    const values = new FormData(form);
+    const subjectId = String(values.get('subject_id') || '');
+    const lessonId = String(values.get('lesson_id') || '');
+    const count = Math.min(5, Math.max(1, Number(values.get('count') || 3)));
+    const questionType = String(values.get('question_type') || 'multiple_choice');
+    const difficulty = Math.min(3, Math.max(1, Number(values.get('difficulty') || 2)));
+    if (currentProfile()?.role !== 'super_admin') {
+      notify('توليد الأسئلة متاح للمسؤول الأعلى فقط.');
+      return;
+    }
+    if (!subjectId || !lessonId) {
+      notify('اختر المادة والدرس أولاً.');
+      return;
+    }
+    button.disabled = true;
+    status.textContent = 'جار التحقق من الدرس والمحتوى...';
+    status.className = 'text-xs muted mt-3';
+    try {
+      const { data: lesson, error: lessonError } = await db.from('lessons')
+        .select('id,subject_id,title,term,unit,detailed_content,content')
+        .eq('id', lessonId)
+        .eq('subject_id', subjectId)
+        .eq('is_published', true)
+        .maybeSingle();
+      if (lessonError || !lesson) throw new Error('الدرس غير منشور أو لا ينتمي إلى المادة المختارة.');
+      const lessonText = String(lesson.detailed_content || lesson.content || '').trim();
+      if (lessonText.length < 120) throw new Error('محتوى الدرس غير كافٍ لتوليد أسئلة مسؤولة. أكمل الشرح أولاً.');
+      status.textContent = 'جار التحقق من الأسئلة السابقة لمنع التكرار...';
+      const { data: existing, error: existingError } = await db.from('practice_questions')
+        .select('prompt')
+        .eq('subject_id', subjectId)
+        .eq('lesson_id', lessonId)
+        .limit(300);
+      if (existingError) throw new Error('تعذر فحص الأسئلة الموجودة: ' + existingError.message);
+      const existingPrompts = (existing || []).map(row => normalizeQuestionText(row.prompt));
+      const system = 'أنت خبير في بناء أسئلة تقييم لتلاميذ السنة الرابعة متوسط وفق المنهاج الجزائري. لا تضف معلومة غير موجودة في نص الدرس، ولا تنشئ سؤالاً رسمياً أو تنسبه إلى وزارة أو جهة. أعد JSON صالحاً فقط، دون Markdown أو مقدمات.';
+      const userPrompt = [
+        'أنشئ بالضبط ' + count + ' أسئلة فريدة جديدة من الدرس التالي.',
+        'المادة: ' + subjectName(subjectId),
+        'المستوى: السنة الرابعة متوسط — الجزائر',
+        'الفصل: ' + String(lesson.term || 'غير محدد'),
+        'الوحدة/المقطع: ' + String(lesson.unit || 'غير محدد'),
+        'عنوان الدرس: ' + lesson.title,
+        'نوع الأسئلة المطلوب: ' + questionType,
+        'مستوى الصعوبة المطلوب: ' + difficulty + ' (1 سهل، 2 متوسط، 3 متقدم).',
+        'لكل عنصر أعد الحقول: question_type, prompt, options, correct_answer, explanation, skill_code, skill_label, difficulty.',
+        questionType === 'multiple_choice'
+          ? 'في الاختيار المتعدد أعد 4 خيارات بالضبط بصيغة options=[{"label":"...","value":"A"},{"label":"...","value":"B"},{"label":"...","value":"C"},{"label":"...","value":"D"}]، واجعل correct_answer قيمة نصية مطابقة تماماً لقيمة خيار واحد.'
+          : questionType === 'true_false'
+            ? 'في الصح والخطأ اجعل options=[] وcorrect_answer قيمة منطقية true أو false.'
+            : 'في الإجابة القصيرة أو المقالية اجعل options=[] وcorrect_answer إجابة نموذجية نصية مختصرة، مع توضيح ما يحتاج إلى مراجعة بشرية.',
+        'اجعل الشرح تعليمياً يبين سبب صحة الإجابة. اربط skill_code بمهارة محددة بصيغة لاتينية قصيرة، وskill_label باسم عربي واضح.',
+        'لا تكرر هذه الأسئلة أو تعيد صياغتها: ' + JSON.stringify((existing || []).slice(0, 100).map(x => x.prompt)),
+        'محتوى الدرس المرجعي:',
+        lessonText.slice(0, 12000),
+        'أعد مصفوفة JSON فقط.'
+      ].join('\n\n');
+      status.textContent = 'جار توليد الأسئلة عبر مزود النجاح الذكي...';
+      const generated = await db.functions.invoke('ai-gateway', {
+        body: { operation: 'chat', max_tokens: 2600, messages: [{ role: 'system', content: system }, { role: 'user', content: userPrompt }] }
+      });
+      if (generated.error) throw new Error('تعذر الاتصال بمزود الذكاء الاصطناعي: ' + generated.error.message);
+      const content = String(generated.data?.content || '').trim();
+      if (!content) throw new Error('أعاد مزود الذكاء الاصطناعي إجابة فارغة.');
+      const cleaned = content.replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/,'').trim();
+      const start = cleaned.indexOf('['), end = cleaned.lastIndexOf(']');
+      if (start < 0 || end <= start) throw new Error('استجابة النموذج ليست مصفوفة JSON صالحة.');
+      const items = JSON.parse(cleaned.slice(start, end + 1));
+      if (!Array.isArray(items) || items.length !== count) throw new Error('عدد الأسئلة الناتجة لا يطابق العدد المطلوب.');
+      const accepted = [];
+      const seen = [...existingPrompts];
+      let duplicates = 0;
+      for (const item of items) {
+        const prompt = String(item.prompt || '').trim();
+        const skillCode = String(item.skill_code || '').trim();
+        const skillLabel = String(item.skill_label || '').trim();
+        const explanation = String(item.explanation || '').trim();
+        const type = String(item.question_type || questionType);
+        const itemDifficulty = Number(item.difficulty || difficulty);
+        if (prompt.length < 12 || prompt.length > 6000 || skillCode.length < 2 || skillLabel.length < 2 || !explanation) {
+          throw new Error('أحد الأسئلة يفتقد صياغة أو مهارة أو تفسيراً تعليمياً كافياً.');
+        }
+        if (type !== questionType || !['multiple_choice','true_false','short_answer','essay'].includes(type) || ![1,2,3].includes(itemDifficulty)) {
+          throw new Error('أحد الأسئلة لا يطابق نوع السؤال أو مستوى الصعوبة المختار.');
+        }
+        const normalized = normalizeQuestionText(prompt);
+        const nearDuplicate = seen.some(previous => {
+          if (previous === normalized) return true;
+          return questionSimilarity(previous, normalized) >= 0.82;
+        });
+        if (nearDuplicate) { duplicates += 1; continue; }
+        let options = Array.isArray(item.options) ? item.options : [];
+        let answer = item.correct_answer;
+        if (type === 'multiple_choice') {
+          if (options.length < 2 || options.length > 6 || !options.every(option => typeof option.label === 'string' && option.label.trim() && option.value !== undefined)) {
+            throw new Error('خيارات أحد أسئلة الاختيار المتعدد غير مكتملة.');
+          }
+          if (!options.some(option => JSON.stringify(option.value) === JSON.stringify(answer))) {
+            throw new Error('مفتاح إجابة أحد الأسئلة لا يطابق أي خيار.');
+          }
+        } else if (type === 'true_false') {
+          options = [];
+          if (typeof answer !== 'boolean') throw new Error('إجابة سؤال الصح والخطأ يجب أن تكون true أو false.');
+        } else {
+          options = [];
+          if (typeof answer !== 'string' || answer.trim().length < 2) throw new Error('الإجابة النموذجية للسؤال الكتابي غير كافية.');
+        }
+        seen.push(normalized);
+        accepted.push({
+          subject_id: subjectId,
+          lesson_id: lessonId,
+          skill_code: skillCode,
+          skill_label: skillLabel,
+          difficulty: itemDifficulty,
+          question_type: type,
+          prompt,
+          options,
+          correct_answer: answer,
+          explanation,
+          source_label: 'مسودة مولّدة بالذكاء الاصطناعي من درس «' + lesson.title + '» — ' + String(generated.data?.provider || 'مزود المنصة') + '/' + String(generated.data?.model || 'نموذج غير محدد') + ' — تتطلب مراجعة بشرية.'
+        });
+      }
+      if (!accepted.length) throw new Error('لم يبق أي سؤال جديد بعد فحص التكرار؛ لم تُحفظ أسئلة.');
+      status.textContent = 'جار حفظ ' + accepted.length + ' أسئلة كمسودات للمراجعة...';
+      let saved = 0;
+      for (const payload of accepted) {
+        const { error } = await db.rpc('admin_create_practice_question', { p_payload: payload });
+        if (error) throw new Error('حُفظ ' + saved + ' أسئلة، ثم تعذر حفظ سؤال آخر: ' + error.message);
+        saved += 1;
+      }
+      status.textContent = 'تم حفظ ' + saved + ' مسودات جديدة، وتجاوز ' + duplicates + ' أسئلة متشابهة. لم يُنشر أي سؤال.';
+      status.className = 'text-xs text-emerald-700 mt-3';
+      await loadAdminQueue();
+      await loadQuestionBank();
+    } catch (error) {
+      status.textContent = String(error?.message || error);
+      status.className = 'text-xs text-rose-700 mt-3';
+      notify('تعذر إكمال توليد المسودات: ' + status.textContent);
+    } finally {
+      button.disabled = false;
+    }
   }
 
   async function loadQuestionBank() {
@@ -469,6 +660,8 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
   $('practiceStart')?.addEventListener('click', startPractice);
   $('practiceSubject')?.addEventListener('change', () => setStatus('عدد الأسئلة المتاحة بعد التصفية: ' + getFilteredQuestions().length));
   $('questionAuthorForm')?.addEventListener('submit', createQuestion);
+  $('questionGenerationSubject')?.addEventListener('change', event => loadQuestionGenerationLessons(event.target.value));
+  $('questionGenerationForm')?.addEventListener('submit', generateQuestionDrafts);
   $('reviewCardAuthorForm')?.addEventListener('submit', createReviewCard);
   $('questionReviewQueue')?.addEventListener('click', reviewQuestion);
   $('reviewCardQueue')?.addEventListener('click', reviewQuestion);
