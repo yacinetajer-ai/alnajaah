@@ -19,6 +19,9 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
   let activeLessonId = '';
   let completedIds = new Set();
   let progressError = '';
+  let stageQuestions = [];
+  let stageResult = null;
+  let stageLoadingError = '';
 
   const coreSubjects = () => (getSubjects() || [])
     .filter(subject => subject.is_active !== false && CORE_SUBJECTS.includes(subject.name))
@@ -61,6 +64,59 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
     completedIds = new Set((data || []).map(row => row.lesson_id));
   }
 
+  async function loadStageAssessment(lesson) {
+    stageQuestions = [];
+    stageResult = null;
+    stageLoadingError = '';
+    const { data, error } = await db.from('practice_questions')
+      .select('id,subject_id,lesson_id,skill_code,skill_label,difficulty,question_type,prompt,options,max_points')
+      .eq('lesson_id', lesson.id)
+      .eq('status', 'published')
+      .order('created_at', { ascending: true })
+      .limit(50);
+    if (error) {
+      stageLoadingError = 'تعذر تحميل اختبار هذه المرحلة حالياً.';
+      console.warn('Learning stage questions could not be loaded:', error);
+      return;
+    }
+    stageQuestions = data || [];
+    const user = getUser();
+    if (!user?.id || !stageQuestions.length) return;
+
+    const { data: attempts, error: attemptsError } = await db.from('practice_attempts')
+      .select('id,score,status,correct_count,objective_questions,pending_review_count,submitted_at')
+      .eq('student_id', user.id)
+      .order('submitted_at', { ascending: false })
+      .limit(50);
+    if (attemptsError || !attempts?.length) return;
+
+    const { data: savedAnswers, error: answersError } = await db.from('practice_attempt_answers')
+      .select('attempt_id,question_id,is_correct,feedback,points')
+      .in('attempt_id', attempts.map(item => item.id));
+    if (answersError || !savedAnswers?.length) return;
+
+    const questionIds = [...new Set(savedAnswers.map(item => item.question_id))];
+    const { data: linkedQuestions, error: linkedError } = await db.from('practice_questions')
+      .select('id,lesson_id')
+      .in('id', questionIds);
+    if (linkedError || !linkedQuestions?.length) return;
+    const stageQuestionIds = new Set(linkedQuestions.filter(item => item.lesson_id === lesson.id).map(item => item.id));
+    for (const attempt of attempts) {
+      const matching = savedAnswers.filter(item => item.attempt_id === attempt.id && stageQuestionIds.has(item.question_id));
+      if (!matching.length) continue;
+      stageResult = {
+        ...attempt,
+        answers: matching.map(item => ({
+          question_id: item.question_id,
+          is_correct: item.is_correct,
+          feedback: item.feedback,
+          points: item.points
+        }))
+      };
+      break;
+    }
+  }
+
   function renderCatalog() {
     const subjects = coreSubjects();
     if (!subjects.length) {
@@ -99,6 +155,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
       const stages = group.lessons.map((lesson, index) => {
         const globalIndex = lessons.findIndex(item => item.id === lesson.id);
         const completed = completedIds.has(lesson.id);
+    const assessmentPassed = Number(stageResult?.score) >= 70 && Number(stageResult?.pending_review_count || 0) === 0;
         const available = hasLessonContent(lesson);
         const previous = lessons.slice(0, globalIndex).every(item => completedIds.has(item.id) || !hasLessonContent(item));
         const locked = !completed && !previous;
@@ -133,9 +190,32 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
     const examples = Array.isArray(lesson.examples) ? lesson.examples : [];
     const exercises = Array.isArray(lesson.exercises) ? lesson.exercises : [];
     const completed = completedIds.has(lesson.id);
-    const canMoveNext = !next || completed || !hasLessonContent(lesson);
+    const canMoveNext = !next || completed || assessmentPassed;
     const exampleHtml = examples.length ? examples.map((item, i) => `<article class="learning-content-card"><h4>مثال ${i+1}: ${escapeHtml(item.title || 'تطبيق')}</h4><p>${escapeHtml(item.prompt || '')}</p>${item.solution ? '<div class="learning-solution"><b>الحل:</b><p>'+escapeHtml(item.solution)+'</p></div>' : ''}</article>`).join('') : '<p class="learning-inline-note">لا توجد أمثلة مرفقة بهذا الدرس حتى الآن.</p>';
     const exerciseHtml = exercises.length ? exercises.map((item, i) => `<article class="learning-content-card"><h4>نشاط ${i+1}</h4><p>${escapeHtml(item.prompt || item.question || '')}</p>${item.solution ? '<details><summary>عرض التصحيح</summary><p>'+escapeHtml(item.solution)+'</p></details>' : '<small>لم يرفق تصحيح لهذا النشاط.</small>'}</article>`).join('') : '<p class="learning-inline-note">لا توجد أنشطة منشورة لهذه المرحلة بعد.</p>';
+    const assessmentHtml = stageLoadingError
+      ? '<p class="learning-inline-note" role="alert">'+escapeHtml(stageLoadingError)+'</p>'
+      : !stageQuestions.length
+        ? '<div class="learning-inline-note">لا توجد أسئلة مراجعة منشورة لهذه المرحلة بعد. ستظل المرحلة متاحة للدراسة، لكن لا يمكن تسجيل اجتيازها أو فتح المرحلة التالية قبل اعتماد أسئلة مناسبة.</div>'
+        : '<section class="learning-content-section learning-stage-assessment"><h3>اختبار اجتياز المرحلة</h3><p class="learning-inline-note">أجب عن الأسئلة ثم أرسلها للتصحيح والحفظ. شرط الاجتياز 70% على الأقل، مع اكتمال مراجعة الإجابات الكتابية إن وجدت.</p>' +
+          stageQuestions.map((question, i) => {
+            const qid = escapeHtml(question.id);
+            let control = '';
+            if (question.question_type === 'multiple_choice') {
+              control = '<div class="learning-content-grid">'+(question.options || []).map(option =>
+                '<label class="learning-content-card"><input type="radio" name="stage-'+qid+'" data-learning-answer="'+qid+'" value="'+escapeHtml(JSON.stringify(option.value))+'"> '+escapeHtml(option.label || option.text || option.value)+'</label>'
+              ).join('')+'</div>';
+            } else if (question.question_type === 'true_false') {
+              control = '<div class="learning-content-grid"><label class="learning-content-card"><input type="radio" name="stage-'+qid+'" data-learning-answer="'+qid+'" value="true"> صحيح</label><label class="learning-content-card"><input type="radio" name="stage-'+qid+'" data-learning-answer="'+qid+'" value="false"> خطأ</label></div>';
+            } else {
+              control = '<textarea class="field mt-3" rows="3" maxlength="5000" data-learning-answer="'+qid+'" placeholder="اكتب إجابتك هنا..."></textarea>';
+            }
+            return '<article class="learning-content-card"><h4>السؤال '+(i+1)+'</h4><p>'+escapeHtml(question.prompt)+'</p><small>المهارة: '+escapeHtml(question.skill_label)+' · الصعوبة: '+escapeHtml(question.difficulty)+'</small>'+control+'</article>';
+          }).join('') +
+          '<button class="btn primary mt-4" type="button" data-learning-submit-assessment="'+escapeHtml(lesson.id)+'">إرسال الإجابات وتصحيحها وحفظ المحاولة</button>' +
+          (stageResult ? '<div class="learning-inline-note" role="status"><b>آخر محاولة:</b> '+(stageResult.score == null ? 'بانتظار مراجعة الإجابات الكتابية' : Number(stageResult.score).toFixed(1)+'%')+' · '+stageResult.correct_count+' إجابة صحيحة · '+stageResult.pending_review_count+' قيد المراجعة'+(assessmentPassed ? ' · اجتزت هذه المرحلة' : ' · لم يتحقق شرط الاجتياز بعد')+'</div>' +
+            '<div class="learning-content-grid">'+(stageResult.answers || []).map((answer, i) => '<article class="learning-content-card"><b>تصحيح السؤال '+(i+1)+': '+(answer.is_correct == null ? 'بانتظار مراجعة الأستاذ' : answer.is_correct ? 'صحيح' : 'غير صحيح')+'</b><p>'+escapeHtml(answer.feedback || '')+'</p></article>').join('')+'</div>' : '') +
+          '</section>';
     root.innerHTML = `
       <div class="learning-stage-view">
         <div class="learning-stage-toolbar"><button class="btn soft" type="button" data-learning-back="subject">← خطة المادة</button><span class="badge">${index+1} / ${lessons.length}</span></div>
@@ -145,9 +225,10 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
         ${content ? '<section class="learning-content-section"><h3>الشرح</h3><div class="learning-rich-text">'+escapeHtml(content).replace(/\n/g,'<br>')+'</div></section>' : '<div class="learning-inline-note">محتوى هذه المرحلة يحتاج إلى استكمال من فريق التحرير؛ لن نسجلها مكتملة قبل توفر شرح منشور.</div>'}
         <section class="learning-content-section"><h3>أمثلة توضيحية</h3><div class="learning-content-grid">${exampleHtml}</div></section>
         <section class="learning-content-section"><h3>أنشطة وتطبيقات</h3><div class="learning-content-grid">${exerciseHtml}</div></section>
+        ${assessmentHtml}
         <div class="learning-stage-actions">
           ${previous ? '<button class="btn soft" type="button" data-learning-open-stage="'+escapeHtml(previous.id)+'">السابق</button>' : '<span></span>'}
-          ${!completed && content ? '<button class="btn primary" type="button" data-learning-complete="'+escapeHtml(lesson.id)+'">تسجيل إتمام المرحلة</button>' : completed ? '<span class="badge">✓ أنجزت هذه المرحلة</span>' : ''}
+          ${!completed && assessmentPassed ? '<button class="btn primary" type="button" data-learning-complete="'+escapeHtml(lesson.id)+'">تسجيل اجتياز المرحلة</button>' : completed ? '<span class="badge">✓ أنجزت هذه المرحلة</span>' : ''}
           ${next ? '<button class="btn primary" type="button" data-learning-open-stage="'+escapeHtml(next.id)+'" '+(canMoveNext?'':'disabled title="أكمل المرحلة الحالية أولاً"')+'>التالي</button>' : '<span class="badge">نهاية المسار المنشور</span>'}
         </div>
         <p class="learning-disclaimer">إتمام المرحلة يسجل إكمال الاطلاع على الدرس فقط؛ ولا يُعدّ دليلاً على إتقان المهارة. الإتقان يُقاس من نتائج الاختبارات المعتمدة.</p>
@@ -179,7 +260,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
       const lesson = lessons[lessonIndex];
       const lockedByPrevious = lessonIndex > 0 && !completedIds.has(lesson.id) &&
         hasLessonContent(lessons[lessonIndex-1]) && !completedIds.has(lessons[lessonIndex-1].id);
-      if (lesson && !lockedByPrevious) { renderStage(subject, lesson); return; }
+      if (lesson && !lockedByPrevious) { await loadStageAssessment(lesson); renderStage(subject, lesson); return; }
       activeLessonId = '';
       const url = new URL(location.href); url.searchParams.delete('stage'); history.replaceState({}, '', url);
     }
@@ -236,7 +317,45 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
       }
       activeLessonId = lessonId;
       const url = new URL(location.href); url.searchParams.set('stage', lessonId); history.pushState({}, '', url);
-      if (subject) renderStage(subject, lessons[index]);
+      if (subject) { await loadStageAssessment(lessons[index]); renderStage(subject, lessons[index]); }
+      return;
+    }
+    const assessmentButton = event.target.closest('[data-learning-submit-assessment]');
+    if (assessmentButton) {
+      const user = getUser();
+      if (!user?.id) { toast('سجّل الدخول لحفظ محاولتك.'); showAuth?.(); return; }
+      if (!stageQuestions.length || stageQuestions.length > 50) return;
+      const payload = [];
+      for (const question of stageQuestions) {
+        const controls = [...root.querySelectorAll('[data-learning-answer="'+question.id+'"]')];
+        let response;
+        if (question.question_type === 'multiple_choice') {
+          const selected = controls.find(control => control.checked);
+          if (!selected) { toast('أجب عن جميع الأسئلة قبل الإرسال.'); return; }
+          try { response = JSON.parse(selected.value); } catch { toast('تعذر قراءة إحدى الإجابات.'); return; }
+        } else if (question.question_type === 'true_false') {
+          const selected = controls.find(control => control.checked);
+          if (!selected) { toast('أجب عن جميع الأسئلة قبل الإرسال.'); return; }
+          response = selected.value === 'true';
+        } else {
+          response = controls[0]?.value?.trim() || '';
+          if (!response) { toast('أجب عن جميع الأسئلة قبل الإرسال.'); return; }
+        }
+        payload.push({ question_id: question.id, response });
+      }
+      assessmentButton.disabled = true;
+      assessmentButton.textContent = 'جار التصحيح والحفظ...';
+      const { data, error } = await db.rpc('submit_practice_attempt', { p_answers: payload, p_mode: 'practice' });
+      if (error) {
+        assessmentButton.disabled = false;
+        assessmentButton.textContent = 'إرسال الإجابات وتصحيحها وحفظ المحاولة';
+        toast('تعذر حفظ المحاولة: '+error.message);
+        return;
+      }
+      stageResult = data;
+      const lesson = lessonsFor(selectedSubjectId).find(item => item.id === assessmentButton.dataset.learningSubmitAssessment);
+      if (lesson) { await loadStageAssessment(lesson); renderStage(coreSubjects().find(item => item.id === selectedSubjectId), lesson); }
+      toast(Number(data.score) >= 70 && Number(data.pending_review_count || 0) === 0 ? 'أحسنت! اجتزت اختبار المرحلة.' : 'حُفظت المحاولة. راجع التغذية الراجعة وحاول مجدداً.');
       return;
     }
     const completeButton = event.target.closest('[data-learning-complete]');
@@ -244,7 +363,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
       const user = getUser();
       if (!user?.id) { toast('سجّل الدخول لحفظ تقدمك.'); showAuth?.(); return; }
       const lesson = lessonsFor(selectedSubjectId).find(item => item.id === completeButton.dataset.learningComplete);
-      if (!lesson || !hasLessonContent(lesson)) return;
+      if (!lesson || !hasLessonContent(lesson) || !(Number(stageResult?.score) >= 70 && Number(stageResult?.pending_review_count || 0) === 0)) { toast('لا يمكن تسجيل اجتياز المرحلة قبل النجاح في اختبارها بنسبة 70% على الأقل.'); return; }
       completeButton.disabled = true;
       const { error } = await db.from('lesson_progress').upsert(
         { student_id: user.id, lesson_id: lesson.id },
