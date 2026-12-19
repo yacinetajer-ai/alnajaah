@@ -983,6 +983,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.password-toggle
   if(location.pathname+location.search+location.hash!==next){history.replaceState({...history.state,scrollY:window.scrollY},'',location.href);history.pushState({scrollY:0},'',next);}
   renderRoute();
  }
+ window.alnajaahNavigate = navigate;
  window.addEventListener('alnajaah:navigate',event=>{if(event.detail?.url)navigate(event.detail.url)});
  $('navAccountBtn')?.addEventListener('click',()=>{$('accountBtn')?.click()});
  document.addEventListener('click',event=>{
