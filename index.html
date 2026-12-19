@@ -353,7 +353,7 @@ body.dark-theme .mobile-bottom-nav{background:#0d1b2dF2!important}
     <div class="flex justify-between items-center gap-3 border-b pb-3"><div><h2 id="questionEditTitle" class="font-black text-xl">تحرير سؤال للمراجعة</h2><p class="text-xs muted mt-1">تُحفظ التعديلات في المسودة ولا تنشر حتى الاعتماد.</p></div><button id="closeQuestionEdit" type="button" class="btn soft" aria-label="إغلاق">✕</button></div>
     <form id="questionEditForm" class="grid md:grid-cols-2 gap-3 mt-4">
       <input type="hidden" id="questionEditId" name="id">
-      <input type="hidden" id="questionEditSubjectId" name="subject_id">
+      <label class="text-sm font-bold">المادة<select id="questionEditSubject" name="subject_id" class="field mt-1" required><option value="">اختر المادة</option></select></label>
       <label class="text-sm font-bold md:col-span-2">نص السؤال<textarea id="questionEditPrompt" name="prompt" class="field mt-1" rows="3" required minlength="5" maxlength="6000"></textarea></label>
       <label class="text-sm font-bold">رمز المهارة<input id="questionEditSkillCode" name="skill_code" class="field mt-1" required maxlength="100"></label>
       <label class="text-sm font-bold">اسم المهارة<input id="questionEditSkillLabel" name="skill_label" class="field mt-1" required maxlength="180"></label>
