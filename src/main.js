@@ -2,7 +2,8 @@ import { createClient } from '@supabase/supabase-js';
 import './style.css';
 import { initPracticeLab } from './practice-lab.js';
 (()=>{'use strict';
-const SITE_ORIGIN='https://alnajaah-git.vercel.app',SUPABASE_URL='https://znmlvcgtjnafnzditbhn.supabase.co',KEY='sb_publishable_p8QetbIsUsedUl8QYJjjaA_u0JeBjK-';
+const SITE_ORIGIN='https://alnajaah-git.vercel.app';
+const SUPABASE_URL='https://znmlvcgtjnafnzditbhn.supabase.co',KEY='sb_publishable_p8QetbIsUsedUl8QYJjjaA_u0JeBjK-';
 const db=createClient(SUPABASE_URL,KEY),$=id=>document.getElementById(id);
 let pdfjsModulePromise=null,officeModulesPromise=null;
 async function loadPdfModules(){if(!pdfjsModulePromise)pdfjsModulePromise=Promise.all([import('pdfjs-dist/legacy/build/pdf.mjs'),import('pdfjs-dist/legacy/build/pdf.worker.mjs?url')]).then(([pdf,worker])=>{pdf.GlobalWorkerOptions.workerSrc=worker.default;return pdf});return pdfjsModulePromise}
