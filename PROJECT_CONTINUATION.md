@@ -256,3 +256,13 @@
 - Vercel deployment dpl_G2MDRp9b5FzW2xBNYqJCpCfQEMfv READY: https://alnajaah-nzxpzrpni-yacinetajer-8675.vercel.app. تحقق HTTP 200 للصفحة الرئيسية و/learn و/practice، وتأكد وجود RPC client code في bundle المنشور.
 - حدّ مهم: معاينة Vercel مرتبطة بقاعدة الإنتاج التي لم يُطبّق عليها migration الجديد؛ لذلك لا يُدّعى أن الحفظ التلقائي اختُبر حياً على قاعدة Supabase. اختبار Playwright حاكى RPCs. يلزم اختبار migration على بيئة PostgreSQL معزولة قبل تفعيل هذه الميزة فعلياً.
 - آخر commit وقت تسجيل هذا التحديث: 496fbfcecb763e7b3c35d2a1387577e1f73dd240. لا دمج إلى main ولا نشر إنتاج.
+
+
+### نقطة التحقق النهائية لهذه الجولة — 2026-12-19
+- آخر commit وظيفي: 60467fa6c654031cc038b46bb7739cbc0aa06b7a؛ أصلح سباق الحفظ عند الانتقال بين المراحل بعزل طوابير الحفظ حسب attempt_id، ويمنع رد الحفظ القديم من تحديث حالة مرحلة أخرى.
+- CI run 50504265526 على 60467fa6: success؛ 38/38 Playwright، install/audit/syntax/smoke/build/app-shell/source artifact جميعها passed.
+- CI run 50504401745 على commit التوثيق e1a3f4ca: success؛ 38/38 Playwright وجميع خطوات البناء والتحقق passed.
+- ملف المخطط الكامل القراءة فقط: docs/database/schema-snapshot-2026-12-19.md (30 جدولاً، 274 عموداً، 141 قيداً، 93 فهرساً، 57 سياسة، 35 دالة، مشغل واحد). الملف وصفي ولا يجوز تشغيله كترحيل.
+- معاينة Vercel لآخر commit موثق e1a3f4ca READY: https://alnajaah-pu1t3d0sp-yacinetajer-8675.vercel.app؛ / و/learn و/practice أعادت HTTP 200.
+- اختبار Playwright يثبت مسار الواجهة باستخدام RPC mocks فقط. migration الجديد لم يُطبّق على Supabase الإنتاج، لذلك autosave لا يزال غير مفعل فعلياً في قاعدة الإنتاج حتى اختبار الترحيل على بيئة معزولة ثم الموافقة.
+- لا يزال محاكي BEM الكامل، اختبار AI حي، واختبارات RLS بحسابات منفصلة للأدوار الأربعة غير منجزة. PR #6 بقي Draft ومفتوحاً، ولا دمج ولا نشر إنتاج.

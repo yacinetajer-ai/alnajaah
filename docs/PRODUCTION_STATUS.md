@@ -114,3 +114,11 @@ Do not describe the platform as a complete national BEM archive or nationally la
 - GitHub Actions run 50503868426 passed: 38/38 Playwright browser tests, npm audit, syntax, smoke, production build, app-shell verification and source artifact upload.
 - Vercel preview READY: https://alnajaah-nzxpzrpni-yacinetajer-8675.vercel.app; HTTP 200 on /, /learn, /practice.
 - Playwright simulates the new RPCs. The production database migration remains unapplied, so autosave is not yet live against the actual Supabase database.
+
+
+## Latest 5.1 verification — 2026-12-19
+- Functional commit 60467fa6: CI run 50504265526 success, including 38/38 Playwright tests after the queued-autosave race fix.
+- Schema snapshot commit e1a3f4ca: CI run 50504401745 success, including 38/38 Playwright tests and all build checks.
+- Read-only full catalog snapshot: docs/database/schema-snapshot-2026-12-19.md.
+- Vercel preview for e1a3f4ca READY at https://alnajaah-pu1t3d0sp-yacinetajer-8675.vercel.app; HTTP 200 on /, /learn, /practice.
+- The resumable assessment migration remains unapplied; Playwright uses RPC mocks and does not constitute a live database integration test.
