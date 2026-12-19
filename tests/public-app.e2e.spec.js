@@ -133,6 +133,7 @@ test('homepage exposes unified navigation and destination pages load on demand',
 test('learning path opens the selected subject and renders the published lesson as a guided stage', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('console', message => console.log('BROWSER CONSOLE', message.type(), message.text()));
   await mockPublicSupabase(page);
   await page.goto('/');
   await expect(page.locator('#mainNav a[href="/learn"]')).toBeVisible();
