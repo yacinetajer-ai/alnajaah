@@ -77,10 +77,10 @@ strict
 set search_path = pg_catalog, public
 as $
   with a as (
-    select distinct token from regexp_split_to_table(public.practice_question_fingerprint(p_left),'\\s+') token
+    select distinct token from regexp_split_to_table(public.practice_question_fingerprint(p_left),'\s+') token
     where length(token)>1
   ), b as (
-    select distinct token from regexp_split_to_table(public.practice_question_fingerprint(p_right),'\\s+') token
+    select distinct token from regexp_split_to_table(public.practice_question_fingerprint(p_right),'\s+') token
     where length(token)>1
   ), sizes as (
     select (select count(*) from a)::numeric as ac,
