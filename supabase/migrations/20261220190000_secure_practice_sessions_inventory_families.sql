@@ -872,11 +872,12 @@ set search_path = pg_catalog, public, pg_temp
 as $fn$
 begin
   if p_limit is null or p_limit<1 or p_limit>20 then raise exception 'invalid_inventory_claim_limit'; end if;
-  update public.practice_inventory_jobs
+  update public.practice_inventory_jobs as jobs
   set status='failed',lease_expires_at=null,
       last_error='انتهت مهلة المهمة بعد استنفاد محاولات الاستئناف.',
       updated_at=now()
-  where status in ('claimed','running') and lease_expires_at<=now() and attempt_count>=5;
+  where jobs.status in ('claimed','running')
+    and jobs.lease_expires_at<=now() and jobs.attempt_count>=5;
   return query
   with due as (
     select j.id
