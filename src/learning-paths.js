@@ -82,42 +82,6 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
       .map(row => row.context.lesson_id));
   }
 
-  async function loadLegacyStageResult(lesson, user) {
-    const { data: attempts, error: attemptsError } = await db.from('practice_attempts')
-      .select('id,score,status,correct_count,objective_questions,pending_review_count,submitted_at')
-      .eq('student_id', user.id)
-      .order('submitted_at', { ascending: false })
-      .limit(50);
-    if (attemptsError || !attempts?.length) return;
-
-    const { data: savedAnswers, error: answersError } = await db.from('practice_attempt_answers')
-      .select('attempt_id,question_id,response,is_correct,feedback,points')
-      .in('attempt_id', attempts.map(item => item.id));
-    if (answersError || !savedAnswers?.length) return;
-
-    const questionIds = [...new Set(savedAnswers.map(item => item.question_id))];
-    const { data: linkedQuestions, error: linkedError } = await db.from('practice_questions')
-      .select('id,lesson_id')
-      .in('id', questionIds);
-    if (linkedError || !linkedQuestions?.length) return;
-    const stageQuestionIds = new Set(linkedQuestions.filter(item => item.lesson_id === lesson.id).map(item => item.id));
-    for (const attempt of attempts) {
-      const matching = savedAnswers.filter(item => item.attempt_id === attempt.id && stageQuestionIds.has(item.question_id));
-      if (!matching.length) continue;
-      stageResult = {
-        ...attempt,
-        answers: matching.map(item => ({
-          question_id: item.question_id,
-          response: item.response,
-          is_correct: item.is_correct,
-          feedback: item.feedback,
-          points: item.points
-        }))
-      };
-      break;
-    }
-  }
-
   async function loadStageAssessment(lesson) {
     stageQuestions = [];
     stageResult = null;
@@ -131,23 +95,11 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
     autosaveTimers.clear();
     answerSaveQueues.clear();
 
-    const { data, error } = await db.from('practice_questions')
-      .select('id,subject_id,lesson_id,skill_code,skill_label,difficulty,question_type,prompt,options,max_points')
-      .eq('lesson_id', lesson.id)
-      .eq('status', 'published')
-      .order('created_at', { ascending: true })
-      .limit(50);
-    if (error) {
-      stageLoadingError = 'تعذر تحميل اختبار هذه المرحلة حالياً.';
-      console.warn('Learning stage questions could not be loaded:', error);
-      return;
-    }
-    stageQuestions = data || [];
     const user = getUser();
-    if (!user?.id || !stageQuestions.length) return;
+    if (!user?.id) return;
 
-    // The resumable RPC is enabled only after its additive migration is installed.
-    // Older deployments keep the existing submit-at-once path without losing functionality.
+    // The browser never reads practice_questions. The server returns only the
+    // questions assigned to this learner's owned learning-stage attempt.
     const { data: attempts, error: attemptsError } = await db.from('practice_attempts')
       .select('id,status,score,correct_count,objective_questions,pending_review_count,submitted_at,context')
       .eq('student_id', user.id)
@@ -157,45 +109,48 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
       .limit(20);
 
     if (attemptsError) {
-      if (attemptsError.code === '42703' || attemptsError.code === 'PGRST204' || attemptsError.code === 'PGRST200') {
-        await loadLegacyStageResult(lesson, user);
-        return;
-      }
-      stageLoadingError = 'تعذر استعادة محاولة هذه المرحلة. لم نبدأ محاولة جديدة حتى لا نفقد بياناتك.';
+      stageLoadingError = 'تعذر استعادة سجل اختبار المرحلة. لم نبدأ محاولة جديدة حتى لا نفقد بياناتك.';
       console.warn('Learning stage attempt lookup failed:', attemptsError);
       return;
     }
 
     const activeAttempt = (attempts || []).find(item => item.status === 'in_progress');
     if (activeAttempt) {
+      const { data: session, error: sessionError } = await db.rpc('get_learning_stage_session', {
+        p_attempt_id: activeAttempt.id
+      });
+      if (sessionError || !Array.isArray(session?.questions) || !session.questions.length) {
+        stageLoadingError = 'تعذر استعادة الأسئلة المخصصة لهذه المحاولة. لم نسمح بفتح بنك الأسئلة مباشرة.';
+        console.warn('Learning stage session restore failed:', sessionError);
+        return;
+      }
       stageAttemptId = activeAttempt.id;
+      stageQuestions = session.questions;
       autosaveAvailable = true;
-      const { data: draftAnswers, error: draftError } = await db.from('practice_attempt_answers')
-        .select('question_id,response,answer_version,saved_at')
-        .eq('attempt_id', stageAttemptId);
-      if (draftError) {
-        stageLoadingError = 'تعذر استعادة إجاباتك المحفوظة. لم نسمح بتسليم محاولة غير مكتملة.';
-        console.warn('Learning stage draft answers could not be loaded:', draftError);
-        return;
+      for (const question of stageQuestions) {
+        stageAnswerVersions.set(question.id, Number(question.answer_version || 0));
+        if (question.response !== null && question.response !== undefined) {
+          stageDraftAnswers.set(question.id, { response: question.response, saved_at: question.saved_at });
+        }
       }
-      const currentQuestionIds = new Set(stageQuestions.map(question => question.id));
-      const savedQuestionIds = new Set((draftAnswers || []).map(answer => answer.question_id));
-      if (savedQuestionIds.size !== currentQuestionIds.size || [...currentQuestionIds].some(id => !savedQuestionIds.has(id))) {
-        stageAttemptId = '';
-        stageLoadingError = 'تغيرت مجموعة أسئلة هذه المرحلة بعد بدء المحاولة. لم نسمح بتسليمها حتى تُراجع الأسئلة وتُستعاد مطابقتها.';
-        return;
-      }
-      for (const answer of draftAnswers || []) {
-        stageDraftAnswers.set(answer.question_id, { response: answer.response, saved_at: answer.saved_at });
-        stageAnswerVersions.set(answer.question_id, Number(answer.answer_version || 0));
-      }
-      stageAutosaveMessage = 'تُستعاد إجاباتك المحفوظة تلقائياً من حسابك.';
+      stageAutosaveMessage = 'تُستعاد الأسئلة وإجاباتك المحفوظة من الجلسة الخادمية الخاصة بك.';
       return;
     }
 
     const completedAttempt = (attempts || []).find(item => ['submitted','needs_review'].includes(item.status));
     if (completedAttempt) {
-      const { data: result, error: resultError } = await db.rpc('finalize_learning_stage_attempt', { p_attempt_id: completedAttempt.id });
+      const { data: session, error: sessionError } = await db.rpc('get_learning_stage_session', {
+        p_attempt_id: completedAttempt.id
+      });
+      if (sessionError || !Array.isArray(session?.questions)) {
+        stageLoadingError = 'تعذر استعادة أسئلة المحاولة السابقة.';
+        console.warn('Completed learning stage session restore failed:', sessionError);
+        return;
+      }
+      stageQuestions = session.questions;
+      const { data: result, error: resultError } = await db.rpc('finalize_learning_stage_attempt', {
+        p_attempt_id: completedAttempt.id
+      });
       if (resultError) {
         stageLoadingError = 'تعذر استعادة نتيجة المحاولة السابقة.';
         console.warn('Learning stage result restore failed:', resultError);
@@ -207,19 +162,20 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
       return;
     }
 
-    const { data: attemptId, error: startError } = await db.rpc('start_learning_stage_attempt', {
-      p_question_ids: stageQuestions.map(question => question.id),
-      p_lesson_id: lesson.id
+    const { data: session, error: startError } = await db.rpc('start_learning_stage_session', {
+      p_lesson_id: lesson.id,
+      p_question_count: 20
     });
-    if (startError || !attemptId) {
-      stageLoadingError = 'تعذر تفعيل الحفظ التلقائي لهذه المرحلة. لم تُفتح صلاحيات مباشرة على جداول الإجابات.';
-      console.warn('Learning stage attempt could not be started:', startError);
+    if (startError || !session?.attempt_id || !Array.isArray(session.questions) || !session.questions.length) {
+      stageLoadingError = 'تعذر إنشاء جلسة اختبار خادمية لهذه المرحلة. لم نفتح أي قراءة مباشرة لبنك الأسئلة.';
+      console.warn('Learning stage session could not be started:', startError);
       return;
     }
-    stageAttemptId = attemptId;
+    stageAttemptId = session.attempt_id;
+    stageQuestions = session.questions;
     autosaveAvailable = true;
     stageAnswerVersions = new Map(stageQuestions.map(question => [question.id, 0]));
-    stageAutosaveMessage = 'الحفظ التلقائي مفعل؛ ستستعاد إجاباتك عند العودة من أي جهاز.';
+    stageAutosaveMessage = 'الحفظ التلقائي مفعل؛ الأسئلة مخصصة لهذه الجلسة فقط.';
   }
 
   function readStageResponse(question) {
@@ -561,9 +517,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
           error = finalized.error;
         }
       } else {
-        const submitted = await db.rpc('submit_practice_attempt', { p_answers: payload, p_mode: 'practice' });
-        data = submitted.data;
-        error = submitted.error;
+        error = { message: 'لا يمكن تسليم الاختبار دون جلسة خادمية نشطة. أعد تحميل المرحلة لبدء جلسة آمنة.' };
       }
       if (error) {
         assessmentButton.disabled = false;
@@ -587,15 +541,17 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
       const lesson = lessonsFor(selectedSubjectId).find(item => item.id === retryButton.dataset.learningRetryAssessment);
       if (!lesson || !stageQuestions.length) return;
       retryButton.disabled = true;
-      const { data: attemptId, error } = await db.rpc('start_learning_stage_attempt', {
-        p_question_ids: stageQuestions.map(question => question.id), p_lesson_id: lesson.id
+      const { data: session, error } = await db.rpc('start_learning_stage_session', {
+        p_lesson_id: lesson.id,
+        p_question_count: 20
       });
-      if (error || !attemptId) {
+      if (error || !session?.attempt_id || !Array.isArray(session.questions) || !session.questions.length) {
         retryButton.disabled = false;
-        toast('تعذر بدء محاولة جديدة.');
+        toast('تعذر بدء جلسة اختبار جديدة.');
         return;
       }
-      stageAttemptId = attemptId;
+      stageAttemptId = session.attempt_id;
+      stageQuestions = session.questions;
       stageResult = null;
       stageDraftAnswers = new Map();
       stageAnswerVersions = new Map(stageQuestions.map(question => [question.id, 0]));
