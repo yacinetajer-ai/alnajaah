@@ -54,7 +54,7 @@ test('gateway classifies and falls back after authentication failures rather tha
   const gateway = await read('supabase/functions/ai-gateway/index.ts');
   assert.match(gateway, /const failureCode=classifyProviderFailure\(message\)/);
   assert.match(gateway, /failures\.push\(p\.name\+" \["+failureCode\]\: "/);
-  assert.doesNotMatch(gateway, /if\(\/HTTP 401\|HTTP 403\/.test\(message\)\)return json/);
+  assert.equal(gateway.includes('if(/HTTP 401|HTTP 403/.test(message))return json'), false);
 });
 
 test('model prioritization preserves priority order within equivalent capability groups', () => {
