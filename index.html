@@ -167,6 +167,30 @@ html{scroll-behavior:smooth;scroll-padding-top:112px}body{background:var(--succe
       </div>
       <div id="practiceInventoryRows" class="grid md:grid-cols-2 gap-3 mt-4" aria-live="polite"><p class="text-sm muted">جار تحميل مخزون الدروس...</p></div>
     </section>
+    <section class="rounded-2xl border p-4 mt-4">
+      <h3 class="font-black">إنشاء صيغة بديلة لسؤال منشور</h3>
+      <p class="text-xs muted mt-1">ترتبط الصيغة الجديدة بعائلة السؤال الأصلي وتُحفظ كمسودة للمراجعة البشرية، ولا تُنشر تلقائياً.</p>
+      <div class="grid gap-3 mt-3">
+        <label class="text-sm font-semibold">السؤال الأصلي
+          <select id="practiceVariantOriginal" class="field mt-1"><option value="">جار تحميل الأسئلة المنشورة...</option></select>
+        </label>
+        <label class="text-sm font-semibold">صياغة السؤال البديلة
+          <textarea id="practiceVariantPrompt" class="field mt-1" rows="3" maxlength="6000" placeholder="اكتب الصياغة البديلة مع المحافظة على المهارة والهدف والصعوبة."></textarea>
+        </label>
+        <div class="grid md:grid-cols-2 gap-3">
+          <label class="text-sm font-semibold">الخيارات (JSON للمحدد من متعدد)
+            <textarea id="practiceVariantOptions" class="field mt-1" rows="3" placeholder='[{"label":"الخيار أ","value":"A"},{"label":"الخيار ب","value":"B"}]'></textarea>
+          </label>
+          <label class="text-sm font-semibold">الإجابة الصحيحة (JSON)
+            <textarea id="practiceVariantAnswer" class="field mt-1" rows="3" placeholder='"A" أو true أو "نص الإجابة"'></textarea>
+          </label>
+        </div>
+        <label class="text-sm font-semibold">التفسير ومصدر السؤال
+          <textarea id="practiceVariantExplanation" class="field mt-1" rows="2" placeholder="تفسير الإجابة ومصدرها."></textarea>
+        </label>
+        <button id="practiceVariantCreate" type="button" class="btn primary">حفظ الصيغة البديلة كمسودة</button>
+      </div>
+    </section>
     <div class="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 mt-4">
       <h3 class="font-black">توليد أسئلة بمساعدة الذكاء الاصطناعي</h3>
       <p class="text-xs muted mt-1 leading-6">اختر درساً منشوراً. تُنشأ دفعة صغيرة مستندة إلى محتواه، وتُفحص التكرارات النصية، ثم تُحفظ كل النتائج كمسودات لا تظهر للتلاميذ قبل اعتمادها.</p>
