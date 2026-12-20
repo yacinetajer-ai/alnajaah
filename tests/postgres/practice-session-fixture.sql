@@ -152,6 +152,8 @@ grant execute on function public.current_profile_role(),public.current_instituti
 alter table public.practice_questions enable row level security;
 create policy practice_questions_read_published on public.practice_questions
 for select to anon,authenticated using (status='published');
+create policy practice_questions_select_scope on public.practice_questions
+for select to anon,authenticated using (status='published');
 grant select on public.practice_questions to anon,authenticated;
 
 -- Minimal trusted grading function, called only from submit_practice_session after
