@@ -63,6 +63,7 @@ declare
   v_cancelled_session uuid;
   v_expired_question uuid;
   v_cancelled_question uuid;
+  v_b_question uuid;
   v_dashboard jsonb;
   v_queued integer;
 begin
@@ -108,6 +109,8 @@ begin
     '20000000-0000-0000-0000-000000000001','practice',null,1
   );
   v_session_b:=(v_b->>'session_id')::uuid;
+  v_b_question:=(v_b->'questions'->0->>'id')::uuid;
+  if v_b_question=any(v_question_ids) then raise exception 'FAIL_active_session_question_was_reserved_twice'; end if;
   begin
     perform public.save_practice_session_answer(v_session_a,v_question_ids[1],'"A"'::jsonb,1);
     raise exception 'FAIL_cross_student_answer_save_accepted';
