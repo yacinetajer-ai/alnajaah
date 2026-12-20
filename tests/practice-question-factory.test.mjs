@@ -193,6 +193,6 @@ test("quota reservation denial skips a provider without making a generation requ
     verifyAnswer: async () => true, saveDraft: async () => true
   });
   assert.equal(generated, 0);
-  assert.equal(result.status, "waiting_for_qualified_free_provider");
+  assert.equal(result.status, "waiting_for_free_quota");
   assert.ok(result.errors.includes("no-quota: free_quota_reservation_denied"));
 });
