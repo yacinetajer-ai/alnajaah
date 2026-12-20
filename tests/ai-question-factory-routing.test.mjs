@@ -53,6 +53,7 @@ test('question generation only selects providers that passed the structured-ques
   assert.match(gateway, /latency_ms:latencyMs/);
   assert.match(gateway, /last_error:"capability:question-json-v1"/);
   assert.match(gateway, /last_error:"capability:chat-only"/);
+  assert.match(gateway, /لا يوجد نموذج اجتاز اختبار JSON البنيوي بعد/);
   assert.match(gateway, /!questionGeneration\|\|provider\.last_error==="capability:question-json-v1"/);
 });
 
