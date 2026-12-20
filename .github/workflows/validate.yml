@@ -90,7 +90,11 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/practice-session-fixture.sql
       - name: Apply the security migration to real PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261220190000_secure_practice_sessions_inventory_families.sql
+      - name: Apply free-tier qualification migration to real PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261220230000_ai_provider_free_qualification.sql
       - name: Verify RLS, session ownership, assigned questions and idempotent submission
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/practice-session-security.sql
       - name: Verify concurrent session starts, question reservations and answer writes
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/practice-session-concurrency.sql
+      - name: Verify AI provider free-tier qualification and quota fencing
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/practice-inventory-free-quota.sql
