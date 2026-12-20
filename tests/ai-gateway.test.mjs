@@ -42,8 +42,11 @@ test('AI gateway validates identity, encrypts keys and routes around exhausted q
   assert.match(gateway, /prioritizeProviders\(eligibleProviders,taskType\)/);
   assert.match(gateway, /normalizeProviderStream/);
   assert.match(gateway, /streamResponse/);
-  assert.match(gateway, /circuit_state,consecutive_failures,circuit_open_until,last_success_at,question_json_capable/);
-  assert.doesNotMatch(gateway, /select\([^)]*secret_id/);
+  const listStart = gateway.indexOf('if (op === "list")');
+  const listEnd = gateway.indexOf('if (op === "save")', listStart);
+  const providerList = gateway.slice(listStart, listEnd);
+  assert.match(providerList, /circuit_state,consecutive_failures,circuit_open_until,last_success_at,question_json_capable/);
+  assert.doesNotMatch(providerList, /secret_id/);
   assert.match(gateway, /await admin\.from\("ai_provider_configs"\)\.update\([\s\S]*?circuit_state:"closed"/);
   assert.match(gateway, /for\(const p of orderedProviders/);
   assert.match(migration, /enable row level security/i);
