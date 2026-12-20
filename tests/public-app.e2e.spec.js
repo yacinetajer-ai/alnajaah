@@ -299,12 +299,28 @@ test('learning path assessment saves a submitted answer and unlocks stage comple
   await page.route('**/rest/v1/practice_questions**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([question]) }));
   await page.route('**/rest/v1/practice_attempts**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(savedAttempts) }));
   await page.route('**/rest/v1/practice_attempt_answers**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draftAnswers.length ? draftAnswers : savedAnswers) }));
-  await page.route('**/rest/v1/rpc/start_learning_stage_attempt', async route => {
+  const sessionQuestions = () => [{
+    ...question,
+    response: draftAnswers[0]?.response ?? null,
+    answer_version: draftAnswers[0]?.answer_version ?? 0,
+    saved_at: draftAnswers[0]?.saved_at ?? null
+  }];
+  await page.route('**/rest/v1/rpc/start_learning_stage_session', async route => {
     if (!savedAttempts.some(item => item.status === 'in_progress')) {
       savedAttempts = [{ id: 'attempt-draft-1', student_id: '77777777-7777-4777-8777-777777777777', status: 'in_progress', score: null, correct_count: 0, objective_questions: 0, pending_review_count: 0, context: { kind: 'learning_stage', lesson_id: 'lesson-1' }, started_at: new Date().toISOString() }];
       draftAnswers = [{ attempt_id: 'attempt-draft-1', question_id: 'question-1', response: null, answer_version: 0, saved_at: null }];
     }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(savedAttempts[0].id) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      session_id: 'session-1', attempt_id: 'attempt-draft-1', mode: 'practice',
+      lesson_id: 'lesson-1', question_count: 1, expires_at: new Date(Date.now()+3600000).toISOString(),
+      questions: sessionQuestions()
+    }) });
+  });
+  await page.route('**/rest/v1/rpc/get_learning_stage_session', async route => {
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      session_id: 'session-1', attempt_id: 'attempt-draft-1', status: 'in_progress',
+      questions: sessionQuestions()
+    }) });
   });
   await page.route('**/rest/v1/rpc/save_learning_stage_answer', async route => {
     const payload = route.request().postDataJSON();
