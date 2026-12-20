@@ -394,6 +394,7 @@ begin
         where reserved.question_id=q.id and rs.status='active' and rs.expires_at>now()
       )
     order by random()
+    limit least(100,p_question_count*5)
     for update of q skip locked
   ), eligible as (
     select id,family_id,
@@ -535,6 +536,11 @@ begin
     or jsonb_array_length(p_answers)<>v_session.question_count then
     raise exception 'answers_must_match_session_question_count';
   end if;
+  if octet_length(p_answers::text)>250000
+    or exists(select 1 from jsonb_array_elements(p_answers) x
+      where octet_length(coalesce(x->'response','null'::jsonb)::text)>12000) then
+    raise exception 'practice_session_answer_payload_too_large';
+  end if;
   if (select count(distinct x->>'question_id') from jsonb_array_elements(p_answers) x)<>jsonb_array_length(p_answers) then
     raise exception 'duplicate_question_answer';
   end if;
@@ -593,6 +599,13 @@ begin
   select array_agg(sq.question_id order by sq.position) into v_ids
   from public.practice_session_questions sq where sq.session_id=v_session_id;
   v_attempt_id:=public.start_learning_stage_attempt(v_ids,p_lesson_id);
+  if (select count(*) from public.practice_attempt_answers aa where aa.attempt_id=v_attempt_id)<>cardinality(v_ids)
+    or exists(
+      select 1 from public.practice_attempt_answers aa
+      where aa.attempt_id=v_attempt_id and not (aa.question_id=any(v_ids))
+    ) then
+    raise exception 'existing_learning_attempt_question_set_mismatch';
+  end if;
   update public.practice_attempts
   set context=coalesce(context,'{}'::jsonb)||jsonb_build_object('practice_session_id',v_session_id)
   where id=v_attempt_id;
@@ -629,7 +642,11 @@ begin
   into v_questions
   from public.practice_attempt_answers aa
   join public.practice_questions q on q.id=aa.question_id
-  where aa.attempt_id=p_attempt_id;
+  where aa.attempt_id=p_attempt_id
+    and (v_session_id is null or exists(
+      select 1 from public.practice_session_questions sq
+      where sq.session_id=v_session_id and sq.question_id=aa.question_id
+    ));
 
   return jsonb_build_object(
     'attempt_id',p_attempt_id,'session_id',v_session_id,
