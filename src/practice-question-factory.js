@@ -31,7 +31,7 @@ export function questionSimilarity(left, right) {
  * unexpired free-tier attestation, remaining quota, and question-generation capability.
  */
 export function isProviderQualifiedFree(provider, now = new Date()) {
-  if (!provider || provider.is_enabled !== true) return false;
+  if (!provider || provider.is_enabled !== true || provider.last_status !== "healthy") return false;
   if (provider.qualification_status !== "qualified_free") return false;
   if (provider.free_tier_verified !== true || provider.question_json_capable !== true) return false;
   if (!Array.isArray(provider.qualified_tasks) || !provider.qualified_tasks.includes("question_generation")) return false;
@@ -157,37 +157,40 @@ export async function runQuestionFactory({
   const batchLimit = Math.max(1, Math.min(20, Number(maxBatches) || 20));
   const size = Math.max(1, Math.min(MAX_BATCH_SIZE, Number(batchSize) || MAX_BATCH_SIZE));
   const accepted = [], errors = [], rejectedReasons = {};
-  let rejected = 0, duplicates = 0, providerIndex = 0, providerFailures = 0, batches = 0;
+  let rejected = 0, duplicates = 0, providerIndex = 0, batches = 0, providerCalls = 0;
 
   while (accepted.length < target && batches < batchLimit && providerIndex < eligible.length) {
     const provider = eligible[providerIndex];
     const requested = Math.min(size, target - accepted.length);
-    const reserved = await reserveFreeQuota(provider, 1, now);
-    if (reserved !== true) {
-      errors.push(provider.name + ": free_quota_reservation_denied");
-      providerIndex++;
-      providerFailures = 0;
-      continue;
-    }
+    let generated = null;
 
-    batches++;
-    let generated;
-    try {
-      generated = await generateBatch(provider, {
-        lesson, count: requested, batchNumber: batches,
-        temperature: 0.2, timeoutMs: 45000,
-        idempotencyKey: lesson.id + ":" + batches + ":" + target
-      });
-      if (!Array.isArray(generated)) throw new Error("provider_output_must_be_array");
-    } catch (error) {
-      errors.push(provider.name + ": " + String(error?.code || error?.message || "provider_failure").slice(0, 180));
-      providerFailures++;
-      if (providerFailures >= 1) {
+    // A batch gets at most one attempt per eligible provider. A failed provider
+    // is skipped; no unbounded retry loop and no unqualified fallback is possible.
+    while (providerIndex < eligible.length && generated === null) {
+      const candidate = eligible[providerIndex];
+      const reserved = await reserveFreeQuota(candidate, 1, now);
+      if (reserved !== true) {
+        errors.push(candidate.name + ": free_quota_reservation_denied");
         providerIndex++;
-        providerFailures = 0;
+        continue;
       }
-      continue;
+      providerCalls++;
+      try {
+        generated = await generateBatch(candidate, {
+          lesson, count: requested, batchNumber: batches + 1,
+          temperature: 0.2, timeoutMs: 45000,
+          idempotencyKey: lesson.id + ":" + (batches + 1) + ":" + target
+        });
+        if (!Array.isArray(generated)) throw new Error("provider_output_must_be_array");
+        if (generated.length > requested) generated = generated.slice(0, requested);
+      } catch (error) {
+        errors.push(candidate.name + ": " + String(error?.code || error?.message || "provider_failure").slice(0, 180));
+        providerIndex++;
+        generated = null;
+      }
     }
+    if (generated === null) break;
+    batches++;
 
     for (let index = 0; index < generated.length; index++) {
       const question = generated[index];
@@ -211,15 +214,23 @@ export async function runQuestionFactory({
         continue;
       }
       const idempotencyKey = lesson.id + ":" + questionFingerprint(question.prompt);
-      const saved = await saveDraft({
-        ...question, status: "draft", question_origin: "ai_generated",
-        curriculum_reference: lesson.curriculum_reference,
-        official_order_index: lesson.official_order_index,
-        idempotencyKey
-      });
-      if (saved !== true && saved?.saved !== true) {
-        rejected++;
-        rejectedReasons.persistence_failed = (rejectedReasons.persistence_failed || 0) + 1;
+      let saved;
+      try {
+        saved = await saveDraft({
+          ...question, status: "draft", question_origin: "ai_generated",
+          curriculum_reference: lesson.curriculum_reference,
+          official_order_index: lesson.official_order_index,
+          idempotencyKey
+        });
+      } catch {
+        saved = null;
+      }
+      if (saved?.created !== true) {
+        if (saved?.alreadyExists === true) duplicates++;
+        else {
+          rejected++;
+          rejectedReasons.persistence_failed = (rejectedReasons.persistence_failed || 0) + 1;
+        }
         continue;
       }
       accepted.push(question);
@@ -227,12 +238,3 @@ export async function runQuestionFactory({
     }
     onProgress({ batches, accepted: accepted.length, rejected, duplicates, provider: provider.name });
   }
-
-  const status = accepted.length >= target ? "completed_pending_human_review" :
-    providerIndex >= eligible.length ? "waiting_for_qualified_free_provider" : "partial_pending_retry";
-  return {
-    status, accepted: accepted.length, rejected, duplicates,
-    pendingReview: accepted.length, batches, providerAttempts: Math.min(providerIndex + 1, eligible.length),
-    errors, rejectedReasons
-  };
-}
