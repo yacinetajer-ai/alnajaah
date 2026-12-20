@@ -538,6 +538,7 @@ test('verified BEM exam session saves, resumes and submits a digital answer shee
   await page.locator('#examList [data-start-bem-session="bem-verified-2025-math"]').click();
   await expect(page.locator('#bemSimulatorModal')).toBeVisible();
   await expect(page.locator('#bemSimulatorAnswers textarea[data-bem-response]').first()).toHaveValue('الإجابة التجريبية للحفظ والاستعادة');
+  page.once('dialog', dialog => dialog.accept());
   await page.locator('#bemSimulatorSubmit').click();
   await expect.poll(() => submitted).toBe(true);
   await expect(page.locator('#bemSimulatorSessionState')).toContainText('تم تسليم المحاولة');
