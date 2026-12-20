@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { normalizeProviderStream, streamResponse } from "./streaming.js";
-import { classifyTask, prioritizeProviders, parseQuestionBatch, validateQuestionBatch, classifyProviderFailure } from "./routing.js";
+import { classifyTask, prioritizeProviders, validateQuestionBatch, classifyProviderFailure } from "./routing.js";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -196,7 +196,7 @@ Deno.serve(async (req: Request) => {
         await callProvider(p,key,[],32,true);
         await callProvider(p,key,[],48,"json");
         const latencyMs=Math.round(performance.now()-startedAt);
-        const saved=await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:null,last_tested_at:testedAt}).eq("id",p.id);
+        const saved=await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:question-json-v1",last_tested_at:testedAt}).eq("id",p.id);
         if(saved.error)throw saved.error;
         return json({ok:true,message:"نجح اختبار الاتصال والاستجابة المنظمة JSON.",latency_ms:latencyMs,capabilities:{chat:true,structured_json:true},tested_at:testedAt},200,headers);
       } catch(err) {
@@ -237,7 +237,7 @@ Deno.serve(async (req: Request) => {
       }
       const {data:providers,error}=await admin.from("ai_provider_configs").select("*").eq("is_enabled",true).order("priority").order("created_at");
       if(error)throw error;
-      const eligibleProviders=(providers||[]).filter((provider:any)=>provider.last_status==="healthy");
+      const eligibleProviders=(providers||[]).filter((provider:any)=>provider.last_status==="healthy"&&(!questionGeneration||provider.last_error==="capability:question-json-v1"));
       const orderedProviders=prioritizeProviders(eligibleProviders,taskType);
       for(const p of orderedProviders){
         try{
@@ -258,7 +258,7 @@ Deno.serve(async (req: Request) => {
             }
           }
           await admin.from("platform_usage_events").insert({user_id:user.id,event_type:"ai_question",metadata:{provider:p.name,model:p.model_id,task_type:taskType,usage:result.usage||null}});
-          if(!input.stream)await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:null,last_tested_at:new Date().toISOString()}).eq("id",p.id);
+          if(!input.stream)await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:questionGeneration||p.last_error==="capability:question-json-v1"?"capability:question-json-v1":null,last_tested_at:new Date().toISOString()}).eq("id",p.id);
           if(input.stream)return streamResponse(result.stream,headers,p.model_id,p.name,failures.length>0,false);
           return json({ok:true,content:result.content,model:p.model_id,provider:p.name,usage:result.usage,fallback:failures.length>0},200,headers);
         }catch(err){
