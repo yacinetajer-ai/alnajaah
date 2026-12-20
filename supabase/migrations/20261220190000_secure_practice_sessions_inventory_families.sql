@@ -376,13 +376,8 @@ begin
   values(v_uid,p_subject_id,p_lesson_id,p_mode,p_difficulty,p_question_count)
   returning id into v_session_id;
 
-  with eligible as (
-    select q.id,q.family_id,
-      row_number() over(
-        partition by coalesce(q.family_id,q.id)
-        order by case when coalesce(e.exposure_count,0)=0 then 0 else 1 end,
-          e.last_seen_at nulls first,random()
-      ) as family_rank
+  with eligible_locked as materialized (
+    select q.id,q.family_id,coalesce(e.exposure_count,0) as exposure_count,e.last_seen_at
     from public.practice_questions q
     join public.practice_answer_keys k on k.question_id=q.id
     left join public.student_question_exposures e
@@ -397,6 +392,16 @@ begin
         join public.practice_sessions rs on rs.id=reserved.session_id
         where reserved.question_id=q.id and rs.status='active' and rs.expires_at>now()
       )
+    order by random()
+    for update of q skip locked
+  ), eligible as (
+    select id,family_id,
+      row_number() over(
+        partition by coalesce(family_id,id)
+        order by case when exposure_count=0 then 0 else 1 end,
+          last_seen_at nulls first,random()
+      ) as family_rank
+    from eligible_locked
   ), chosen as (
     select id,family_id from eligible where family_rank=1
     order by random() limit p_question_count
