@@ -90,7 +90,7 @@ begin
   -- Same student + same stage: overlapping RPC requests must resolve to the
   -- exact same session and learning attempt, not duplicate rows.
   if dblink_send_query('same_student_a',
-    $'select public.test_concurrent_start(''00000000-0000-0000-0000-000000000001'',''20000000-0000-0000-0000-000000000001'',2)'$)<>1 then
+    $q$select public.test_concurrent_start('00000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',2)$q$)<>1 then
     raise exception 'FAIL_concurrent_start_request_a_not_sent';
   end if;
   if dblink_send_query('same_student_b',
