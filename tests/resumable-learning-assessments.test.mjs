@@ -53,7 +53,7 @@ test('learning path client restores active attempts, autosaves answers and final
   assert.match(client, /save_learning_stage_answer/);
   assert.match(client, /finalize_learning_stage_attempt/);
   assert.match(client, /answer_version/);
-  assert.match(client, /تغيرت مجموعة أسئلة هذه المرحلة/);
+  assert.match(client, /تعذر استعادة الأسئلة المخصصة لهذه المحاولة/);
   assert.match(client, /اكتُشف تعديل متزامن من جهاز آخر/);
   assert.match(client, /data-learning-retry-assessment/);
 
