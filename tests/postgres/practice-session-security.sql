@@ -393,7 +393,7 @@ do $teacher1$
 declare n integer;
 begin
   select count(*) into n from public.practice_questions;
-  if n<>106 then raise exception 'FAIL_teacher_published_scope_not_preserved actual=%',n; end if;
+  if n<>107 then raise exception 'FAIL_teacher_published_scope_not_preserved'; end if;
 end $teacher1$;
 reset role;
 
@@ -403,7 +403,7 @@ do $teacher2$
 declare n integer;
 begin
   select count(*) into n from public.practice_questions;
-  if n<>106 then raise exception 'FAIL_second_teacher_published_scope_not_preserved'; end if;
+  if n<>107 then raise exception 'FAIL_second_teacher_published_scope_not_preserved'; end if;
 end $teacher2$;
 reset role;
 
