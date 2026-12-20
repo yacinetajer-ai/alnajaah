@@ -272,6 +272,7 @@ Deno.serve(async (req: Request) => {
         return circuit.allowed&&(provider.last_status==="healthy"||circuit.state==="half_open")&&(!questionGeneration||freeQuestionEligible);
       });
       const orderedProviders=prioritizeProviders(eligibleProviders,taskType);
+      if(questionGeneration)orderedProviders.sort((a:any,b:any)=>Number(a.question_generation_priority??a.priority??100)-Number(b.question_generation_priority??b.priority??100));
       for(const p of orderedProviders){
         try{
           if(questionGeneration){
