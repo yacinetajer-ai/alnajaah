@@ -317,7 +317,8 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
     const requested = Math.min(20, Math.max(1, Number($('practiceCount')?.value || 10)));
     const subjectId = $('practiceSubject')?.value || null;
     const difficultyValue = $('practiceDifficulty')?.value || '';
-    const difficulty = difficultyValue ? Number(difficultyValue) : null;
+    const parsedDifficulty = Number(difficultyValue);
+    const difficulty = Number.isInteger(parsedDifficulty) && parsedDifficulty >= 1 && parsedDifficulty <= 3 ? parsedDifficulty : null;
     const mode = $('practiceMode')?.value || 'practice';
     const button = $('practiceStart');
     if (button) { button.disabled = true; button.textContent = 'جار تخصيص الأسئلة...'; }
@@ -455,7 +456,6 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
       question_id: question.id,
       response: answers.has(question.id) ? answers.get(question.id) : null
     }));
-    const mode = $('practiceMode')?.value || 'practice';
     const { data, error } = await db.rpc('submit_practice_session', { p_session_id: practiceSessionId, p_answers: payload });
     busy = false;
     if (error) {
