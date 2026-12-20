@@ -264,7 +264,7 @@ Deno.serve(async (req: Request) => {
             try { validateQuestionBatch(result.content,Number(input.question_count)); }
             catch(validationError){
               const detail=String((validationError as Error).message||"invalid_structured_output");
-              await admin.from("ai_provider_configs").update({last_status:"failed",last_error:detail,last_tested_at:new Date().toISOString()}).eq("id",p.id);
+              await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:chat-only",last_tested_at:new Date().toISOString()}).eq("id",p.id);
               failures.push(p.name+": "+detail);
               continue;
             }
