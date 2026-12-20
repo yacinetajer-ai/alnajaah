@@ -199,13 +199,13 @@ Deno.serve(async (req: Request) => {
         catch(jsonError) { structuredJson=false; jsonFailure=String((jsonError as Error).message||"فشل اختبار JSON").slice(0,220); }
         const latencyMs=Math.round(performance.now()-startedAt);
         if(structuredJson){
-          const saved=await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:question-json-v1",last_tested_at:testedAt,circuit_state:"closed",consecutive_failures:0,circuit_open_until:null,last_success_at:testedAt}).eq("id",p.id);
+          const saved=await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:question-json-v1",question_json_capable:true,last_tested_at:testedAt,circuit_state:"closed",consecutive_failures:0,circuit_open_until:null,last_success_at:testedAt}).eq("id",p.id);
           if(saved.error)throw saved.error;
           return json({ok:true,message:"نجح اختبار الاتصال والاستجابة المنظمة JSON.",latency_ms:latencyMs,capabilities:{chat:true,structured_json:true},tested_at:testedAt},200,headers);
         }
         const failureCode=classifyProviderFailure(jsonFailure);
         if(failureCode==="invalid_output"){
-          const saved=await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:chat-only",last_tested_at:testedAt,circuit_state:"closed",consecutive_failures:0,circuit_open_until:null,last_success_at:testedAt}).eq("id",p.id);
+          const saved=await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:chat-only",question_json_capable:false,last_tested_at:testedAt,circuit_state:"closed",consecutive_failures:0,circuit_open_until:null,last_success_at:testedAt}).eq("id",p.id);
           if(saved.error)throw saved.error;
           return json({ok:true,message:"الاتصال النصي يعمل، لكن النموذج لم يجتز اختبار JSON؛ لن يُستخدم في توليد الأسئلة.",error:jsonFailure,failure_code:failureCode,latency_ms:latencyMs,capabilities:{chat:true,structured_json:false},tested_at:testedAt},200,headers);
         }
@@ -263,7 +263,7 @@ Deno.serve(async (req: Request) => {
       if(error)throw error;
       const eligibleProviders=(providers||[]).filter((provider:any)=>{
         const circuit=providerCircuitStatus(provider,Date.now());
-        return circuit.allowed&&(provider.last_status==="healthy"||circuit.state==="half_open")&&(!questionGeneration||provider.last_error==="capability:question-json-v1");
+        return circuit.allowed&&(provider.last_status==="healthy"||circuit.state==="half_open")&&(!questionGeneration||provider.question_json_capable===true);
       });
       const orderedProviders=prioritizeProviders(eligibleProviders,taskType);
       for(const p of orderedProviders){
@@ -279,7 +279,7 @@ Deno.serve(async (req: Request) => {
             try { validateQuestionBatch(result.content,Number(input.question_count)); }
             catch(validationError){
               const detail=String((validationError as Error).message||"invalid_structured_output");
-              await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:chat-only",last_tested_at:new Date().toISOString(),circuit_state:"closed",consecutive_failures:0,circuit_open_until:null,last_success_at:new Date().toISOString()}).eq("id",p.id);
+              await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:chat-only",question_json_capable:false,last_tested_at:new Date().toISOString(),circuit_state:"closed",consecutive_failures:0,circuit_open_until:null,last_success_at:new Date().toISOString()}).eq("id",p.id);
               failures.push(p.name+": "+detail);
               continue;
             }
@@ -287,6 +287,7 @@ Deno.serve(async (req: Request) => {
           await admin.from("platform_usage_events").insert({user_id:user.id,event_type:"ai_question",metadata:{provider:p.name,model:p.model_id,task_type:taskType,usage:result.usage||null}});
           await admin.from("ai_provider_configs").update({
             last_status:"healthy",
+            question_json_capable:questionGeneration?true:p.question_json_capable===true,
             last_error:questionGeneration||p.last_error==="capability:question-json-v1"?"capability:question-json-v1":String(p.last_error||"").startsWith("capability:")?p.last_error:null,
             last_tested_at:new Date().toISOString(),circuit_state:"closed",consecutive_failures:0,
             circuit_open_until:null,last_success_at:new Date().toISOString()
