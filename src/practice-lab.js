@@ -688,6 +688,7 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
             '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 text-xs">' +
               '<p>متاح: <b>' + Number(item.available || 0) + '</b></p><p>محجوز: <b>' + Number(item.reserved || 0) + '</b></p>' +
               '<p>مستخدم: <b>' + Number(item.used || 0) + '</b></p><p>قيد المراجعة: <b>' + Number(item.pending_review || 0) + '</b></p>' +
+              '<p>عائلات: <b>' + Number(item.family_count || 0) + '</b></p><p>صيغ بديلة: <b>' + Number(item.variant_count || 0) + '</b></p>' +
               '<p>مرفوض: <b>' + Number(item.rejected || 0) + '</b></p>' +
             '</div><div class="grid grid-cols-3 gap-2 mt-3">' +
               '<label class="text-xs">حد التجديد<input data-inventory-low type="number" min="1" max="5000" class="field mt-1" value="' + Number(item.low_watermark || 50) + '"></label>' +
