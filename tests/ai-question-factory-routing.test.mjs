@@ -52,6 +52,8 @@ test('question generation only selects providers that passed the structured-ques
   assert.match(gateway, /callProvider\(p,key,\[\],48,"json"\)/);
   assert.match(gateway, /latency_ms:latencyMs/);
   assert.match(gateway, /last_error:"capability:question-json-v1"/);
+  assert.match(gateway, /last_error:"capability:chat-only"/);
+  assert.match(gateway, /!questionGeneration\|\|provider\.last_error==="capability:question-json-v1"/);
 });
 
 test('gateway classifies and falls back after authentication failures rather than terminating the chain', async () => {
