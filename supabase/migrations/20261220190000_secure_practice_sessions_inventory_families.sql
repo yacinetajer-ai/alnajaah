@@ -247,6 +247,7 @@ grant all on public.practice_question_families,public.practice_sessions,
 
 -- A student may no longer enumerate published questions through REST/PostgREST.
 -- Teachers retain only their existing institution-scoped authoring visibility.
+drop policy if exists practice_questions_read_published on public.practice_questions;
 drop policy if exists practice_questions_select_scope on public.practice_questions;
 create policy practice_questions_select_scope on public.practice_questions
 for select to authenticated using (
