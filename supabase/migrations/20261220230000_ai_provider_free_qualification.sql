@@ -114,7 +114,7 @@ for each row execute function public.invalidate_ai_provider_free_qualification()
 
 -- Reserve one free request before the provider call. Failed requests are not refunded:
 -- this conservative accounting prevents retries from exceeding the verified allowance.
-create or replace function public.ai_reserve_free_question_generation_quota(p_provider_id uuid)
+create or replace function public.ai_reserve_free_question_generation_quota(p_provider_id uuid,p_units integer default 1)
 returns boolean
 language plpgsql
 security definer
@@ -122,14 +122,15 @@ set search_path = ''
 as $
 declare v_reserved boolean:=false;
 begin
+  if p_units is null or p_units<1 or p_units>5 then return false; end if;
   update public.ai_provider_configs
-  set free_quota_remaining=free_quota_remaining-1,
+  set free_quota_remaining=free_quota_remaining-p_units,
       updated_at=clock_timestamp()
   where id=p_provider_id
     and is_enabled=true
     and qualification_status='qualified_free'
     and free_tier_verified=true
-        and free_quota_remaining>0
+        and free_quota_remaining>=p_units
     and free_verified_at<=clock_timestamp()
     and qualification_expires_at>clock_timestamp()
     and qualified_tasks @> array['question_generation']::text[]
@@ -138,8 +139,8 @@ begin
 end;
 $$;
 
-revoke all on function public.ai_reserve_free_question_generation_quota(uuid) from public,anon,authenticated;
-grant execute on function public.ai_reserve_free_question_generation_quota(uuid) to service_role;
+revoke all on function public.ai_reserve_free_question_generation_quota(uuid,integer) from public,anon,authenticated;
+grant execute on function public.ai_reserve_free_question_generation_quota(uuid,integer) to service_role;
 revoke all on function public.invalidate_ai_provider_free_qualification() from public,anon,authenticated;
 
 commit;
