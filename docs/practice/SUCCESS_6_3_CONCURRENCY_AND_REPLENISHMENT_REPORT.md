@@ -40,7 +40,7 @@
 - [التشغيل 50687012683](https://github.com/yacinetajer-ai/alnajaah/actions/runs/50687012683) على الالتزام `36e56213e395abd0275efca8ef4d62994ea6b34b`: نجحت مهمتا `postgres-security` و`validate` بالكامل. شمل الاختبار تكرار البدء وحفظ الإجابات وعزل التلاميذ ومنع تخصيص السؤال نفسه.
 - [التشغيل 50687305670](https://github.com/yacinetajer-ai/alnajaah/actions/runs/50687305670) على الالتزام `3ca512eb3022d7091c6f84a54e821015ca904945`: نجحت مهمة `postgres-security` بعد تعديل نطاق قفل الجلسة، بما فيها اختبار مرحلتين مختلفتين للطالب نفسه.
 - [التشغيل 50687378586](https://github.com/yacinetajer-ai/alnajaah/actions/runs/50687378586): فشل اختبار إضافي بسبب delimiter لدالة مساعدة في ملف الاختبار؛ لم يكن فشلاً في ترحيل قاعدة البيانات. عُدلت delimiters وأعيد الاختبار.
-- [التشغيل 50687667158](https://github.com/yacinetajer-ai/alnajaah/actions/runs/50687667158) على الالتزام `f34e9b622bf6c2a32e73f467ee83b52570ad7caf`: نجحت مهمة `postgres-security`، بما فيها الترحيل واختبارات RLS والجلسات والتزامن وتجديد lease ورموز fencing واستئناف المهمة. كانت مهمة `validate` العامة (اختبارات المتصفح والبناء) لا تزال قيد التنفيذ وقت إعداد هذا التقرير.
+- [التشغيل 50687667158](https://github.com/yacinetajer-ai/alnajaah/actions/runs/50687667158) على الالتزام `f34e9b622bf6c2a32e73f467ee83b52570ad7caf`: نجحت مهمة `postgres-security`، بما فيها الترحيل واختبارات RLS والجلسات والتزامن وتجديد lease ورموز fencing واستئناف المهمة. اكتمل التشغيل الكامل [50687673487](https://github.com/yacinetajer-ai/alnajaah/actions/runs/50687673487) بحالة `success`، ونجحت مهمة `validate` أيضاً بما فيها Playwright والبناء.
 
 ## 4. استئناف مهام المخزون وحماية lease
 

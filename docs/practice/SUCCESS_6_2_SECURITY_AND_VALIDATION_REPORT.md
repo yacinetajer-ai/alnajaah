@@ -148,3 +148,7 @@ Workflow `.github/workflows/practice-inventory-scheduler.yml` مجدول كل س
 - أضيفت بعده حماية lease برمز fencing وتجديد آمن، ونجحت مهمة PostgreSQL في التشغيل [50687667158](https://github.com/yacinetajer-ai/alnajaah/actions/runs/50687667158) على الالتزام `f34e9b622bf6c2a32e73f467ee83b52570ad7caf`، بما في ذلك اختبار إعادة claim ورفض العامل القديم.
 - كانت مهمة `validate` العامة في ذلك التشغيل لا تزال قيد التنفيذ عند آخر قراءة؛ لذلك لا نسجل اكتمال CI الكامل لهذا الالتزام حتى ظهور نتيجتها النهائية.
 - تفاصيل التنفيذ والحدود المتبقية في `docs/practice/SUCCESS_6_3_CONCURRENCY_AND_REPLENISHMENT_REPORT.md`.
+
+
+## تصحيح نتيجة CI — 20 ديسمبر 2026، 22:20 UTC
+اكتمل التشغيل [50687673487](https://github.com/yacinetajer-ai/alnajaah/actions/runs/50687673487) بحالة `success` على الالتزام `f34e9b622bf6c2a32e73f467ee83b52570ad7caf`. نجحت مهمتا PostgreSQL security وvalidate؛ وتضمنت الأخيرة npm audit وsmoke وPlaywright والبناء والتحقق من app shell وأرشفة المصدر. لا يغيّر ذلك القيود: الاختبار على fixture معزول، لا على Supabase إنتاجي، ولا يثبت اكتمال عامل توليد الأسئلة.
