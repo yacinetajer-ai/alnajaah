@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { parseQuestionBatch, validateQuestionBatch, classifyProviderFailure, prioritizeProviders, simulateProviderFallback } from '../supabase/functions/ai-gateway/routing.js';
+import { parseQuestionBatch, validateQuestionBatch, classifyProviderFailure, prioritizeProviders, simulateProviderFallback, providerCircuitStatus, transitionProviderCircuit } from '../supabase/functions/ai-gateway/routing.js';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
@@ -123,4 +123,54 @@ test('question-generation simulation excludes models without a verified JSON cap
   assert.equal(result.ok, true);
   assert.equal(result.selectedProvider, 'JSON capable');
   assert.equal(result.attempts.length, 1);
+});
+
+
+test('provider circuit breaker opens after repeated transient failures and blocks requests during cooldown', () => {
+  const now = '2026-12-20T12:00:00.000Z';
+  let provider = { id: 'primary', circuit_state: 'closed', consecutive_failures: 0 };
+  provider = transitionProviderCircuit(provider, { status: 'failure', failureCode: 'timeout' }, { now });
+  assert.equal(provider.circuit_state, 'closed');
+  provider = transitionProviderCircuit(provider, { status: 'failure', failureCode: 'provider_unavailable' }, { now });
+  assert.equal(provider.circuit_state, 'closed');
+  provider = transitionProviderCircuit(provider, { status: 'failure', failureCode: 'timeout' }, { now });
+  assert.equal(provider.circuit_state, 'open');
+  assert.equal(provider.consecutive_failures, 3);
+  assert.equal(providerCircuitStatus(provider, new Date(now).getTime()+60_000).allowed, false);
+  assert.equal(providerCircuitStatus(provider, new Date(now).getTime()+301_000).state, 'half_open');
+});
+
+test('a successful half-open probe closes the circuit and resets failure history', () => {
+  const now = '2026-12-20T12:00:00.000Z';
+  const open = { circuit_state: 'open', consecutive_failures: 4, circuit_open_until: '2026-12-20T12:05:00.000Z' };
+  const recovered = transitionProviderCircuit(open, { status: 'success' }, { now: '2026-12-20T12:06:00.000Z' });
+  assert.equal(recovered.circuit_state, 'closed');
+  assert.equal(recovered.consecutive_failures, 0);
+  assert.equal(recovered.circuit_open_until, null);
+  assert.equal(recovered.last_success_at, '2026-12-20T12:06:00.000Z');
+  assert.equal(providerCircuitStatus(recovered, now).allowed, true);
+});
+
+test('quota and credential errors do not trip the availability circuit breaker', () => {
+  const provider = { circuit_state: 'closed', consecutive_failures: 2 };
+  const quota = transitionProviderCircuit(provider, { status: 'failure', failureCode: 'quota_exhausted' }, { now: '2026-12-20T12:00:00Z' });
+  const auth = transitionProviderCircuit(provider, { status: 'failure', failureCode: 'invalid_key' }, { now: '2026-12-20T12:00:00Z' });
+  assert.equal(quota.circuit_state, 'closed');
+  assert.equal(quota.consecutive_failures, 2);
+  assert.equal(auth.consecutive_failures, 2);
+});
+
+test('fallback simulation skips an open circuit and allows a half-open probe after cooldown', () => {
+  const providers = [
+    { id: 'primary', name: 'Primary', model_id: 'gpt-primary', priority: 1, last_status: 'failed', circuit_state: 'open', circuit_open_until: '2026-12-20T12:05:00Z' },
+    { id: 'backup', name: 'Backup', model_id: 'qwen-backup', priority: 2, last_status: 'healthy', circuit_state: 'closed' }
+  ];
+  const blocked = simulateProviderFallback(providers, 'general', {
+    primary: { status: 'success' }, backup: { status: 'success' }
+  }, { now: '2026-12-20T12:04:00Z' });
+  assert.equal(blocked.selectedProvider, 'Backup');
+  const halfOpen = simulateProviderFallback(providers, 'general', {
+    primary: { status: 'success' }
+  }, { now: '2026-12-20T12:06:00Z' });
+  assert.equal(halfOpen.selectedProvider, 'Primary');
 });
