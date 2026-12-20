@@ -239,3 +239,11 @@ export async function runQuestionFactory({
     }
     onProgress({ batches, accepted: accepted.length, rejected, duplicates, provider: selectedProvider.name });
   }
+  const status = accepted.length >= target ? "completed_pending_human_review" :
+    providerIndex >= eligible.length ? "waiting_for_qualified_free_provider" : "partial_pending_retry";
+  return {
+    status, accepted: accepted.length, rejected, duplicates,
+    pendingReview: accepted.length, batches, providerAttempts: providerCalls,
+    errors, rejectedReasons
+  };
+}
