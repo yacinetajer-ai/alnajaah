@@ -18,6 +18,50 @@ export function classifyTask(messages = []) {
   return "general";
 }
 
+export function providerCircuitStatus(provider = {}, now = Date.now()) {
+  const timestamp = typeof now === "number" ? now : new Date(now).getTime();
+  if (!Number.isFinite(timestamp)) throw new TypeError("now must be a valid timestamp");
+  if (provider?.circuit_state !== "open") {
+    return { allowed: true, state: provider?.circuit_state === "half_open" ? "half_open" : "closed", retryAt: null };
+  }
+  const openUntil = provider?.circuit_open_until ? new Date(provider.circuit_open_until).getTime() : NaN;
+  if (!Number.isFinite(openUntil) || openUntil <= timestamp) {
+    return { allowed: true, state: "half_open", retryAt: null };
+  }
+  return { allowed: false, state: "open", retryAt: new Date(openUntil).toISOString() };
+}
+
+export function transitionProviderCircuit(provider = {}, outcome = {}, options = {}) {
+  const nowValue = options.now ?? new Date();
+  const nowMs = typeof nowValue === "number" ? nowValue : new Date(nowValue).getTime();
+  if (!Number.isFinite(nowMs)) throw new TypeError("now must be a valid timestamp");
+  const failureThreshold = Math.max(1, Math.min(10, Number(options.failureThreshold) || 3));
+  const cooldownMs = Math.max(1000, Math.min(3600000, Number(options.cooldownMs) || 300000));
+  const status = String(outcome.status || "failure");
+  if (status === "success") {
+    return {
+      ...provider,
+      circuit_state: "closed",
+      consecutive_failures: 0,
+      circuit_open_until: null,
+      last_success_at: new Date(nowMs).toISOString()
+    };
+  }
+  const failureCode = String(outcome.failureCode || status);
+  if (["quota_exhausted", "invalid_key", "permission_denied", "model_retired", "model_not_found"].includes(failureCode)) {
+    return { ...provider, circuit_state: provider.circuit_state || "closed", consecutive_failures: Number(provider.consecutive_failures || 0), circuit_open_until: provider.circuit_open_until || null };
+  }
+  const currentState = providerCircuitStatus(provider, nowMs).state;
+  const failures = Number(provider.consecutive_failures || 0) + 1;
+  const shouldOpen = currentState === "half_open" || failures >= failureThreshold;
+  return {
+    ...provider,
+    consecutive_failures: failures,
+    circuit_state: shouldOpen ? "open" : "closed",
+    circuit_open_until: shouldOpen ? new Date(nowMs + cooldownMs).toISOString() : null
+  };
+}
+
 export function prioritizeProviders(providers = [], task = "general") {
   const score = (provider) => {
     const model = (String(provider?.model_id || "") + " " + String(provider?.name || "")).toLowerCase();
@@ -50,8 +94,11 @@ export function prioritizeProviders(providers = [], task = "general") {
  */
 export function simulateProviderFallback(providers = [], task = "general", outcomes = {}, options = {}) {
   const maxAttempts = Math.max(1, Math.min(3, Number(options.maxAttempts) || 3));
+  const now = options.now ?? Date.now();
   const eligible = providers.filter((provider) => {
-    if (provider?.is_enabled === false || (provider?.last_status && provider.last_status !== "healthy")) return false;
+    const circuit = providerCircuitStatus(provider, now);
+    if (provider?.is_enabled === false || !circuit.allowed) return false;
+    if (provider?.last_status && provider.last_status !== "healthy" && circuit.state !== "half_open") return false;
     const supported = provider?.supported_tasks;
     if (Array.isArray(supported) && !supported.includes(task)) return false;
     const capabilities = provider?.task_capabilities;
