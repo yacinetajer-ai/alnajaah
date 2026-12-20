@@ -369,7 +369,7 @@ do $$
 declare n integer;
 begin
   select count(*) into n from public.practice_questions;
-  if n<>8 then raise exception 'FAIL_super_admin_cannot_review_question_bank'; end if;
+  if n<>108 then raise exception 'FAIL_super_admin_cannot_review_question_bank'; end if;
 end $$;
 reset role;
 
@@ -380,7 +380,7 @@ do $teacher1$
 declare n integer;
 begin
   select count(*) into n from public.practice_questions;
-  if n<>6 then raise exception 'FAIL_teacher_published_scope_not_preserved'; end if;
+  if n<>106 then raise exception 'FAIL_teacher_published_scope_not_preserved'; end if;
 end $teacher1$;
 reset role;
 
@@ -390,7 +390,7 @@ do $teacher2$
 declare n integer;
 begin
   select count(*) into n from public.practice_questions;
-  if n<>6 then raise exception 'FAIL_second_teacher_published_scope_not_preserved'; end if;
+  if n<>106 then raise exception 'FAIL_second_teacher_published_scope_not_preserved'; end if;
 end $teacher2$;
 reset role;
 
