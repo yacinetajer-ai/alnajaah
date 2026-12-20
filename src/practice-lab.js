@@ -661,7 +661,7 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
       return;
     }
     $('questionAuthorPanel')?.classList.remove('hidden');
-    const [{ data, error }, cards] = await Promise.all([
+    const [{ data, error }, cards, inventory] = await Promise.all([
       db.from('practice_questions')
         .select('id,subject_id,lesson_id,prompt,question_type,difficulty,skill_label,source_label,status,subjects(name)')
         .in('status', ['draft', 'review'])
@@ -669,8 +669,35 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
         .limit(50),
       db.from('review_cards').select('id,front,source_label,status,subjects(name)')
         .in('status', ['draft', 'review'])
-        .order('created_at', { ascending: false }).limit(50)
+        .order('created_at', { ascending: false }).limit(50),
+      db.rpc('get_practice_inventory_dashboard')
     ]);
+    const inventoryTarget = $('practiceInventoryRows');
+    if (inventoryTarget) {
+      if (inventory.error) {
+        inventoryTarget.innerHTML = '<p class="text-sm text-rose-700">تعذر تحميل المخزون: ' + escapeHtml(inventory.error.message) + '</p>';
+      } else {
+        const rows = Array.isArray(inventory.data) ? inventory.data : [];
+        inventoryTarget.innerHTML = rows.length ? rows.map(item => {
+          const jobs = (item.jobs || []).slice(0, 3).map(job =>
+            '<p class="text-xs muted">' + escapeHtml(job.status) + ' · ' + Number(job.accepted_count || 0) + '/' + Number(job.requested_count || 0) +
+            ' · محاولات: ' + Number(job.attempt_count || 0) + '</p>'
+          ).join('');
+          return '<article class="card p-3" data-inventory-card="' + escapeHtml(item.lesson_id) + '">' +
+            '<b>' + escapeHtml(item.subject_name || '') + ' · ' + escapeHtml(item.lesson_title || '') + '</b>' +
+            '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 text-xs">' +
+              '<p>متاح: <b>' + Number(item.available || 0) + '</b></p><p>محجوز: <b>' + Number(item.reserved || 0) + '</b></p>' +
+              '<p>مستخدم: <b>' + Number(item.used || 0) + '</b></p><p>قيد المراجعة: <b>' + Number(item.pending_review || 0) + '</b></p>' +
+              '<p>مرفوض: <b>' + Number(item.rejected || 0) + '</b></p>' +
+            '</div><div class="grid grid-cols-3 gap-2 mt-3">' +
+              '<label class="text-xs">حد التجديد<input data-inventory-low type="number" min="1" max="5000" class="field mt-1" value="' + Number(item.low_watermark || 50) + '"></label>' +
+              '<label class="text-xs">دفعة التجديد<input data-inventory-batch type="number" min="1" max="1000" class="field mt-1" value="' + Number(item.refill_batch || 100) + '"></label>' +
+              '<label class="text-xs">أسئلة الجلسة<input data-inventory-max type="number" min="1" max="20" class="field mt-1" value="' + Number(item.max_session_questions || 20) + '"></label>' +
+            '</div><button type="button" class="btn soft text-xs mt-3" data-update-inventory-policy="' + escapeHtml(item.lesson_id) + '">حفظ إعدادات هذا الدرس</button>' +
+            '<div class="mt-2">' + (jobs || '<p class="text-xs muted">لا توجد دورات تجديد مسجلة.</p>') + '</div></article>';
+        }).join('') : '<p class="text-sm muted">لا توجد دروس منشورة ضمن مخزون التدريب بعد.</p>';
+      }
+    }
     const target = $('questionReviewQueue');
     if (!target) return;
     if (error) { target.textContent = 'تعذر تحميل قائمة المراجعة: ' + error.message; return; }
@@ -889,6 +916,32 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
   $('questionGenerationSubject')?.addEventListener('change', event => loadQuestionGenerationLessons(event.target.value));
   $('questionGenerationForm')?.addEventListener('submit', generateQuestionDrafts);
   $('reviewCardAuthorForm')?.addEventListener('submit', createReviewCard);
+  $('practiceInventoryRows')?.addEventListener('click', async event => {
+    const button = event.target.closest('[data-update-inventory-policy]');
+    if (!button) return;
+    if (currentProfile()?.role !== 'super_admin') return notify('تعديل سياسة المخزون متاح للمسؤول الأعلى فقط.');
+    const card = button.closest('[data-inventory-card]');
+    if (!card) return;
+    const low = Number(card.querySelector('[data-inventory-low]')?.value);
+    const batch = Number(card.querySelector('[data-inventory-batch]')?.value);
+    const maximum = Number(card.querySelector('[data-inventory-max]')?.value);
+    if (!Number.isInteger(low) || low<1 || low>5000 || !Number.isInteger(batch) || batch<1 || batch>1000 || !Number.isInteger(maximum) || maximum<1 || maximum>20) {
+      notify('تحقق من الحدود: 1–5000 للمخزون، 1–1000 لدفعة التجديد، و1–20 لأسئلة الجلسة.');
+      return;
+    }
+    button.disabled = true;
+    const { error } = await db.rpc('admin_update_practice_lesson_inventory_policy', {
+      p_lesson_id: button.dataset.updateInventoryPolicy,
+      p_low_watermark: low,
+      p_refill_batch: batch,
+      p_max_session_questions: maximum
+    });
+    button.disabled = false;
+    if (error) return notify('تعذر حفظ سياسة المخزون: ' + error.message);
+    notify('حُفظت حدود المخزون لهذا الدرس.');
+    await loadAdminQueue();
+  });
+
   $('questionReviewQueue')?.addEventListener('click', reviewQuestion);
   $('questionEditForm')?.addEventListener('submit', saveQuestionEdit);
   $('questionEditSubject')?.addEventListener('change', event => loadQuestionEditorLessons(event.target.value));
