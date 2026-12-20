@@ -64,6 +64,8 @@ test('per-lesson inventory and family exposure records are database-backed', () 
   assert.match(migration, /practice_prompt_similarity/);
   assert.match(migration, /admin_update_practice_lesson_inventory_policy/);
   assert.match(migration, /create or replace function public\.enqueue_due_practice_inventory_jobs/);
+  assert.match(migration, /create or replace function public\.claim_practice_inventory_jobs/);
+  assert.match(migration, /create or replace function public\.complete_practice_inventory_job/);
   assert.match(migration, /create or replace function public\.get_practice_inventory_dashboard/);
   assert.match(migration, /circuit_state text not null default 'closed'/);
   assert.match(migration, /circuit_open_until timestamptz/);
