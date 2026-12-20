@@ -68,6 +68,28 @@ update public.practice_questions
 set prompt_fingerprint=public.practice_question_fingerprint(prompt)
 where prompt_fingerprint is null;
 
+
+create or replace function public.practice_prompt_similarity(p_left text,p_right text)
+returns numeric
+language sql
+immutable
+strict
+set search_path = pg_catalog, public
+as $
+  with a as (
+    select distinct token from regexp_split_to_table(public.practice_question_fingerprint(p_left),'\\s+') token
+    where length(token)>1
+  ), b as (
+    select distinct token from regexp_split_to_table(public.practice_question_fingerprint(p_right),'\\s+') token
+    where length(token)>1
+  ), sizes as (
+    select (select count(*) from a)::numeric as ac,
+           (select count(*) from b)::numeric as bc,
+           (select count(*) from a join b using(token))::numeric as overlap
+  )
+  select case when ac+bc-overlap=0 then 0 else overlap/(ac+bc-overlap) end from sizes;
+$;
+
 create index if not exists practice_questions_lesson_fingerprint_idx
   on public.practice_questions(lesson_id,prompt_fingerprint);
 create index if not exists practice_questions_family_status_idx
@@ -117,8 +139,8 @@ begin
     select 1 from public.practice_questions q
     where q.id is distinct from new.id
       and q.lesson_id is not distinct from new.lesson_id
-      and q.prompt_fingerprint=new.prompt_fingerprint
       and q.status='published'
+      and public.practice_prompt_similarity(q.prompt,new.prompt)>=0.82
   ) then
     raise exception 'duplicate_published_question_prompt';
   end if;
@@ -344,6 +366,7 @@ begin
 
   get diagnostics v_count=row_count;
   if v_count=0 then raise exception 'no_approved_questions_available'; end if;
+  update public.practice_sessions set question_count=v_count where id=v_session_id;
 
   insert into public.student_question_exposures(student_id,question_id,family_id,exposure_count,last_seen_at)
   select v_uid,sq.question_id,sq.family_id,1,now()
@@ -500,6 +523,31 @@ begin
 end;
 $$;
 
+
+create or replace function public.close_practice_session_after_learning_attempt()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $
+declare v_session_id uuid;
+begin
+  if old.status='in_progress' and new.status in ('submitted','needs_review') then
+    v_session_id:=nullif(new.context->>'practice_session_id','')::uuid;
+    if v_session_id is not null then
+      update public.practice_sessions
+      set status='completed',attempt_id=new.id,completed_at=coalesce(completed_at,now())
+      where id=v_session_id and student_id=new.student_id and status='active';
+    end if;
+  end if;
+  return new;
+end;
+$;
+drop trigger if exists practice_attempt_close_session on public.practice_attempts;
+create trigger practice_attempt_close_session
+after update of status on public.practice_attempts
+for each row execute function public.close_practice_session_after_learning_attempt();
+
 -- Durable per-lesson inventory policy and queue. The free scheduler only enqueues;
 -- it never invokes an AI provider or consumes provider credits.
 create table if not exists public.practice_lesson_inventory (
@@ -631,8 +679,12 @@ begin
     raise exception 'question_variant_learning_objective_mismatch';
   end if;
   if length(v_prompt)<12 or length(v_prompt)>6000 then raise exception 'invalid_variant_prompt'; end if;
-  if public.practice_question_fingerprint(v_prompt)=v_original.prompt_fingerprint then
-    raise exception 'question_variant_is_identical_to_original';
+  if exists(
+    select 1 from public.practice_questions q
+    where q.lesson_id is not distinct from v_original.lesson_id
+      and public.practice_prompt_similarity(q.prompt,v_prompt)>=0.82
+  ) then
+    raise exception 'question_variant_too_similar_to_existing';
   end if;
   if v_type='multiple_choice' then
     if jsonb_typeof(v_options) is distinct from 'array' or jsonb_array_length(v_options)<2 or jsonb_array_length(v_options)>6
@@ -715,6 +767,8 @@ $$;
 
 revoke all on function public.admin_create_question_variant(uuid,jsonb) from public,anon;
 grant execute on function public.admin_create_question_variant(uuid,jsonb) to authenticated;
+revoke all on function public.practice_prompt_similarity(text,text) from public,anon,authenticated;
+revoke all on function public.close_practice_session_after_learning_attempt() from public,anon,authenticated;
 revoke all on function public.practice_question_fingerprint(text) from public,anon,authenticated;
 revoke all on function public.assign_practice_question_family() from public,anon,authenticated;
 revoke all on function public.practice_session_payload(uuid) from public,anon,authenticated;
