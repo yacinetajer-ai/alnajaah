@@ -155,9 +155,11 @@ test('quota and credential errors do not trip the availability circuit breaker',
   const provider = { circuit_state: 'closed', consecutive_failures: 2 };
   const quota = transitionProviderCircuit(provider, { status: 'failure', failureCode: 'quota_exhausted' }, { now: '2026-12-20T12:00:00Z' });
   const auth = transitionProviderCircuit(provider, { status: 'failure', failureCode: 'invalid_key' }, { now: '2026-12-20T12:00:00Z' });
+  const schema = transitionProviderCircuit(provider, { status: 'failure', failureCode: 'invalid_output' }, { now: '2026-12-20T12:00:00Z' });
   assert.equal(quota.circuit_state, 'closed');
   assert.equal(quota.consecutive_failures, 2);
   assert.equal(auth.consecutive_failures, 2);
+  assert.equal(schema.consecutive_failures, 2);
 });
 
 test('fallback simulation skips an open circuit and allows a half-open probe after cooldown', () => {
