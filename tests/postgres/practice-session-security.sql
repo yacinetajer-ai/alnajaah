@@ -219,7 +219,7 @@ begin
   update public.practice_sessions set created_at=now()-interval '2 hours',expires_at=now()-interval '1 minute'
   where id=(v_learning->>'session_id')::uuid;
   begin
-    perform public.save_learning_stage_answer(v_attempt,v_question_ids[1],'"A"'::jsonb,0);
+    perform public.save_learning_stage_answer(v_attempt,v_question_ids[1],'"A"'::jsonb,0::bigint);
     raise exception 'FAIL_expired_learning_stage_answer_save_accepted';
   exception when others then
     if sqlerrm='FAIL_expired_learning_stage_answer_save_accepted' then raise; end if;
