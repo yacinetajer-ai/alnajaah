@@ -40,7 +40,7 @@ begin
 end $$;
 reset role;
 
-do $$
+do $session_test$
 declare
   v_a jsonb;
   v_b jsonb;
@@ -230,7 +230,7 @@ begin
   v_dashboard:=public.get_practice_inventory_dashboard();
   if jsonb_array_length(v_dashboard)<>1 then raise exception 'FAIL_inventory_dashboard_missing_lesson'; end if;
   if (v_dashboard->0->>'low_watermark')::integer<>5 then raise exception 'FAIL_inventory_policy_not_saved'; end if;
-end $;
+end $session_test$;
 
 -- Privilege boundary checks run as the database owner, not by reading secrets.
 do $$
