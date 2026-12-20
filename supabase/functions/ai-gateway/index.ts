@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { normalizeProviderStream, streamResponse } from "./streaming.js";
-import { classifyTask, prioritizeProviders, validateQuestionBatch, classifyProviderFailure } from "./routing.js";
+import { classifyTask, prioritizeProviders, validateQuestionBatch, classifyProviderFailure, providerCircuitStatus, transitionProviderCircuit } from "./routing.js";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -199,22 +199,34 @@ Deno.serve(async (req: Request) => {
         catch(jsonError) { structuredJson=false; jsonFailure=String((jsonError as Error).message||"فشل اختبار JSON").slice(0,220); }
         const latencyMs=Math.round(performance.now()-startedAt);
         if(structuredJson){
-          const saved=await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:question-json-v1",last_tested_at:testedAt}).eq("id",p.id);
+          const saved=await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:question-json-v1",last_tested_at:testedAt,circuit_state:"closed",consecutive_failures:0,circuit_open_until:null,last_success_at:testedAt}).eq("id",p.id);
           if(saved.error)throw saved.error;
           return json({ok:true,message:"نجح اختبار الاتصال والاستجابة المنظمة JSON.",latency_ms:latencyMs,capabilities:{chat:true,structured_json:true},tested_at:testedAt},200,headers);
         }
         const failureCode=classifyProviderFailure(jsonFailure);
         if(failureCode==="invalid_output"){
-          const saved=await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:chat-only",last_tested_at:testedAt}).eq("id",p.id);
+          const saved=await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:chat-only",last_tested_at:testedAt,circuit_state:"closed",consecutive_failures:0,circuit_open_until:null,last_success_at:testedAt}).eq("id",p.id);
           if(saved.error)throw saved.error;
           return json({ok:true,message:"الاتصال النصي يعمل، لكن النموذج لم يجتز اختبار JSON؛ لن يُستخدم في توليد الأسئلة.",error:jsonFailure,failure_code:failureCode,latency_ms:latencyMs,capabilities:{chat:true,structured_json:false},tested_at:testedAt},200,headers);
         }
-        await admin.from("ai_provider_configs").update({last_status:failureCode==="quota_exhausted"?"quota_exhausted":"failed",last_error:failureCode+": "+jsonFailure,last_tested_at:testedAt}).eq("id",p.id);
+        const circuitNext=transitionProviderCircuit(p,{status:"failure",failureCode},{now:new Date()});
+        await admin.from("ai_provider_configs").update({
+          last_status:failureCode==="quota_exhausted"?"quota_exhausted":circuitNext.circuit_state==="open"?"failed":"healthy",
+          last_error:failureCode+": "+jsonFailure,last_tested_at:testedAt,
+          circuit_state:circuitNext.circuit_state,consecutive_failures:circuitNext.consecutive_failures,
+          circuit_open_until:circuitNext.circuit_open_until
+        }).eq("id",p.id);
         return json({ok:false,error:jsonFailure,failure_code:failureCode,latency_ms:latencyMs,tested_at:testedAt,capabilities:{chat:true,structured_json:false}},400,headers);
       } catch(err) {
         const message=String((err as Error).message||"فشل الاختبار").slice(0,220);
         const failureCode=classifyProviderFailure(message);
-        await admin.from("ai_provider_configs").update({last_status:failureCode==="quota_exhausted"?"quota_exhausted":"failed",last_error:failureCode+": "+message,last_tested_at:testedAt}).eq("id",p.id);
+        const circuitNext=transitionProviderCircuit(p,{status:"failure",failureCode},{now:new Date()});
+        await admin.from("ai_provider_configs").update({
+          last_status:failureCode==="quota_exhausted"?"quota_exhausted":circuitNext.circuit_state==="open"?"failed":"healthy",
+          last_error:failureCode+": "+message,last_tested_at:testedAt,
+          circuit_state:circuitNext.circuit_state,consecutive_failures:circuitNext.consecutive_failures,
+          circuit_open_until:circuitNext.circuit_open_until
+        }).eq("id",p.id);
         return json({ok:false,error:message,failure_code:failureCode,latency_ms:Math.round(performance.now()-startedAt),tested_at:testedAt,capabilities:{chat:false,structured_json:false}},400,headers);
       }
     }
@@ -249,7 +261,10 @@ Deno.serve(async (req: Request) => {
       }
       const {data:providers,error}=await admin.from("ai_provider_configs").select("*").eq("is_enabled",true).order("priority").order("created_at");
       if(error)throw error;
-      const eligibleProviders=(providers||[]).filter((provider:any)=>provider.last_status==="healthy"&&(!questionGeneration||provider.last_error==="capability:question-json-v1"));
+      const eligibleProviders=(providers||[]).filter((provider:any)=>{
+        const circuit=providerCircuitStatus(provider,Date.now());
+        return circuit.allowed&&(provider.last_status==="healthy"||circuit.state==="half_open")&&(!questionGeneration||provider.last_error==="capability:question-json-v1");
+      });
       const orderedProviders=prioritizeProviders(eligibleProviders,taskType);
       for(const p of orderedProviders){
         try{
@@ -264,13 +279,18 @@ Deno.serve(async (req: Request) => {
             try { validateQuestionBatch(result.content,Number(input.question_count)); }
             catch(validationError){
               const detail=String((validationError as Error).message||"invalid_structured_output");
-              await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:chat-only",last_tested_at:new Date().toISOString()}).eq("id",p.id);
+              await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:chat-only",last_tested_at:new Date().toISOString(),circuit_state:"closed",consecutive_failures:0,circuit_open_until:null,last_success_at:new Date().toISOString()}).eq("id",p.id);
               failures.push(p.name+": "+detail);
               continue;
             }
           }
           await admin.from("platform_usage_events").insert({user_id:user.id,event_type:"ai_question",metadata:{provider:p.name,model:p.model_id,task_type:taskType,usage:result.usage||null}});
-          if(!input.stream)await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:questionGeneration||p.last_error==="capability:question-json-v1"?"capability:question-json-v1":String(p.last_error||"").startsWith("capability:")?p.last_error:null,last_tested_at:new Date().toISOString()}).eq("id",p.id);
+          await admin.from("ai_provider_configs").update({
+            last_status:"healthy",
+            last_error:questionGeneration||p.last_error==="capability:question-json-v1"?"capability:question-json-v1":String(p.last_error||"").startsWith("capability:")?p.last_error:null,
+            last_tested_at:new Date().toISOString(),circuit_state:"closed",consecutive_failures:0,
+            circuit_open_until:null,last_success_at:new Date().toISOString()
+          }).eq("id",p.id);
           if(input.stream)return streamResponse(result.stream,headers,p.model_id,p.name,failures.length>0,false);
           return json({ok:true,content:result.content,model:p.model_id,provider:p.name,usage:result.usage,fallback:failures.length>0},200,headers);
         }catch(err){
@@ -278,7 +298,15 @@ Deno.serve(async (req: Request) => {
           const message=String((err as Error).message||"فشل الاتصال").slice(0,180);
           const failureCode=classifyProviderFailure(message);
           failures.push(p.name+" ["+failureCode+"]: "+message);
-          await admin.from("ai_provider_configs").update({last_status:failureCode==="quota_exhausted"?"quota_exhausted":"failed",last_error:failureCode+": "+message,last_tested_at:new Date().toISOString()}).eq("id",p.id);
+          const circuitNext=transitionProviderCircuit(p,{status:"failure",failureCode},{now:new Date()});
+          const transientFailure=["timeout","provider_unavailable","request_failed"].includes(failureCode);
+          await admin.from("ai_provider_configs").update({
+            last_status:failureCode==="quota_exhausted"?"quota_exhausted":transientFailure&&circuitNext.circuit_state!=="open"?"healthy":"failed",
+            last_error:failureCode+": "+message,last_tested_at:new Date().toISOString(),
+            circuit_state:circuitNext.circuit_state,
+            consecutive_failures:circuitNext.consecutive_failures,
+            circuit_open_until:circuitNext.circuit_open_until
+          }).eq("id",p.id);
           if(/HTTP 429|HTTP 5\d\d/.test(message))await new Promise(resolve=>setTimeout(resolve,Math.min(500*Math.pow(2,Math.min(failures.length-1,2)),2000)));
         }
       }
