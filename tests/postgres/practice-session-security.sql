@@ -89,6 +89,10 @@ declare
   v_queued integer;
   v_claimed integer;
   v_job_id uuid;
+  v_job_token uuid;
+  v_old_job_token uuid;
+  v_lease_before timestamptz;
+  v_lease_after timestamptz;
 begin
   perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
   v_a:=public.start_practice_session(
@@ -280,8 +284,12 @@ begin
   v_queued:=public.enqueue_due_practice_inventory_jobs(20);
   if v_queued<>1 then raise exception 'FAIL_due_inventory_job_not_enqueued'; end if;
   if public.enqueue_due_practice_inventory_jobs(20)<>0 then raise exception 'FAIL_duplicate_inventory_job_enqueued'; end if;
-  select count(*),(array_agg(id))[1] into v_claimed,v_job_id from public.claim_practice_inventory_jobs(20);
-  if v_claimed<>1 or v_job_id is null then raise exception 'FAIL_inventory_job_not_claimed'; end if;
+  select count(*),(array_agg(id))[1],(array_agg(lease_token))[1]
+  into v_claimed,v_job_id,v_job_token from public.claim_practice_inventory_jobs(20);
+  if v_claimed<>1 or v_job_id is null or v_job_token is null then raise exception 'FAIL_inventory_job_not_claimed'; end if;
+  select lease_expires_at into v_lease_before from public.practice_inventory_jobs where id=v_job_id;
+  v_lease_after:=public.renew_practice_inventory_job_lease(v_job_id,v_job_token,15);
+  if v_lease_after<=v_lease_before then raise exception 'FAIL_inventory_lease_not_renewed'; end if;
   insert into public.practice_questions(
     id,subject_id,lesson_id,skill_code,skill_label,difficulty,question_type,prompt,options,source_label,status,created_by
   )
@@ -295,7 +303,7 @@ begin
   insert into public.practice_answer_keys(question_id,correct_answer,explanation)
   select id,'"A"'::jsonb,'اختبار قبول مخزون' from public.practice_questions
   where id between '50000000-0000-0000-0000-000000000001'::uuid and '50000000-0000-0000-0000-000000000040'::uuid;
-  if public.complete_practice_inventory_job(v_job_id,40,'simulated partial batch')<>'queued' then
+  if public.complete_practice_inventory_job(v_job_id,v_job_token,40,'simulated partial batch')<>'queued' then
     raise exception 'FAIL_inventory_partial_batch_not_requeued';
   end if;
   if (select accepted_count from public.practice_inventory_jobs where id=v_job_id)<>40 then
@@ -304,6 +312,21 @@ begin
   update public.practice_inventory_jobs set next_run_at=now()-interval '1 minute' where id=v_job_id;
   select count(*) into v_claimed from public.claim_practice_inventory_jobs(20);
   if v_claimed<>1 then raise exception 'FAIL_inventory_job_not_resumed'; end if;
+  select lease_token into v_old_job_token from public.practice_inventory_jobs where id=v_job_id;
+  update public.practice_inventory_jobs set lease_expires_at=now()-interval '1 minute' where id=v_job_id;
+  select count(*) into v_claimed from public.claim_practice_inventory_jobs(20);
+  if v_claimed<>1 then raise exception 'FAIL_expired_inventory_lease_not_reclaimed'; end if;
+  select lease_token into v_job_token from public.practice_inventory_jobs where id=v_job_id;
+  if v_job_token is null or v_job_token=v_old_job_token then
+    raise exception 'FAIL_inventory_lease_token_not_rotated';
+  end if;
+  begin
+    perform public.complete_practice_inventory_job(v_job_id,v_old_job_token,100,null);
+    raise exception 'FAIL_stale_inventory_worker_completed_job';
+  exception when others then
+    if sqlerrm='FAIL_stale_inventory_worker_completed_job' then raise; end if;
+    if sqlerrm not like '%inventory_job_lease_lost%' then raise; end if;
+  end;
   insert into public.practice_questions(
     id,subject_id,lesson_id,skill_code,skill_label,difficulty,question_type,prompt,options,source_label,status,created_by
   )
@@ -317,7 +340,7 @@ begin
   insert into public.practice_answer_keys(question_id,correct_answer,explanation)
   select id,'"A"'::jsonb,'اختبار قبول مخزون' from public.practice_questions
   where id between '50000000-0000-0000-0000-000000000041'::uuid and '50000000-0000-0000-0000-000000000100'::uuid;
-  if public.complete_practice_inventory_job(v_job_id,100,null)<>'completed' then
+  if public.complete_practice_inventory_job(v_job_id,v_job_token,100,null)<>'completed' then
     raise exception 'FAIL_inventory_job_not_completed';
   end if;
   -- A caller cannot claim 100 accepted questions when no new published rows exist.
@@ -327,7 +350,8 @@ begin
   returning id into v_job_id;
   select count(*) into v_claimed from public.claim_practice_inventory_jobs(20);
   if v_claimed<>1 then raise exception 'FAIL_unverified_inventory_job_not_claimed'; end if;
-  if public.complete_practice_inventory_job(v_job_id,100,null)<>'queued' then
+  select lease_token into v_job_token from public.practice_inventory_jobs where id=v_job_id;
+  if public.complete_practice_inventory_job(v_job_id,v_job_token,100,null)<>'queued' then
     raise exception 'FAIL_unverified_inventory_acceptance_marked_complete';
   end if;
   if (select accepted_count from public.practice_inventory_jobs where id=v_job_id)<>0 then
