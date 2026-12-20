@@ -53,6 +53,18 @@ declare
   v_result jsonb;
   v_again jsonb;
   v_learning jsonb;
+  v_save jsonb;
+  v_expired jsonb;
+  v_cancelled jsonb;
+  v_variant uuid;
+  v_original uuid;
+  v_family uuid;
+  v_expired_session uuid;
+  v_cancelled_session uuid;
+  v_expired_question uuid;
+  v_cancelled_question uuid;
+  v_dashboard jsonb;
+  v_queued integer;
 begin
   perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
   v_a:=public.start_practice_session(
@@ -64,6 +76,15 @@ begin
   if v_a::text like '%correct_answer%' then raise exception 'FAIL_answer_key_leaked_in_session_payload'; end if;
   select array_agg((q->>'id')::uuid) into v_question_ids
   from jsonb_array_elements(v_a->'questions') q;
+  v_save:=public.save_practice_session_answer(v_session_a,v_question_ids[1],'"A"'::jsonb,0);
+  if (v_save->>'answer_version')::integer<>1 then raise exception 'FAIL_session_answer_not_saved'; end if;
+  begin
+    perform public.save_practice_session_answer(v_session_a,v_question_ids[1],'"B"'::jsonb,0);
+    raise exception 'FAIL_stale_answer_version_accepted';
+  exception when others then
+    if sqlerrm='FAIL_stale_answer_version_accepted' then raise; end if;
+    if sqlerrm not like '%answer_version_conflict%' then raise; end if;
+  end;
   select q.id into v_unassigned from public.practice_questions q
   where not (q.id=any(v_question_ids)) limit 1;
   if v_unassigned is null then raise exception 'FAIL_no_unassigned_question_fixture'; end if;
@@ -88,6 +109,13 @@ begin
   );
   v_session_b:=(v_b->>'session_id')::uuid;
   begin
+    perform public.save_practice_session_answer(v_session_a,v_question_ids[1],'"A"'::jsonb,1);
+    raise exception 'FAIL_cross_student_answer_save_accepted';
+  exception when others then
+    if sqlerrm='FAIL_cross_student_answer_save_accepted' then raise; end if;
+    if sqlerrm not like '%practice_session_not_owned%' then raise; end if;
+  end;
+  begin
     perform public.submit_practice_session(v_session_a,jsonb_build_array(
       jsonb_build_object('question_id',v_question_ids[1],'response','"A"'::jsonb),
       jsonb_build_object('question_id',v_question_ids[2],'response','"A"'::jsonb)
@@ -110,7 +138,38 @@ begin
   v_again:=public.submit_practice_session(v_session_a,v_answers);
   if (v_again->>'attempt_id')::uuid is distinct from v_attempt then raise exception 'FAIL_submission_not_idempotent'; end if;
 
+  -- Only the super-admin can create a sibling variant, and it stays in the same family.
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+  v_original:=v_question_ids[1];
+  select family_id into v_family from public.practice_questions where id=v_original;
+  v_variant:=public.admin_create_question_variant(v_original,jsonb_build_object(
+    'subject_id','10000000-0000-0000-0000-000000000001',
+    'lesson_id','20000000-0000-0000-0000-000000000001',
+    'skill_code','fraction_add','difficulty',2,
+    'prompt','استخرج العامل المشترك من الحدود الجبرية الآتية ثم اكتب الناتج في أبسط صورة.',
+    'options','[{"label":"الخيار أ","value":"A"},{"label":"الخيار ب","value":"B"}]'::jsonb,
+    'correct_answer','"A"'::jsonb,'source_label','مصدر تجريبي مستقل'
+  ));
+  if (select family_id from public.practice_questions where id=v_variant) is distinct from v_family then
+    raise exception 'FAIL_variant_not_linked_to_original_family';
+  end if;
+  begin
+    perform public.admin_create_question_variant(v_original,jsonb_build_object(
+      'subject_id','10000000-0000-0000-0000-000000000001',
+      'lesson_id','20000000-0000-0000-0000-000000000001',
+      'skill_code','fraction_add','difficulty',3,
+      'prompt','صياغة مختلفة لكنها تغير درجة الصعوبة والهدف التعليمي لهذا السؤال.',
+      'options','[{"label":"الخيار أ","value":"A"},{"label":"الخيار ب","value":"B"}]'::jsonb,
+      'correct_answer','"A"'::jsonb,'source_label','مصدر تجريبي مستقل'
+    ));
+    raise exception 'FAIL_variant_metadata_drift_accepted';
+  exception when others then
+    if sqlerrm='FAIL_variant_metadata_drift_accepted' then raise; end if;
+    if sqlerrm not like '%question_variant_learning_objective_mismatch%' then raise; end if;
+  end;
+
   -- Learning-stage wrapper assigns server-selected questions and returns only that set.
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
   v_learning:=public.start_learning_stage_session('20000000-0000-0000-0000-000000000001',2);
   if v_learning->>'attempt_id' is null or jsonb_array_length(v_learning->'questions')<>2 then
     raise exception 'FAIL_learning_stage_session_not_created';
@@ -119,7 +178,55 @@ begin
   if jsonb_array_length((public.get_learning_stage_session(v_attempt))->'questions')<>2 then
     raise exception 'FAIL_learning_stage_session_not_resumable';
   end if;
-end $$;
+
+  -- Expired and cancelled sessions cannot accept answers.
+  update public.practice_sessions set status='completed'
+  where id=(v_learning->>'session_id')::uuid;
+  v_expired:=public.start_practice_session(
+    '10000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000001','practice',null,1
+  );
+  v_expired_session:=(v_expired->>'session_id')::uuid;
+  v_expired_question:=(v_expired->'questions'->0->>'id')::uuid;
+  update public.practice_sessions set expires_at=now()-interval '1 minute' where id=v_expired_session;
+  begin
+    perform public.submit_practice_session(v_expired_session,jsonb_build_array(
+      jsonb_build_object('question_id',v_expired_question,'response','"A"'::jsonb)
+    ));
+    raise exception 'FAIL_expired_session_submission_accepted';
+  exception when others then
+    if sqlerrm='FAIL_expired_session_submission_accepted' then raise; end if;
+    if sqlerrm not like '%practice_session_expired%' then raise; end if;
+  end;
+
+  v_cancelled:=public.start_practice_session(
+    '10000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000001','practice',null,1
+  );
+  v_cancelled_session:=(v_cancelled->>'session_id')::uuid;
+  v_cancelled_question:=(v_cancelled->'questions'->0->>'id')::uuid;
+  update public.practice_sessions set status='cancelled' where id=v_cancelled_session;
+  begin
+    perform public.submit_practice_session(v_cancelled_session,jsonb_build_array(
+      jsonb_build_object('question_id',v_cancelled_question,'response','"A"'::jsonb)
+    ));
+    raise exception 'FAIL_cancelled_session_submission_accepted';
+  exception when others then
+    if sqlerrm='FAIL_cancelled_session_submission_accepted' then raise; end if;
+    if sqlerrm not like '%practice_session_not_active%' then raise; end if;
+  end;
+
+  -- New lesson policies enter the queue without creating duplicate active jobs.
+  perform public.admin_update_practice_lesson_inventory_policy(
+    '20000000-0000-0000-0000-000000000001',5,100,5
+  );
+  v_queued:=public.enqueue_due_practice_inventory_jobs(20);
+  if v_queued<>1 then raise exception 'FAIL_due_inventory_job_not_enqueued'; end if;
+  if public.enqueue_due_practice_inventory_jobs(20)<>0 then raise exception 'FAIL_duplicate_inventory_job_enqueued'; end if;
+  v_dashboard:=public.get_practice_inventory_dashboard();
+  if jsonb_array_length(v_dashboard)<>1 then raise exception 'FAIL_inventory_dashboard_missing_lesson'; end if;
+  if (v_dashboard->0->>'low_watermark')::integer<>5 then raise exception 'FAIL_inventory_policy_not_saved'; end if;
+end $;
 
 -- Privilege boundary checks run as the database owner, not by reading secrets.
 do $$
