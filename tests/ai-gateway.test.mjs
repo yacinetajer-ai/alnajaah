@@ -94,7 +94,7 @@ test('stale AI provider health is displayed as historical rather than current', 
  const main=await read('src/main.js');
  assert.match(main,/p\.last_tested_at\?new Date\(p\.last_tested_at\)/);
  assert.match(main,/نجح اختبار اتصال سابق \(قديم\)/);
- assert.match(main,/نجح اختبار حديث/);
+ assert.match(main,/نجح اختبار اتصال حديث/);
  assert.match(main,/آخر اختبار:/);
 });
 
