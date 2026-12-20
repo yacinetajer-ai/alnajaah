@@ -689,6 +689,9 @@ declare
   v_available integer;
 begin
   if p_limit is null or p_limit<1 or p_limit>100 then raise exception 'invalid_inventory_batch_limit'; end if;
+  insert into public.practice_lesson_inventory(lesson_id,subject_id)
+  select l.id,l.subject_id from public.lessons l where l.is_published=true
+  on conflict(lesson_id) do nothing;
   for r in
     select i.lesson_id,i.subject_id,i.low_watermark,i.refill_batch
     from public.practice_lesson_inventory i
@@ -819,7 +822,7 @@ begin
     'lesson_id',i.lesson_id,'subject_id',i.subject_id,
     'low_watermark',i.low_watermark,'refill_batch',i.refill_batch,
     'max_session_questions',i.max_session_questions,
-    'available',counts.available,'reserved',counts.reserved,
+    'available',counts.available,'reserved',counts.reserved,'used',counts.used,
     'pending_review',counts.pending_review,'rejected',counts.rejected,
     'jobs',coalesce(jobs.items,'[]'::jsonb)
   ) order by i.subject_id,i.lesson_id),'[]'::jsonb)
@@ -837,6 +840,10 @@ begin
         join public.practice_sessions s on s.id=sq.session_id
         where sq.question_id=q.id and s.status='active' and s.expires_at>now()
       ))::integer as reserved,
+      count(*) filter(where exists(
+        select 1 from public.student_question_exposures e
+        where e.question_id=q.id and e.exposure_count>0
+      ))::integer as used,
       count(*) filter(where q.status in ('draft','review'))::integer as pending_review,
       count(*) filter(where q.status='rejected')::integer as rejected
     from public.practice_questions q where q.lesson_id=i.lesson_id
