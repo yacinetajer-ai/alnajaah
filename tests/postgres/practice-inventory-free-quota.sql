@@ -5,7 +5,7 @@ declare
   v_id uuid;
   v_remaining bigint;
 begin
-  if has_function_privilege('anon','public.ai_reserve_free_question_generation_quota(uuid)','EXECUTE')
+  if has_function_privilege('anon','public.ai_reserve_free_question_generation_quota(uuid,integer)','EXECUTE')
      or has_function_privilege('authenticated','public.ai_reserve_free_question_generation_quota(uuid)','EXECUTE')
      or not has_function_privilege('service_role','public.ai_reserve_free_question_generation_quota(uuid)','EXECUTE') then
     raise exception 'free_quota_reservation_grants_invalid';
@@ -29,6 +29,12 @@ begin
       qualification_evidence='https://provider.example/pricing — verified free tier fixture',
       qualified_tasks=array['question_generation']::text[]
   where id=v_id;
+
+  if public.ai_reserve_free_question_generation_quota(v_id,3) then
+    raise exception 'multi_unit_reservation_exceeded_remaining_quota';
+  end if;
+  select free_quota_remaining into v_remaining from public.ai_provider_configs where id=v_id;
+  if v_remaining<>2 then raise exception 'failed_multi_unit_reservation_consumed_quota'; end if;
 
   if not public.ai_reserve_free_question_generation_quota(v_id) then
     raise exception 'qualified_free_provider_reservation_failed';
