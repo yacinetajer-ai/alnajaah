@@ -82,7 +82,8 @@ test("factory uses deterministic adapters to fill a 100-question review batch in
       generated++;
       return Array.from({ length: request.count }, (_, index) => {
         const id = (generated - 1) * 5 + index + 1;
-        return question(id, { skill_code: "skill-" + id, learning_objective: "objective-" + id });
+        const topics = ["المثلثات", "المعادلات", "الكسور", "النسب", "الزوايا"];
+        return question(id, { prompt: "في موضوع " + topics[id % topics.length] + " حل المسألة رمز" + id + " باستعمال مفهوم" + id + " ثم تحقق من النتيجة وفق المعطيات الجديدة.", skill_code: "skill-" + id, learning_objective: "objective-" + id });
       });
     },
     verifyAnswer: async () => ({ verified: true }),
@@ -132,7 +133,7 @@ test("factory detects same-family near-duplicates and does not publish saved dra
     lesson, providers: [verifiedProvider("mock")], existingQuestions: [base],
     targetAccepted: 2, maxBatches: 1, now,
     reserveFreeQuota: async () => true,
-    generateBatch: async () => [near, question(3)],
+    generateBatch: async () => [near, question(3, { prompt: "حل تمرين هندسي مختلف حول الزوايا المتقابلة بالرأس باستعمال خاصية التوازي ثم تحقق من النتيجة.", skill_code: "geometry-angles", learning_objective: "استنتاج علاقة الزوايا المتقابلة" })],
     verifyAnswer: async () => true,
     saveDraft: async item => { saved++; assert.equal(item.status, "draft"); return { saved: true, created: true }; }
   });
