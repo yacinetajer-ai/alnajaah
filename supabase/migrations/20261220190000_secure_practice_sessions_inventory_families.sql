@@ -867,6 +867,11 @@ set search_path = pg_catalog, public, pg_temp
 as $fn$
 begin
   if p_limit is null or p_limit<1 or p_limit>20 then raise exception 'invalid_inventory_claim_limit'; end if;
+  update public.practice_inventory_jobs
+  set status='failed',lease_expires_at=null,
+      last_error='انتهت مهلة المهمة بعد استنفاد محاولات الاستئناف.',
+      updated_at=now()
+  where status in ('claimed','running') and lease_expires_at<=now() and attempt_count>=5;
   return query
   with due as (
     select j.id
@@ -876,8 +881,8 @@ begin
       or (j.status in ('claimed','running') and j.lease_expires_at<=now() and j.attempt_count<5)
     )
     order by j.next_run_at,j.created_at
-    for update skip locked
     limit p_limit
+    for update skip locked
   ), claimed as (
     update public.practice_inventory_jobs j
     set status='running',attempt_count=j.attempt_count+1,
