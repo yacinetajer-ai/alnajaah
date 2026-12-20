@@ -60,6 +60,15 @@ test('question generation only selects providers that passed the structured-ques
   assert.ok(workerLoop.indexOf("ai_reserve_free_question_generation_quota") < workerLoop.indexOf("providerSecret(p.secret_id)"));
 });
 
+test('provider diagnostics reserve two verified free quota units before reading secrets or sending tests', async () => {
+  const gateway = await read('supabase/functions/ai-gateway/index.ts');
+  const testOperation = gateway.slice(gateway.indexOf('if (op === "test")'), gateway.indexOf('if (op === "chat")'));
+  assert.match(testOperation, /qualification_status==="qualified_free"/);
+  assert.match(testOperation, /free_quota_remaining\)>=2/);
+  assert.match(testOperation, /ai_reserve_free_question_generation_quota/);
+  assert.ok(testOperation.indexOf('p_units:2') < testOperation.indexOf('providerSecret(p.secret_id)'));
+});
+
 test('gateway classifies and falls back after authentication failures rather than terminating the chain', async () => {
   const gateway = await read('supabase/functions/ai-gateway/index.ts');
     assert.ok(gateway.includes('failures.push(p.name+" ["+failureCode+"]: "+message);'));
