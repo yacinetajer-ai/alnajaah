@@ -75,7 +75,7 @@ language sql
 immutable
 strict
 set search_path = pg_catalog, public
-as $
+as $fn$
   with a as (
     select distinct token from regexp_split_to_table(public.practice_question_fingerprint(p_left),'\s+') token
     where length(token)>1
@@ -88,7 +88,7 @@ as $
            (select count(*) from a join b using(token))::numeric as overlap
   )
   select case when ac+bc-overlap=0 then 0 else overlap/(ac+bc-overlap) end from sizes;
-$;
+$fn$;
 
 create index if not exists practice_questions_lesson_fingerprint_idx
   on public.practice_questions(lesson_id,prompt_fingerprint);
@@ -529,7 +529,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = pg_catalog, public, pg_temp
-as $
+as $fn$
 declare v_session_id uuid;
 begin
   if old.status='in_progress' and new.status in ('submitted','needs_review') then
@@ -542,7 +542,7 @@ begin
   end if;
   return new;
 end;
-$;
+$fn$;
 drop trigger if exists practice_attempt_close_session on public.practice_attempts;
 create trigger practice_attempt_close_session
 after update of status on public.practice_attempts
@@ -647,7 +647,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = pg_catalog, public, pg_temp
-as $
+as $fn$
 declare
   v_uid uuid:=(select auth.uid());
   v_original public.practice_questions%rowtype;
@@ -716,7 +716,7 @@ begin
   values(v_id,v_answer,coalesce(p_payload->>'explanation',''),coalesce(p_payload->'grading_rubric','{}'::jsonb));
   return v_id;
 end;
-$;
+$fn$;
 
 create or replace function public.get_practice_inventory_dashboard()
 returns jsonb
