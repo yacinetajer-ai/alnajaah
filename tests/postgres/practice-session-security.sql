@@ -66,6 +66,8 @@ declare
   v_b_question uuid;
   v_dashboard jsonb;
   v_queued integer;
+  v_claimed integer;
+  v_job_id uuid;
 begin
   perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
   v_a:=public.start_practice_session(
@@ -227,6 +229,17 @@ begin
   v_queued:=public.enqueue_due_practice_inventory_jobs(20);
   if v_queued<>1 then raise exception 'FAIL_due_inventory_job_not_enqueued'; end if;
   if public.enqueue_due_practice_inventory_jobs(20)<>0 then raise exception 'FAIL_duplicate_inventory_job_enqueued'; end if;
+  select count(*),max(id) into v_claimed,v_job_id from public.claim_practice_inventory_jobs(20);
+  if v_claimed<>1 or v_job_id is null then raise exception 'FAIL_inventory_job_not_claimed'; end if;
+  if public.complete_practice_inventory_job(v_job_id,40,'simulated partial batch')<>'queued' then
+    raise exception 'FAIL_inventory_partial_batch_not_requeued';
+  end if;
+  update public.practice_inventory_jobs set next_run_at=now()-interval '1 minute' where id=v_job_id;
+  select count(*) into v_claimed from public.claim_practice_inventory_jobs(20);
+  if v_claimed<>1 then raise exception 'FAIL_inventory_job_not_resumed'; end if;
+  if public.complete_practice_inventory_job(v_job_id,100,null)<>'completed' then
+    raise exception 'FAIL_inventory_job_not_completed';
+  end if;
   v_dashboard:=public.get_practice_inventory_dashboard();
   if jsonb_array_length(v_dashboard)<>1 then raise exception 'FAIL_inventory_dashboard_missing_lesson'; end if;
   if (v_dashboard->0->>'low_watermark')::integer<>5 then raise exception 'FAIL_inventory_policy_not_saved'; end if;
@@ -249,6 +262,9 @@ begin
   end if;
   if has_function_privilege('authenticated','public.start_learning_stage_attempt(uuid[],uuid)','EXECUTE') then
     raise exception 'FAIL_legacy_learning_start_rpc_still_executable';
+  end if;
+  if has_function_privilege('authenticated','public.claim_practice_inventory_jobs(integer)','EXECUTE') then
+    raise exception 'FAIL_student_can_claim_inventory_jobs';
   end if;
 end $$;
 
