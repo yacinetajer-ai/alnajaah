@@ -1235,7 +1235,6 @@ grant execute on function public.start_learning_stage_session(uuid,integer) to a
 grant execute on function public.get_learning_stage_session(uuid) to authenticated;
 grant execute on function public.enqueue_due_practice_inventory_jobs(integer) to service_role;
 grant execute on function public.claim_practice_inventory_jobs(integer) to service_role;
-grant execute on function public.complete_practice_inventory_job(uuid,integer,text) to service_role;
 grant execute on function public.get_practice_inventory_dashboard() to authenticated;
 
 commit;
