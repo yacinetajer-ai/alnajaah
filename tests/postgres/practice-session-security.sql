@@ -229,7 +229,7 @@ begin
   v_queued:=public.enqueue_due_practice_inventory_jobs(20);
   if v_queued<>1 then raise exception 'FAIL_due_inventory_job_not_enqueued'; end if;
   if public.enqueue_due_practice_inventory_jobs(20)<>0 then raise exception 'FAIL_duplicate_inventory_job_enqueued'; end if;
-  select count(*),max(id) into v_claimed,v_job_id from public.claim_practice_inventory_jobs(20);
+  select count(*),(array_agg(id))[1] into v_claimed,v_job_id from public.claim_practice_inventory_jobs(20);
   if v_claimed<>1 or v_job_id is null then raise exception 'FAIL_inventory_job_not_claimed'; end if;
   if public.complete_practice_inventory_job(v_job_id,40,'simulated partial batch')<>'queued' then
     raise exception 'FAIL_inventory_partial_batch_not_requeued';
