@@ -205,6 +205,24 @@ begin
     raise exception 'FAIL_learning_stage_session_not_resumable';
   end if;
 
+  -- The learning-stage compatibility RPC must obey the linked session expiry too.
+  update public.practice_sessions set expires_at=now()-interval '1 minute'
+  where id=(v_learning->>'session_id')::uuid;
+  begin
+    perform public.save_learning_stage_answer(v_attempt,v_question_ids[1],'"A"'::jsonb,0);
+    raise exception 'FAIL_expired_learning_stage_answer_save_accepted';
+  exception when others then
+    if sqlerrm='FAIL_expired_learning_stage_answer_save_accepted' then raise; end if;
+    if sqlerrm not like '%practice_session_expired%' then raise; end if;
+  end;
+  begin
+    perform public.get_learning_stage_session(v_attempt);
+    raise exception 'FAIL_expired_learning_stage_questions_retrieved';
+  exception when others then
+    if sqlerrm='FAIL_expired_learning_stage_questions_retrieved' then raise; end if;
+    if sqlerrm not like '%practice_session_expired_or_closed%' then raise; end if;
+  end;
+
   -- Expired and cancelled sessions cannot accept answers.
   update public.practice_sessions set status='completed'
   where id=(v_learning->>'session_id')::uuid;
