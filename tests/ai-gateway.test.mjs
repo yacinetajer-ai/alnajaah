@@ -37,7 +37,7 @@ test('AI gateway validates identity, encrypts keys and routes around exhausted q
   assert.match(gateway, /ai_read_provider_secret/);
   assert.match(gateway, /ai_consume_provider_quota/);
   assert.match(gateway, /classifyTask\(messages\)/);
-  assert.match(gateway, /prioritizeProviders\(providers\|\|\[\],taskType\)/);
+  assert.match(gateway, /prioritizeProviders\(eligibleProviders,taskType\)/);
   assert.match(gateway, /normalizeProviderStream/);
   assert.match(gateway, /streamResponse/);
   assert.match(gateway, /if\(!input\.stream\)await admin\.from\("ai_provider_configs"\)/);
@@ -93,7 +93,7 @@ test('creator identity questions return the configured platform creator', async 
 test('stale AI provider health is displayed as historical rather than current', async () => {
  const main=await read('src/main.js');
  assert.match(main,/p\.last_tested_at\?new Date\(p\.last_tested_at\)/);
- assert.match(main,/نجح اختبار سابق \(قديم\)/);
+ assert.match(main,/نجح اختبار اتصال سابق \(قديم\)/);
  assert.match(main,/نجح اختبار حديث/);
  assert.match(main,/آخر اختبار:/);
 });
