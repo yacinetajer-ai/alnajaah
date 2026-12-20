@@ -604,7 +604,17 @@ begin
   v_session_id:=(v_payload->>'session_id')::uuid;
   select array_agg(sq.question_id order by sq.position) into v_ids
   from public.practice_session_questions sq where sq.session_id=v_session_id;
-  v_attempt_id:=public.start_learning_stage_attempt(v_ids,p_lesson_id);
+  select a.id into v_attempt_id
+  from public.practice_attempts a
+  where a.student_id=(select auth.uid())
+    and a.mode='practice' and a.status='in_progress'
+    and a.context->>'kind'='learning_stage'
+    and a.context->>'lesson_id'=p_lesson_id::text
+    and a.context->>'practice_session_id'=v_session_id::text
+  order by a.started_at desc limit 1 for update;
+  if v_attempt_id is null then
+    v_attempt_id:=public.start_learning_stage_attempt(v_ids,p_lesson_id);
+  end if
   if (select count(*) from public.practice_attempt_answers aa where aa.attempt_id=v_attempt_id)<>cardinality(v_ids)
     or exists(
       select 1 from public.practice_attempt_answers aa
@@ -637,6 +647,13 @@ begin
   if not found then raise exception 'attempt_not_owned' using errcode='42501'; end if;
   if v_attempt.context->>'kind' is distinct from 'learning_stage' then raise exception 'invalid_learning_stage_attempt'; end if;
   v_session_id:=nullif(v_attempt.context->>'practice_session_id','')::uuid;
+  if v_session_id is not null and v_attempt.status='in_progress' and not exists(
+    select 1 from public.practice_sessions s
+    where s.id=v_session_id and s.student_id=v_uid
+      and s.status='active' and s.expires_at>now()
+  ) then
+    raise exception 'practice_session_expired_or_closed' using errcode='55000';
+  end if;
 
   select coalesce(jsonb_agg(jsonb_build_object(
     'id',q.id,'subject_id',q.subject_id,'lesson_id',q.lesson_id,
@@ -661,6 +678,47 @@ begin
 end;
 $$;
 
+
+-- Learning-stage attempts are linked to a practice session after the legacy
+-- start RPC creates their answer rows. Once linked, every subsequent answer
+-- update (autosave or grading) must still belong to an active, unexpired session.
+create or replace function public.guard_linked_practice_session_answer_write()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $guard$
+declare
+  v_attempt public.practice_attempts%rowtype;
+  v_session public.practice_sessions%rowtype;
+  v_session_id uuid;
+begin
+  select * into v_attempt from public.practice_attempts a
+  where a.id=new.attempt_id;
+  if not found then raise exception 'attempt_not_found'; end if;
+  v_session_id:=nullif(v_attempt.context->>'practice_session_id','')::uuid;
+  if v_session_id is null then return new; end if;
+
+  select * into v_session from public.practice_sessions s
+  where s.id=v_session_id and s.student_id=v_attempt.student_id
+  for update;
+  if not found then raise exception 'practice_session_not_owned' using errcode='42501'; end if;
+  if v_session.status<>'active' then raise exception 'practice_session_not_active' using errcode='55000'; end if;
+  if v_session.expires_at<=now() then raise exception 'practice_session_expired' using errcode='55000'; end if;
+  if not exists(
+    select 1 from public.practice_session_questions sq
+    where sq.session_id=v_session_id and sq.question_id=new.question_id
+  ) then raise exception 'question_not_in_practice_session' using errcode='42501'; end if;
+  return new;
+end;
+$guard$;
+
+drop trigger if exists practice_session_answer_expiry_guard on public.practice_attempt_answers;
+create trigger practice_session_answer_expiry_guard
+before update on public.practice_attempt_answers
+for each row execute function public.guard_linked_practice_session_answer_write();
+
+revoke all on function public.guard_linked_practice_session_answer_write() from public,anon,authenticated;
 
 create or replace function public.close_practice_session_after_learning_attempt()
 returns trigger
