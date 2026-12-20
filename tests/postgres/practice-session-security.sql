@@ -224,7 +224,7 @@ begin
   -- New lesson policies enter the queue without creating duplicate active jobs.
   perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
   perform public.admin_update_practice_lesson_inventory_policy(
-    '20000000-0000-0000-0000-000000000001',5,100,5
+    '20000000-0000-0000-0000-000000000001',6,100,5
   );
   v_queued:=public.enqueue_due_practice_inventory_jobs(20);
   if v_queued<>1 then raise exception 'FAIL_due_inventory_job_not_enqueued'; end if;
@@ -242,7 +242,7 @@ begin
   end if;
   v_dashboard:=public.get_practice_inventory_dashboard();
   if jsonb_array_length(v_dashboard)<>1 then raise exception 'FAIL_inventory_dashboard_missing_lesson'; end if;
-  if (v_dashboard->0->>'low_watermark')::integer<>5 then raise exception 'FAIL_inventory_policy_not_saved'; end if;
+  if (v_dashboard->0->>'low_watermark')::integer<>6 then raise exception 'FAIL_inventory_policy_not_saved'; end if;
 end $session_test$;
 
 -- Privilege boundary checks run as the database owner, not by reading secrets.
@@ -275,8 +275,40 @@ do $$
 declare n integer;
 begin
   select count(*) into n from public.practice_questions;
-  if n<>6 then raise exception 'FAIL_super_admin_cannot_review_question_bank'; end if;
+  if n<>8 then raise exception 'FAIL_super_admin_cannot_review_question_bank'; end if;
 end $$;
 reset role;
 
+-- Teacher reads remain limited to authored questions in the teacher's institution.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+do $
+declare n integer;
+begin
+  select count(*) into n from public.practice_questions;
+  if n<>1 then raise exception 'FAIL_teacher_scope_not_preserved'; end if;
+end $;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',false);
+do $
+declare n integer;
+begin
+  select count(*) into n from public.practice_questions;
+  if n<>1 then raise exception 'FAIL_second_teacher_scope_not_preserved'; end if;
+end $;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',false);
+do $
+declare n integer;
+begin
+  select count(*) into n from public.practice_questions;
+  if n<>2 then raise exception 'FAIL_institution_admin_scope_not_preserved'; end if;
+end $;
+reset role;
+
 select 'practice session PostgreSQL security tests passed' as result;
+
