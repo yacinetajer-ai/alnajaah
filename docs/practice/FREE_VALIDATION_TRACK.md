@@ -42,6 +42,7 @@
 - المخزون المتاح يستثني الأسئلة المحجوزة في الجلسات النشطة.
 - إضافة `practice_inventory_jobs` مع قيد فريد جزئي يمنع وجود أكثر من مهمة queued/claimed/running للدرس نفسه.
 - إضافة `enqueue_due_practice_inventory_jobs` لاختيار الدروس قليلة المخزون وإضافة مهمة طابور دون تكرار.
+- إضافة `claim_practice_inventory_jobs` لحجز المهام بعقدة lease وإعادة التقاط المهام التي انتهت مهلة تشغيلها، و`complete_practice_inventory_job` لإتمام المهمة أو إعادتها إلى الطابور بتأخير تصاعدي أو تعليمها failed بعد خمس محاولات.
 - إضافة `get_practice_inventory_dashboard` و`admin_update_practice_lesson_inventory_policy` للمسؤول الأعلى.
 - أضيفت لوحة مخزون الدروس إلى صفحة إدارة بنك الأسئلة.
 - أضيف Workflow مجدول كل ست ساعات: `.github/workflows/practice-inventory-scheduler.yml`. يستخدم فقط أسرار Supabase الموجودة إن كانت معرفة، ويتوقف دون اتصال إذا لم تكن الأسرار موجودة.
