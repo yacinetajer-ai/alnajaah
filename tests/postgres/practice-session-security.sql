@@ -331,14 +331,14 @@ begin
 end $$;
 reset role;
 
--- Teacher reads remain limited to authored questions in the teacher's institution.
+-- Teacher reads preserve the former published global/institution scope plus their own institution drafts.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
 do $teacher1$
 declare n integer;
 begin
   select count(*) into n from public.practice_questions;
-  if n<>1 then raise exception 'FAIL_teacher_scope_not_preserved'; end if;
+  if n<>6 then raise exception 'FAIL_teacher_published_scope_not_preserved'; end if;
 end $teacher1$;
 reset role;
 
@@ -348,7 +348,7 @@ do $teacher2$
 declare n integer;
 begin
   select count(*) into n from public.practice_questions;
-  if n<>1 then raise exception 'FAIL_second_teacher_scope_not_preserved'; end if;
+  if n<>6 then raise exception 'FAIL_second_teacher_published_scope_not_preserved'; end if;
 end $teacher2$;
 reset role;
 
