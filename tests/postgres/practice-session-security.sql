@@ -256,7 +256,7 @@ do $$
 declare n integer;
 begin
   select count(*) into n from public.practice_questions;
-  if n<>5 then raise exception 'FAIL_super_admin_cannot_review_question_bank'; end if;
+  if n<>6 then raise exception 'FAIL_super_admin_cannot_review_question_bank'; end if;
 end $$;
 reset role;
 
