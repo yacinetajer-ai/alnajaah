@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { normalizeProviderStream, streamResponse } from "./streaming.js";
-import { classifyTask, prioritizeProviders } from "./routing.js";
+import { classifyTask, prioritizeProviders, parseQuestionBatch, classifyProviderFailure } from "./routing.js";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -33,8 +33,10 @@ async function providerSecret(id: string | null) {
   if (error || !data) throw new Error("تعذر قراءة بيانات اعتماد المزود من Vault.");
   return String(data);
 }
-async function callProvider(p: any, key: string, messages: any[], maxTokens = 800, test = false, requestSignal?: AbortSignal, streamMode = false) {
-  const prompt = test ? [{ role: "user", content: "Reply with exactly: OK" }] : messages;
+async function callProvider(p: any, key: string, messages: any[], maxTokens = 800, test: boolean | "json" = false, requestSignal?: AbortSignal, streamMode = false) {
+  const prompt = test === "json"
+    ? [{ role: "user", content: 'Return exactly this JSON object and nothing else: {"alnajaah_test":"ok","count":1}' }]
+    : test ? [{ role: "user", content: "Reply with exactly: OK" }] : messages;
   const base = p.base_url || defaults[p.provider_type];
   let url = "", headers: Record<string,string> = { "Content-Type": "application/json" }, body: any = {};
   if (p.provider_type === "openai_compatible" || p.provider_type === "nvidia") {
@@ -81,8 +83,14 @@ async function callProvider(p: any, key: string, messages: any[], maxTokens = 80
   else if (p.provider_type === "google_gemini") content = data.candidates?.[0]?.content?.parts?.map((x:any)=>x.text || "").join("") || data.promptFeedback?.blockReason || "";
   else content = data.result?.response || data.result?.output_text || data.response || data.output_text || "";
   if (typeof content!=="string") content=String(content??"");
-  if (!content.trim() && !test) throw new Error("أعاد المزود استجابة بلا نص قابل للعرض (قد تكون الاستجابة محجوبة أو بصيغة غير مدعومة).");
-  return { content: test ? "OK" : content, usage: data.usage || data.usageMetadata || null };
+  if (!content.trim()) throw new Error("أعاد المزود استجابة بلا نص قابل للعرض (قد تكون الاستجابة محجوبة أو بصيغة غير مدعومة).");
+  if (test === true && !/^OK[.!]?$/i.test(content.trim())) throw new Error("test_response_mismatch: لم يلتزم النموذج بطلب الاختبار النصي.");
+  if (test === "json") {
+    let parsed;
+    try { parsed = JSON.parse(content.trim()); } catch { throw new Error("invalid_structured_output: تعذر تحليل JSON."); }
+    if (parsed?.alnajaah_test !== "ok" || parsed?.count !== 1) throw new Error("invalid_structured_output: لم يطابق النموذج بنية JSON المطلوبة.");
+  }
+  return { content, usage: data.usage || data.usageMetadata || null };
 }
 
 async function authenticate(req: Request) {
@@ -183,15 +191,21 @@ Deno.serve(async (req: Request) => {
     if (op === "test") {
       const {data:p,error}=await admin.from("ai_provider_configs").select("*").eq("id",input.id).single();
       if(error||!p)throw new Error("النموذج غير موجود.");
+      const testedAt=new Date().toISOString();
+      const startedAt=performance.now();
       try {
         const key=await providerSecret(p.secret_id);
         await callProvider(p,key,[],32,true);
-        if(!input.stream)await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:null,last_tested_at:new Date().toISOString()}).eq("id",p.id);
-        return json({ok:true,message:"نجح الاتصال بالنموذج."},200,headers);
+        await callProvider(p,key,[],48,"json");
+        const latencyMs=Math.round(performance.now()-startedAt);
+        const saved=await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:null,last_tested_at:testedAt}).eq("id",p.id);
+        if(saved.error)throw saved.error;
+        return json({ok:true,message:"نجح اختبار الاتصال والاستجابة المنظمة JSON.",latency_ms:latencyMs,capabilities:{chat:true,structured_json:true},tested_at:testedAt},200,headers);
       } catch(err) {
         const message=String((err as Error).message||"فشل الاختبار").slice(0,220);
-        await admin.from("ai_provider_configs").update({last_status:"failed",last_error:message,last_tested_at:new Date().toISOString()}).eq("id",p.id);
-        return json({ok:false,error:message},400,headers);
+        const failureCode=classifyProviderFailure(message);
+        await admin.from("ai_provider_configs").update({last_status:failureCode==="quota_exhausted"?"quota_exhausted":"failed",last_error:failureCode+": "+message,last_tested_at:testedAt}).eq("id",p.id);
+        return json({ok:false,error:message,failure_code:failureCode,latency_ms:Math.round(performance.now()-startedAt),tested_at:testedAt},400,headers);
       }
     }
     if (op === "chat") {
@@ -224,8 +238,9 @@ Deno.serve(async (req: Request) => {
         }
       }
       const {data:providers,error}=await admin.from("ai_provider_configs").select("*").eq("is_enabled",true).order("priority").order("created_at");
-      const orderedProviders=prioritizeProviders(providers||[],taskType);
       if(error)throw error;
+      const eligibleProviders=(providers||[]).filter((provider:any)=>provider.last_status==="healthy");
+      const orderedProviders=prioritizeProviders(eligibleProviders,taskType);
       for(const p of orderedProviders){
         try{
           const key=await providerSecret(p.secret_id);
@@ -235,6 +250,15 @@ Deno.serve(async (req: Request) => {
           const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false,req.signal,!!input.stream);
           const consumed=await admin.rpc("ai_consume_provider_quota",{p_provider_id:p.id});
           if(consumed.error||consumed.data!==true){if(input.stream)await result.stream.cancel("quota exhausted");failures.push(p.name+": بلغت الحصة حدها أثناء الطلب.");continue;}
+          if(questionGeneration){
+            try { parseQuestionBatch(result.content,Number(input.question_count)); }
+            catch(validationError){
+              const detail=String((validationError as Error).message||"invalid_structured_output");
+              await admin.from("ai_provider_configs").update({last_status:"failed",last_error:detail,last_tested_at:new Date().toISOString()}).eq("id",p.id);
+              failures.push(p.name+": "+detail);
+              continue;
+            }
+          }
           await admin.from("platform_usage_events").insert({user_id:user.id,event_type:"ai_question",metadata:{provider:p.name,model:p.model_id,task_type:taskType,usage:result.usage||null}});
           if(!input.stream)await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:null,last_tested_at:new Date().toISOString()}).eq("id",p.id);
           if(input.stream)return streamResponse(result.stream,headers,p.model_id,p.name,failures.length>0,false);
@@ -242,9 +266,9 @@ Deno.serve(async (req: Request) => {
         }catch(err){
           if(req.signal.aborted)throw err;
           const message=String((err as Error).message||"فشل الاتصال").slice(0,180);
-          failures.push(p.name+": "+message);
-          await admin.from("ai_provider_configs").update({last_status:"failed",last_error:message}).eq("id",p.id);
-          if(/HTTP 401|HTTP 403/.test(message))return json({error:"رفض المزود بيانات المصادقة لهذا النموذج؛ أوقف النظام الانتقال إلى نماذج أخرى حتى لا يخفي خطأ المفتاح.",fallback_errors:failures},502,headers);
+          const failureCode=classifyProviderFailure(message);
+          failures.push(p.name+" ["+failureCode+"]: "+message);
+          await admin.from("ai_provider_configs").update({last_status:failureCode==="quota_exhausted"?"quota_exhausted":"failed",last_error:failureCode+": "+message,last_tested_at:new Date().toISOString()}).eq("id",p.id);
           if(/HTTP 429|HTTP 5\d\d/.test(message))await new Promise(resolve=>setTimeout(resolve,Math.min(500*Math.pow(2,Math.min(failures.length-1,2)),2000)));
         }
       }
