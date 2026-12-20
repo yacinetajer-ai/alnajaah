@@ -282,32 +282,32 @@ reset role;
 -- Teacher reads remain limited to authored questions in the teacher's institution.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
-do $
+do $teacher1$
 declare n integer;
 begin
   select count(*) into n from public.practice_questions;
   if n<>1 then raise exception 'FAIL_teacher_scope_not_preserved'; end if;
-end $;
+end $teacher1$;
 reset role;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',false);
-do $
+do $teacher2$
 declare n integer;
 begin
   select count(*) into n from public.practice_questions;
   if n<>1 then raise exception 'FAIL_second_teacher_scope_not_preserved'; end if;
-end $;
+end $teacher2$;
 reset role;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',false);
-do $
+do $institution_admin$
 declare n integer;
 begin
   select count(*) into n from public.practice_questions;
   if n<>2 then raise exception 'FAIL_institution_admin_scope_not_preserved'; end if;
-end $;
+end $institution_admin$;
 reset role;
 
 select 'practice session PostgreSQL security tests passed' as result;
