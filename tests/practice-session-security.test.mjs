@@ -9,6 +9,7 @@ const learningPaths = await readFile(new URL('../src/learning-paths.js', import.
 const workflow = await readFile(new URL('../.github/workflows/validate.yml', import.meta.url), 'utf8');
 
 test('students cannot enumerate the question bank and legacy arbitrary-question RPCs are revoked', () => {
+  assert.match(migration, /drop policy if exists practice_questions_read_published/);
   assert.match(migration, /drop policy if exists practice_questions_select_scope/);
   assert.match(migration, /create policy practice_questions_select_scope on public\.practice_questions[\s\S]+?for select to authenticated using/);
   assert.match(migration, /revoke select on public\.practice_questions from public,anon/);
