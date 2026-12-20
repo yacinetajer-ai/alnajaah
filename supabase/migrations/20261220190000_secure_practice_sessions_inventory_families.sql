@@ -222,6 +222,12 @@ create index if not exists practice_session_answers_question_idx
 create index if not exists practice_sessions_student_active_idx
   on public.practice_sessions(student_id,created_at desc)
   where status='active';
+create unique index if not exists practice_sessions_student_active_scope_uidx
+  on public.practice_sessions(
+    student_id,
+    coalesce(lesson_id,'00000000-0000-0000-0000-000000000000'::uuid),
+    coalesce(subject_id,'00000000-0000-0000-0000-000000000000'::uuid)
+  ) where status='active';
 create index if not exists practice_session_questions_question_idx
   on public.practice_session_questions(question_id);
 create index if not exists practice_session_questions_family_idx
@@ -364,12 +370,16 @@ begin
     select 1 from public.subjects s where s.id=p_subject_id and s.is_active=true
   ) then raise exception 'active_subject_required'; end if;
 
-  perform pg_advisory_xact_lock(hashtextextended(v_uid::text||':practice-session',0));
+  perform pg_advisory_xact_lock(hashtextextended(
+    v_uid::text||':practice-session:'||coalesce('lesson:'||p_lesson_id::text,'subject:'||p_subject_id::text,'general'),0
+  ));
   update public.practice_sessions set status='expired'
   where student_id=v_uid and status='active' and expires_at<=now();
 
   select * into v_existing from public.practice_sessions s
   where s.student_id=v_uid and s.status='active' and s.expires_at>now()
+    and s.lesson_id is not distinct from p_lesson_id
+    and s.subject_id is not distinct from p_subject_id
   order by s.created_at desc limit 1 for update;
   if found then
     if v_existing.subject_id is distinct from p_subject_id
