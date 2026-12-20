@@ -62,7 +62,7 @@ create or replace function public.test_concurrent_save(
 )
 returns text
 language plpgsql
-as $
+as $fn$
 begin
   perform set_config('request.jwt.claim.sub',p_uid::text,false);
   perform public.save_practice_session_answer(p_session_id,p_question_id,p_response,0);
@@ -70,12 +70,12 @@ begin
 exception
   when sqlstate '40001' then return 'conflict';
 end;
-$;
+$fn$;
 
 create or replace function public.test_failed_start(p_uid uuid,p_lesson_id uuid)
 returns text
 language plpgsql
-as $
+as $fn$
 begin
   perform set_config('request.jwt.claim.sub',p_uid::text,false);
   perform public.start_learning_stage_session(p_lesson_id,1);
@@ -83,7 +83,7 @@ begin
 exception when others then
   return sqlerrm;
 end;
-$;
+$fn$;
 
 do $test$
 declare
