@@ -280,14 +280,56 @@ begin
   if public.enqueue_due_practice_inventory_jobs(20)<>0 then raise exception 'FAIL_duplicate_inventory_job_enqueued'; end if;
   select count(*),(array_agg(id))[1] into v_claimed,v_job_id from public.claim_practice_inventory_jobs(20);
   if v_claimed<>1 or v_job_id is null then raise exception 'FAIL_inventory_job_not_claimed'; end if;
+  insert into public.practice_questions(
+    id,subject_id,lesson_id,skill_code,skill_label,difficulty,question_type,prompt,options,source_label,status,created_by
+  )
+  select ('50000000-0000-0000-0000-'||lpad(n::text,12,'0'))::uuid,
+    '10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',
+    'inventory_test','اختبار المخزون',2,'multiple_choice',
+    'ما النتيجة العددية في المسألة ذات الرمز الفريد '||n||' عند تطبيق القاعدة '||(n*17)||' على المعطيات '||(n*31)||'؟',
+    '[{"label":"الخيار أ","value":"A"},{"label":"الخيار ب","value":"B"}]'::jsonb,
+    'اختبار مخزون PostgreSQL','published','00000000-0000-0000-0000-000000000003'
+  from generate_series(1,40) n;
+  insert into public.practice_answer_keys(question_id,correct_answer,explanation)
+  select id,'"A"'::jsonb,'اختبار قبول مخزون' from public.practice_questions
+  where id between '50000000-0000-0000-0000-000000000001'::uuid and '50000000-0000-0000-0000-000000000040'::uuid;
   if public.complete_practice_inventory_job(v_job_id,40,'simulated partial batch')<>'queued' then
     raise exception 'FAIL_inventory_partial_batch_not_requeued';
+  end if;
+  if (select accepted_count from public.practice_inventory_jobs where id=v_job_id)<>40 then
+    raise exception 'FAIL_inventory_accepted_count_not_verified';
   end if;
   update public.practice_inventory_jobs set next_run_at=now()-interval '1 minute' where id=v_job_id;
   select count(*) into v_claimed from public.claim_practice_inventory_jobs(20);
   if v_claimed<>1 then raise exception 'FAIL_inventory_job_not_resumed'; end if;
+  insert into public.practice_questions(
+    id,subject_id,lesson_id,skill_code,skill_label,difficulty,question_type,prompt,options,source_label,status,created_by
+  )
+  select ('50000000-0000-0000-0000-'||lpad(n::text,12,'0'))::uuid,
+    '10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',
+    'inventory_test','اختبار المخزون',2,'multiple_choice',
+    'ما النتيجة العددية في المسألة ذات الرمز الفريد '||n||' عند تطبيق القاعدة '||(n*17)||' على المعطيات '||(n*31)||'؟',
+    '[{"label":"الخيار أ","value":"A"},{"label":"الخيار ب","value":"B"}]'::jsonb,
+    'اختبار مخزون PostgreSQL','published','00000000-0000-0000-0000-000000000003'
+  from generate_series(41,100) n;
+  insert into public.practice_answer_keys(question_id,correct_answer,explanation)
+  select id,'"A"'::jsonb,'اختبار قبول مخزون' from public.practice_questions
+  where id between '50000000-0000-0000-0000-000000000041'::uuid and '50000000-0000-0000-0000-000000000100'::uuid;
   if public.complete_practice_inventory_job(v_job_id,100,null)<>'completed' then
     raise exception 'FAIL_inventory_job_not_completed';
+  end if;
+  -- A caller cannot claim 100 accepted questions when no new published rows exist.
+  insert into public.practice_inventory_jobs(lesson_id,subject_id,requested_count,starting_published_count,status)
+  values('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',100,
+    (select count(*) from public.practice_questions where lesson_id='20000000-0000-0000-0000-000000000001' and status='published'),'queued')
+  returning id into v_job_id;
+  select count(*) into v_claimed from public.claim_practice_inventory_jobs(20);
+  if v_claimed<>1 then raise exception 'FAIL_unverified_inventory_job_not_claimed'; end if;
+  if public.complete_practice_inventory_job(v_job_id,100,null)<>'queued' then
+    raise exception 'FAIL_unverified_inventory_acceptance_marked_complete';
+  end if;
+  if (select accepted_count from public.practice_inventory_jobs where id=v_job_id)<>0 then
+    raise exception 'FAIL_unverified_inventory_count_was_trusted';
   end if;
   v_dashboard:=public.get_practice_inventory_dashboard();
   if jsonb_array_length(v_dashboard)<>1 then raise exception 'FAIL_inventory_dashboard_missing_lesson'; end if;

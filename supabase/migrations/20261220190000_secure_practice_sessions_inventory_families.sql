@@ -803,6 +803,7 @@ create table if not exists public.practice_inventory_jobs (
   subject_id uuid not null references public.subjects(id) on delete restrict,
   status text not null default 'queued' check (status in ('queued','claimed','running','completed','failed','cancelled')),
   requested_count integer not null default 100 check (requested_count between 1 and 1000),
+  starting_published_count integer not null default 0 check (starting_published_count>=0),
   accepted_count integer not null default 0 check (accepted_count between 0 and requested_count),
   attempt_count integer not null default 0 check (attempt_count between 0 and 5),
   next_run_at timestamptz not null default now(),
@@ -837,6 +838,7 @@ declare
   r record;
   v_added integer:=0;
   v_available integer;
+  v_published integer;
 begin
   if p_limit is null or p_limit<1 or p_limit>100 then raise exception 'invalid_inventory_batch_limit'; end if;
   insert into public.practice_lesson_inventory(lesson_id,subject_id)
@@ -859,12 +861,15 @@ begin
         join public.practice_sessions s on s.id=sq.session_id
         where sq.question_id=q.id and s.status='active' and s.expires_at>now()
       );
+    select count(*)::integer into v_published
+    from public.practice_questions q
+    where q.lesson_id=r.lesson_id and q.status='published';
     if v_available<=r.low_watermark and not exists(
       select 1 from public.practice_inventory_jobs j
       where j.lesson_id=r.lesson_id and j.status in ('queued','claimed','running')
     ) then
-      insert into public.practice_inventory_jobs(lesson_id,subject_id,requested_count)
-      values(r.lesson_id,r.subject_id,r.refill_batch)
+      insert into public.practice_inventory_jobs(lesson_id,subject_id,requested_count,starting_published_count)
+      values(r.lesson_id,r.subject_id,r.refill_batch,v_published)
       on conflict do nothing;
       if found then v_added:=v_added+1; end if;
     end if;
@@ -1013,6 +1018,8 @@ declare
   v_job public.practice_inventory_jobs%rowtype;
   v_status text;
   v_delay integer;
+  v_published_now integer;
+  v_verified_accepted integer;
 begin
   select * into v_job from public.practice_inventory_jobs where id=p_job_id for update;
   if not found then raise exception 'inventory_job_not_found'; end if;
@@ -1020,7 +1027,14 @@ begin
   if p_accepted_count is null or p_accepted_count<0 or p_accepted_count>v_job.requested_count then
     raise exception 'invalid_accepted_question_count';
   end if;
-  if p_accepted_count>=v_job.requested_count then
+  select count(*)::integer into v_published_now
+  from public.practice_questions q
+  where q.lesson_id=v_job.lesson_id and q.status='published';
+  v_verified_accepted:=least(
+    greatest(0,v_published_now-v_job.starting_published_count),
+    p_accepted_count
+  );
+  if v_verified_accepted>=v_job.requested_count then
     v_status:='completed';
   elsif v_job.attempt_count>=5 then
     v_status:='failed';
@@ -1029,7 +1043,7 @@ begin
   end if;
   v_delay:=least(360,15*(2::integer ^ greatest(v_job.attempt_count-1,0)));
   update public.practice_inventory_jobs
-  set accepted_count=greatest(accepted_count,p_accepted_count),
+  set accepted_count=greatest(accepted_count,v_verified_accepted),
       status=v_status,
       next_run_at=case when v_status='queued' then now()+make_interval(mins=>v_delay) else next_run_at end,
       lease_expires_at=null,
