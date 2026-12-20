@@ -56,7 +56,8 @@ test('question generation only selects providers that passed the structured-ques
   assert.match(gateway, /ثبتت مجانيته وحصته المتبقية/);
   assert.match(gateway, /qualification_status==="qualified_free"/);
   assert.match(gateway, /ai_reserve_free_question_generation_quota/);
-  assert.ok(gateway.indexOf("ai_reserve_free_question_generation_quota") < gateway.indexOf("providerSecret(p.secret_id)"));
+  const workerLoop = gateway.slice(gateway.indexOf("for(const p of orderedProviders)"));
+  assert.ok(workerLoop.indexOf("ai_reserve_free_question_generation_quota") < workerLoop.indexOf("providerSecret(p.secret_id)"));
 });
 
 test('gateway classifies and falls back after authentication failures rather than terminating the chain', async () => {
