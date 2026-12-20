@@ -52,9 +52,10 @@ test('practice workspace is routable and invokes server-side grading and review 
   assert.ok(html.includes('data-page-link="/practice"'));
   assert.ok(main.includes('initPracticeLab('));
   assert.ok(main.includes("'/practice':{selector:'#practice'"));
-  assert.ok(moduleSource.includes("db.rpc('submit_practice_attempt'"));
+  assert.ok(moduleSource.includes("db.rpc('submit_practice_session'"));
   assert.ok(moduleSource.includes("db.rpc('review_practice_card'"));
   assert.ok(moduleSource.includes("db.rpc('complete_study_plan_item'"));
+  assert.ok(!moduleSource.includes(".from('practice_questions')"));
 });
 
 
