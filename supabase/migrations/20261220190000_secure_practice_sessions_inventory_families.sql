@@ -855,6 +855,7 @@ begin
     perform pg_advisory_xact_lock(hashtextextended(r.lesson_id::text||':practice-inventory',0));
     select count(*)::integer into v_available
     from public.practice_questions q
+    join public.practice_answer_keys k on k.question_id=q.id
     where q.lesson_id=r.lesson_id and q.status='published'
       and not exists(
         select 1 from public.practice_session_questions sq
@@ -863,6 +864,7 @@ begin
       );
     select count(*)::integer into v_published
     from public.practice_questions q
+    join public.practice_answer_keys k on k.question_id=q.id
     where q.lesson_id=r.lesson_id and q.status='published';
     if v_available<=r.low_watermark and not exists(
       select 1 from public.practice_inventory_jobs j
@@ -1029,6 +1031,7 @@ begin
   end if;
   select count(*)::integer into v_published_now
   from public.practice_questions q
+  join public.practice_answer_keys k on k.question_id=q.id
   where q.lesson_id=v_job.lesson_id and q.status='published';
   v_verified_accepted:=least(
     greatest(0,v_published_now-v_job.starting_published_count),
@@ -1082,12 +1085,12 @@ begin
   join public.subjects s on s.id=i.subject_id
   left join lateral (
     select
-      count(*) filter(where q.status='published' and not exists(
+      count(*) filter(where q.status='published' and answer_key.question_id is not null and not exists(
         select 1 from public.practice_session_questions sq
         join public.practice_sessions s on s.id=sq.session_id
         where sq.question_id=q.id and s.status='active' and s.expires_at>now()
       ))::integer as available,
-      count(*) filter(where q.status='published' and exists(
+      count(*) filter(where q.status='published' and answer_key.question_id is not null and exists(
         select 1 from public.practice_session_questions sq
         join public.practice_sessions s on s.id=sq.session_id
         where sq.question_id=q.id and s.status='active' and s.expires_at>now()
@@ -1096,14 +1099,16 @@ begin
         select 1 from public.student_question_exposures e
         where e.question_id=q.id and e.exposure_count>0
       ))::integer as used,
-      count(distinct q.family_id) filter(where q.status='published')::integer as family_count,
+      count(distinct q.family_id) filter(where q.status='published' and answer_key.question_id is not null)::integer as family_count,
       count(*) filter(where q.status='published' and exists(
         select 1 from public.practice_questions sibling
         where sibling.family_id=q.family_id and sibling.id<>q.id and sibling.status='published'
       ))::integer as variant_count,
       count(*) filter(where q.status in ('draft','review'))::integer as pending_review,
       count(*) filter(where q.status='rejected')::integer as rejected
-    from public.practice_questions q where q.lesson_id=i.lesson_id
+    from public.practice_questions q
+    left join public.practice_answer_keys answer_key on answer_key.question_id=q.id
+    where q.lesson_id=i.lesson_id
   ) counts on true
   left join lateral (
     select jsonb_agg(jsonb_build_object('id',j.id,'status',j.status,'requested_count',j.requested_count,
