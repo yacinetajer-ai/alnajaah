@@ -820,6 +820,7 @@ begin
   end if;
   select coalesce(jsonb_agg(jsonb_build_object(
     'lesson_id',i.lesson_id,'subject_id',i.subject_id,
+    'lesson_title',l.title,'subject_name',s.name,
     'low_watermark',i.low_watermark,'refill_batch',i.refill_batch,
     'max_session_questions',i.max_session_questions,
     'available',counts.available,'reserved',counts.reserved,'used',counts.used,
@@ -828,6 +829,8 @@ begin
   ) order by i.subject_id,i.lesson_id),'[]'::jsonb)
   into v_result
   from public.practice_lesson_inventory i
+  join public.lessons l on l.id=i.lesson_id
+  join public.subjects s on s.id=i.subject_id
   left join lateral (
     select
       count(*) filter(where q.status='published' and not exists(
@@ -858,6 +861,44 @@ begin
 end;
 $$;
 
+
+create or replace function public.admin_update_practice_lesson_inventory_policy(
+  p_lesson_id uuid,
+  p_low_watermark integer,
+  p_refill_batch integer,
+  p_max_session_questions integer
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $fn$
+declare v_subject_id uuid;
+begin
+  if not exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.is_active=true and p.role='super_admin') then
+    raise exception 'super_admin_required' using errcode='42501';
+  end if;
+  if p_low_watermark not between 1 and 5000
+    or p_refill_batch not between 1 and 1000
+    or p_max_session_questions not between 1 and 20 then
+    raise exception 'invalid_inventory_policy';
+  end if;
+  select subject_id into v_subject_id from public.lessons
+  where id=p_lesson_id and is_published=true;
+  if not found then raise exception 'published_lesson_required'; end if;
+  insert into public.practice_lesson_inventory(
+    lesson_id,subject_id,low_watermark,refill_batch,max_session_questions,updated_at
+  ) values(p_lesson_id,v_subject_id,p_low_watermark,p_refill_batch,p_max_session_questions,now())
+  on conflict(lesson_id) do update set
+    subject_id=excluded.subject_id,low_watermark=excluded.low_watermark,
+    refill_batch=excluded.refill_batch,max_session_questions=excluded.max_session_questions,
+    updated_at=now();
+  return true;
+end;
+$fn$;
+
+revoke all on function public.admin_update_practice_lesson_inventory_policy(uuid,integer,integer,integer) from public,anon;
+grant execute on function public.admin_update_practice_lesson_inventory_policy(uuid,integer,integer,integer) to authenticated;
 revoke all on function public.admin_create_question_variant(uuid,jsonb) from public,anon;
 grant execute on function public.admin_create_question_variant(uuid,jsonb) to authenticated;
 revoke all on function public.practice_prompt_similarity(text,text) from public,anon,authenticated;
