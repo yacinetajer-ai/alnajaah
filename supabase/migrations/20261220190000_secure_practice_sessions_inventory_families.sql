@@ -98,7 +98,18 @@ begin
        or v_family.skill_code is distinct from new.skill_code
        or v_family.difficulty is distinct from new.difficulty
        or v_family.question_type is distinct from new.question_type then
-      raise exception 'question_variant_learning_objective_mismatch';
+      if tg_op='UPDATE' and new.family_id=old.family_id then
+        -- Editing the learning objective creates a new independent family;
+        -- it must not silently mutate the meaning of sibling variants.
+        insert into public.practice_question_families(
+          subject_id,lesson_id,skill_code,learning_objective,cognitive_level,difficulty,question_type
+        ) values (
+          new.subject_id,new.lesson_id,new.skill_code,coalesce(new.learning_objective,''),
+          coalesce(new.cognitive_level,'understand'),new.difficulty,new.question_type
+        ) returning id into new.family_id;
+      else
+        raise exception 'question_variant_learning_objective_mismatch';
+      end if;
     end if;
   end if;
 
@@ -291,7 +302,8 @@ begin
     if v_existing.subject_id is distinct from p_subject_id
       or v_existing.lesson_id is distinct from p_lesson_id
       or v_existing.mode is distinct from p_mode
-      or v_existing.difficulty is distinct from p_difficulty then
+      or v_existing.difficulty is distinct from p_difficulty
+      or v_existing.question_count is distinct from p_question_count then
       raise exception 'active_practice_session_exists' using errcode='55000';
     end if;
     return public.practice_session_payload(v_existing.id);
@@ -555,7 +567,6 @@ begin
     select count(*)::integer into v_available
     from public.practice_questions q
     where q.lesson_id=r.lesson_id and q.status='published'
-      and (q.institution_id is null)
       and not exists(
         select 1 from public.practice_session_questions sq
         join public.practice_sessions s on s.id=sq.session_id
@@ -576,6 +587,84 @@ begin
   return v_added;
 end;
 $$;
+
+
+-- Create a genuinely related alternative wording under the same family.
+-- It is always a draft and must pass the existing human review workflow.
+create or replace function public.admin_create_question_variant(
+  p_original_question_id uuid,
+  p_payload jsonb
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $
+declare
+  v_uid uuid:=(select auth.uid());
+  v_original public.practice_questions%rowtype;
+  v_family public.practice_question_families%rowtype;
+  v_type text;
+  v_prompt text;
+  v_options jsonb;
+  v_answer jsonb;
+  v_id uuid;
+begin
+  if not exists(select 1 from public.profiles p where p.id=v_uid and p.is_active=true and p.role='super_admin') then
+    raise exception 'super_admin_required' using errcode='42501';
+  end if;
+  select * into v_original from public.practice_questions
+  where id=p_original_question_id and status='published';
+  if not found then raise exception 'published_original_question_required'; end if;
+  select * into v_family from public.practice_question_families where id=v_original.family_id;
+  if not found then raise exception 'question_family_not_found'; end if;
+
+  v_type:=coalesce(p_payload->>'question_type',v_original.question_type);
+  v_prompt:=btrim(coalesce(p_payload->>'prompt',''));
+  v_options:=coalesce(p_payload->'options','[]'::jsonb);
+  v_answer:=p_payload->'correct_answer';
+  if v_type is distinct from v_original.question_type
+    or coalesce(p_payload->>'skill_code',v_original.skill_code) is distinct from v_original.skill_code
+    or coalesce((p_payload->>'difficulty')::integer,v_original.difficulty::integer) is distinct from v_original.difficulty::integer
+    or nullif(p_payload->>'lesson_id','')::uuid is distinct from v_original.lesson_id
+    or nullif(p_payload->>'subject_id','')::uuid is distinct from v_original.subject_id then
+    raise exception 'question_variant_learning_objective_mismatch';
+  end if;
+  if length(v_prompt)<12 or length(v_prompt)>6000 then raise exception 'invalid_variant_prompt'; end if;
+  if public.practice_question_fingerprint(v_prompt)=v_original.prompt_fingerprint then
+    raise exception 'question_variant_is_identical_to_original';
+  end if;
+  if v_type='multiple_choice' then
+    if jsonb_typeof(v_options) is distinct from 'array' or jsonb_array_length(v_options)<2 or jsonb_array_length(v_options)>6
+      or not exists(select 1 from jsonb_array_elements(v_options) o where o->'value'=v_answer) then
+      raise exception 'invalid_variant_options_or_answer';
+    end if;
+  elsif v_type='true_false' then
+    v_options:='[]'::jsonb;
+    if v_answer is null or v_answer not in ('true'::jsonb,'false'::jsonb) then raise exception 'invalid_true_false_answer'; end if;
+  else
+    v_options:='[]'::jsonb;
+    if jsonb_typeof(v_answer) is distinct from 'string' or length(btrim(v_answer #>> '{}'))<2 then
+      raise exception 'invalid_written_answer';
+    end if;
+  end if;
+
+  insert into public.practice_questions(
+    subject_id,lesson_id,institution_id,skill_code,skill_label,difficulty,question_type,
+    prompt,options,source_label,status,created_by,family_id,learning_objective,cognitive_level
+  ) values (
+    v_original.subject_id,v_original.lesson_id,v_original.institution_id,v_original.skill_code,
+    v_original.skill_label,v_original.difficulty,v_original.question_type,v_prompt,v_options,
+    nullif(btrim(p_payload->>'source_label'),''),
+    'draft',v_uid,v_original.family_id,
+    v_family.learning_objective,v_family.cognitive_level
+  ) returning id into v_id;
+
+  insert into public.practice_answer_keys(question_id,correct_answer,explanation,grading_rubric)
+  values(v_id,v_answer,coalesce(p_payload->>'explanation',''),coalesce(p_payload->'grading_rubric','{}'::jsonb));
+  return v_id;
+end;
+$;
 
 create or replace function public.get_practice_inventory_dashboard()
 returns jsonb
@@ -624,6 +713,8 @@ begin
 end;
 $$;
 
+revoke all on function public.admin_create_question_variant(uuid,jsonb) from public,anon;
+grant execute on function public.admin_create_question_variant(uuid,jsonb) to authenticated;
 revoke all on function public.practice_question_fingerprint(text) from public,anon,authenticated;
 revoke all on function public.assign_practice_question_family() from public,anon,authenticated;
 revoke all on function public.practice_session_payload(uuid) from public,anon,authenticated;
