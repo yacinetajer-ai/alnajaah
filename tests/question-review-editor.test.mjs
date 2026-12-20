@@ -10,11 +10,11 @@ test('question answer keys are returned for editing only by a super-admin throug
   const practice = await read('src/practice-lab.js');
   assert.match(migration, /admin_get_practice_question_for_review/);
   assert.match(migration, /p\.role='super_admin'/);
-  assert.match(migration, /q\.status in \\('draft','review'\\)/);
+  assert.match(migration, /q\.status in \('draft','review'\)/);
   assert.match(migration, /'correct_answer',k\.correct_answer/);
-  assert.match(migration, /revoke all on function public\.admin_get_practice_question_for_review\\(uuid\\) from public,anon/);
-  assert.match(practice, /db\.rpc\\('admin_get_practice_question_for_review'/);
-  assert.doesNotMatch(practice, /from\\('practice_answer_keys'\\)/);
+  assert.match(migration, /revoke all on function public\.admin_get_practice_question_for_review\(uuid\) from public,anon/);
+  assert.match(practice, /db\.rpc\('admin_get_practice_question_for_review'/);
+  assert.doesNotMatch(practice, /from\('practice_answer_keys'\)/);
 });
 
 test('question edits validate source, active subject, published lesson, type and correct answer, and cannot edit published questions', async () => {
@@ -24,7 +24,7 @@ test('question edits validate source, active subject, published lesson, type and
     migration.indexOf('create or replace function public.admin_review_practice_questions')
   );
   assert.match(editor, /p\.role='super_admin'/);
-  assert.match(editor, /status in \\('draft','review'\\)/);
+  assert.match(editor, /status in \('draft','review'\)/);
   assert.match(editor, /l\.is_published=true/);
   assert.match(editor, /multiple_choice_requires_2_to_6_options/);
   assert.match(editor, /answer_must_match_one_option/);
@@ -39,9 +39,9 @@ test('batch question review checks ownership role, unique IDs, reviewable status
   const migration = await read('supabase/migrations/20261219221000_practice_question_review_editor.sql');
   const bulk = migration.slice(migration.indexOf('create or replace function public.admin_review_practice_questions'));
   assert.match(bulk, /p\.role='super_admin'/);
-  assert.match(bulk, /cardinality\\(p_question_ids\\)>50/);
-  assert.match(bulk, /count\\(distinct x\\)/);
-  assert.match(bulk, /status in \\('draft','review'\\)/);
+  assert.match(bulk, /cardinality\(p_question_ids\)>50/);
+  assert.match(bulk, /count\(distinct x\)/);
+  assert.match(bulk, /status in \('draft','review'\)/);
   assert.match(bulk, /all_questions_require_valid_source_and_answer_key/);
   assert.match(bulk, /status=case when p_approve then 'published' else 'rejected' end/);
   assert.match(bulk, /practice_questions_bulk_published/);
