@@ -216,7 +216,7 @@ begin
   end if;
 
   -- The learning-stage compatibility RPC must obey the linked session expiry too.
-  update public.practice_sessions set expires_at=now()-interval '1 minute'
+  update public.practice_sessions set created_at=now()-interval '2 hours',expires_at=now()-interval '1 minute'
   where id=(v_learning->>'session_id')::uuid;
   begin
     perform public.save_learning_stage_answer(v_attempt,v_question_ids[1],'"A"'::jsonb,0);
