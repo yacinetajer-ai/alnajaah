@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { parseQuestionBatch, validateQuestionBatch, classifyProviderFailure, prioritizeProviders } from '../supabase/functions/ai-gateway/routing.js';
+import { parseQuestionBatch, validateQuestionBatch, classifyProviderFailure, prioritizeProviders, simulateProviderFallback } from '../supabase/functions/ai-gateway/routing.js';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
@@ -70,4 +70,57 @@ test('model prioritization preserves priority order within equivalent capability
     { name: 'DeepSeek coder', model_id: 'deepseek-coder', priority: 20 }
   ];
   assert.deepEqual(prioritizeProviders(providers, 'coding').map(provider => provider.name), ['Qwen coder', 'DeepSeek coder', 'Other']);
+});
+
+
+test('offline fallback simulation skips quota/auth/provider failures and selects the first successful alternative', () => {
+  const providers = [
+    { id: 'primary', name: 'Primary', model_id: 'gpt-main', priority: 1, last_status: 'healthy' },
+    { id: 'backup-a', name: 'Backup A', model_id: 'qwen-backup', priority: 2, last_status: 'healthy' },
+    { id: 'backup-b', name: 'Backup B', model_id: 'deepseek-backup', priority: 3, last_status: 'healthy' },
+    { id: 'disabled', name: 'Disabled', model_id: 'disabled-model', priority: 0, is_enabled: false, last_status: 'healthy' }
+  ];
+  const result = simulateProviderFallback(providers, 'general', {
+    primary: { status: 'quota_exhausted', latencyMs: 120 },
+    'backup-a': { status: 'permission_denied', latencyMs: 80 },
+    'backup-b': { status: 'success', latencyMs: 240 }
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.selectedProvider, 'Backup B');
+  assert.equal(result.fallbackUsed, true);
+  assert.deepEqual(result.attempts.map(item => item.status), ['quota_exhausted', 'permission_denied', 'success']);
+  assert.equal(result.attempts[2].latencyMs, 240);
+});
+
+test('offline fallback simulation respects task capabilities, task-specific priority and a three-provider ceiling', () => {
+  const providers = [
+    { id: 'general', name: 'General', model_id: 'generic', priority: 1, task_priorities: { math: 30 }, last_status: 'healthy' },
+    { id: 'math-a', name: 'Math A', model_id: 'qwen-math', priority: 20, task_priorities: { math: 1 }, supported_tasks: ['math'], last_status: 'healthy' },
+    { id: 'math-b', name: 'Math B', model_id: 'deepseek-math', priority: 30, task_priorities: { math: 2 }, supported_tasks: ['math'], last_status: 'healthy' },
+    { id: 'math-c', name: 'Math C', model_id: 'gemini-math', priority: 40, task_priorities: { math: 3 }, supported_tasks: ['math'], last_status: 'healthy' },
+    { id: 'math-d', name: 'Math D', model_id: 'fourth-model', priority: 50, task_priorities: { math: 4 }, supported_tasks: ['math'], last_status: 'healthy' },
+    { id: 'unhealthy', name: 'Unhealthy', model_id: 'failed', priority: 0, last_status: 'failed' }
+  ];
+  const result = simulateProviderFallback(providers, 'math', {
+    'math-a': { status: 'timeout' },
+    'math-b': { status: 'quota_exhausted' },
+    'math-c': { status: 'provider_unavailable' },
+    'math-d': { status: 'success' }
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.attempts.length, 3);
+  assert.deepEqual(result.attempts.map(item => item.provider), ['Math A', 'Math B', 'Math C']);
+});
+
+test('question-generation simulation excludes models without a verified JSON capability', () => {
+  const providers = [
+    { id: 'chat-only', name: 'Chat only', model_id: 'chat', priority: 1, last_status: 'healthy', question_json_capable: false },
+    { id: 'json-ok', name: 'JSON capable', model_id: 'json-model', priority: 2, last_status: 'healthy', question_json_capable: true }
+  ];
+  const result = simulateProviderFallback(providers, 'question_generation', {
+    'json-ok': { status: 'success' }
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.selectedProvider, 'JSON capable');
+  assert.equal(result.attempts.length, 1);
 });
