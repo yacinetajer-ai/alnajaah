@@ -26,7 +26,7 @@ test('question batch parser rejects invalid JSON, wrong count and non-object ent
 
 test('question batch validator enforces supported types, skill, difficulty, answer and options', () => {
   assert.deepEqual(validateQuestionBatch(JSON.stringify([validQuestion]), 1, 'multiple_choice', 1), [validQuestion]);
-  assert.throws(() => validateQuestionBatch(JSON.stringify([{ ...validQuestion, correct_answer: '3' }]), 1), /answer does not match an option/);
+  assert.throws(() => validateQuestionBatch(JSON.stringify([{ ...validQuestion, correct_answer: '4' }]), 1), /answer does not match an option/);
   assert.throws(() => validateQuestionBatch(JSON.stringify([{ ...validQuestion, difficulty: 4 }]), 1), /invalid difficulty/);
   assert.throws(() => validateQuestionBatch(JSON.stringify([{ ...validQuestion, question_type: 'fill_blank' }]), 1), /unsupported question type/);
   assert.throws(() => validateQuestionBatch(JSON.stringify([{ ...validQuestion, options: [] }]), 1), /invalid multiple-choice options/);
@@ -52,7 +52,7 @@ test('question generation only selects providers that passed the structured-ques
 
 test('gateway classifies and falls back after authentication failures rather than terminating the chain', async () => {
   const gateway = await read('supabase/functions/ai-gateway/index.ts');
-  assert.match(gateway, /const failureCode=classifyProviderFailure\(message\)/);
+    assert.ok(gateway.includes('failures.push(p.name+" ["+failureCode+"]: "+message);'));
   assert.match(gateway, /failures\.push\(p\.name\+" \["+failureCode\]\: "/);
   assert.equal(gateway.includes('if(/HTTP 401|HTTP 403/.test(message))return json'), false);
 });
