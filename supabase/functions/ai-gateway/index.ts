@@ -192,10 +192,8 @@ Deno.serve(async (req: Request) => {
       const now=Date.now();
       const freeTestEligible=p.is_enabled===true&&p.qualification_status==="qualified_free"&&p.free_tier_verified===true&&Number(p.free_quota_remaining)>=2&&Array.isArray(p.qualified_tasks)&&p.qualified_tasks.includes("question_generation")&&p.free_verified_at&&new Date(p.free_verified_at).getTime()<=now&&p.qualification_expires_at&&new Date(p.qualification_expires_at).getTime()>now;
       if(!freeTestEligible)return json({ok:false,error:"لم يُنفذ الاختبار: يجب إثبات الخطة المجانية والحصة المتبقية أولاً. لم يُرسل أي طلب إلى المزود."},403,headers);
-      for(let reservationIndex=0;reservationIndex<2;reservationIndex++){
-        const reservation=await admin.rpc("ai_reserve_free_question_generation_quota",{p_provider_id:p.id});
-        if(reservation.error||reservation.data!==true)return json({ok:false,error:"تعذر حجز وحدتي اختبار من الحصة المجانية المؤكدة؛ لم يُرسل أي طلب إلى المزود."},409,headers);
-      }
+      const testReservation=await admin.rpc("ai_reserve_free_question_generation_quota",{p_provider_id:p.id,p_units:2});
+      if(testReservation.error||testReservation.data!==true)return json({ok:false,error:"تعذر حجز وحدتي اختبار من الحصة المجانية المؤكدة؛ لم يُرسل أي طلب إلى المزود."},409,headers);
       const testedAt=new Date().toISOString();
       const startedAt=performance.now();
       try {
@@ -277,7 +275,7 @@ Deno.serve(async (req: Request) => {
       for(const p of orderedProviders){
         try{
           if(questionGeneration){
-            const reservation=await admin.rpc("ai_reserve_free_question_generation_quota",{p_provider_id:p.id});
+            const reservation=await admin.rpc("ai_reserve_free_question_generation_quota",{p_provider_id:p.id,p_units:1});
             if(reservation.error||reservation.data!==true){failures.push(p.name+": تعذر حجز الحصة المجانية المؤكدة؛ تم تجاوز النموذج دون استدعائه.");continue;}
           }
           const key=await providerSecret(p.secret_id);
