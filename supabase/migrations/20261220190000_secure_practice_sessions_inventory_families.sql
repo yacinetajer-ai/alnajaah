@@ -853,6 +853,84 @@ begin
 end;
 $fn$;
 
+
+-- Lease-based queue processing is available to a trusted free runner. It does not
+-- generate questions itself; the worker must validate and save drafts separately.
+create or replace function public.claim_practice_inventory_jobs(p_limit integer default 5)
+returns table(
+  id uuid,lesson_id uuid,subject_id uuid,requested_count integer,
+  accepted_count integer,attempt_count integer,lease_expires_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $fn$
+begin
+  if p_limit is null or p_limit<1 or p_limit>20 then raise exception 'invalid_inventory_claim_limit'; end if;
+  return query
+  with due as (
+    select j.id
+    from public.practice_inventory_jobs j
+    where (
+      (j.status='queued' and j.next_run_at<=now())
+      or (j.status in ('claimed','running') and j.lease_expires_at<=now() and j.attempt_count<5)
+    )
+    order by j.next_run_at,j.created_at
+    for update skip locked
+    limit p_limit
+  ), claimed as (
+    update public.practice_inventory_jobs j
+    set status='running',attempt_count=j.attempt_count+1,
+        lease_expires_at=now()+interval '15 minutes',updated_at=now()
+    from due where j.id=due.id
+    returning j.id,j.lesson_id,j.subject_id,j.requested_count,j.accepted_count,j.attempt_count,j.lease_expires_at
+  )
+  select * from claimed;
+end;
+$fn$;
+
+create or replace function public.complete_practice_inventory_job(
+  p_job_id uuid,
+  p_accepted_count integer,
+  p_error text default null
+)
+returns text
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $fn$
+declare
+  v_job public.practice_inventory_jobs%rowtype;
+  v_status text;
+  v_delay integer;
+begin
+  select * into v_job from public.practice_inventory_jobs where id=p_job_id for update;
+  if not found then raise exception 'inventory_job_not_found'; end if;
+  if v_job.status not in ('running','claimed') then raise exception 'inventory_job_not_running'; end if;
+  if p_accepted_count is null or p_accepted_count<0 or p_accepted_count>v_job.requested_count then
+    raise exception 'invalid_accepted_question_count';
+  end if;
+  if p_accepted_count>=v_job.requested_count then
+    v_status:='completed';
+  elsif v_job.attempt_count>=5 then
+    v_status:='failed';
+  else
+    v_status:='queued';
+  end if;
+  v_delay:=least(360,15*(2::integer ^ greatest(v_job.attempt_count-1,0)));
+  update public.practice_inventory_jobs
+  set accepted_count=greatest(accepted_count,p_accepted_count),
+      status=v_status,
+      next_run_at=case when v_status='queued' then now()+make_interval(mins=>v_delay) else next_run_at end,
+      lease_expires_at=null,
+      last_error=case when v_status='completed' then null else left(coalesce(p_error,'لم تكتمل دفعة الأسئلة المعتمدة.'),500) end,
+      completed_at=case when v_status='completed' then now() else null end,
+      updated_at=now()
+  where id=p_job_id;
+  return v_status;
+end;
+$fn$;
+
 create or replace function public.get_practice_inventory_dashboard()
 returns jsonb
 language plpgsql
@@ -958,6 +1036,8 @@ revoke all on function public.submit_practice_session(uuid,jsonb) from public,an
 revoke all on function public.start_learning_stage_session(uuid,integer) from public,anon;
 revoke all on function public.get_learning_stage_session(uuid) from public,anon;
 revoke all on function public.enqueue_due_practice_inventory_jobs(integer) from public,anon,authenticated;
+revoke all on function public.claim_practice_inventory_jobs(integer) from public,anon,authenticated;
+revoke all on function public.complete_practice_inventory_job(uuid,integer,text) from public,anon,authenticated;
 revoke all on function public.get_practice_inventory_dashboard() from public,anon;
 grant execute on function public.start_practice_session(uuid,uuid,text,integer,integer) to authenticated;
 grant execute on function public.save_practice_session_answer(uuid,uuid,jsonb,bigint) to authenticated;
@@ -965,6 +1045,8 @@ grant execute on function public.submit_practice_session(uuid,jsonb) to authenti
 grant execute on function public.start_learning_stage_session(uuid,integer) to authenticated;
 grant execute on function public.get_learning_stage_session(uuid) to authenticated;
 grant execute on function public.enqueue_due_practice_inventory_jobs(integer) to service_role;
+grant execute on function public.claim_practice_inventory_jobs(integer) to service_role;
+grant execute on function public.complete_practice_inventory_job(uuid,integer,text) to service_role;
 grant execute on function public.get_practice_inventory_dashboard() to authenticated;
 
 commit;
