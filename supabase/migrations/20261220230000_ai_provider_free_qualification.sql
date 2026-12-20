@@ -63,8 +63,8 @@ $$;
 create or replace function public.invalidate_ai_provider_free_qualification()
 returns trigger
 language plpgsql
-set search_path = pg_catalog, public
-as $$
+set search_path = ''
+as $
 begin
   if tg_op='INSERT' then
     if new.is_enabled=false then new.qualification_status:='disabled'; end if;
@@ -118,8 +118,8 @@ create or replace function public.ai_reserve_free_question_generation_quota(p_pr
 returns boolean
 language plpgsql
 security definer
-set search_path = pg_catalog, public, pg_temp
-as $$
+set search_path = ''
+as $
 declare v_reserved boolean:=false;
 begin
   update public.ai_provider_configs
