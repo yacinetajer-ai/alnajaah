@@ -996,7 +996,7 @@ $('aiProviderForm').onsubmit=async e=>{
 };
 $('aiProviderList').addEventListener('click',async e=>{
  const test=e.target.closest('[data-ai-test]'),toggle=e.target.closest('[data-ai-toggle]'),edit=e.target.closest('[data-ai-edit]');
- if(test){test.disabled=true;try{const r=await aiGateway({operation:'test',id:test.dataset.aiTest});toast((r.message||'نجح الاختبار')+(Number.isFinite(r.latency_ms)?' · زمن الاستجابة '+r.latency_ms+' ms':''));await loadAiProviders()}catch(x){toast(x.message);await loadAiProviders()}finally{test.disabled=false}return}
+ if(test){test.disabled=true;try{const r=await aiGateway({operation:'test',id:test.dataset.aiTest});toast((r.message||'نجح الاختبار')+(r.error?' · '+r.error:'')+(Number.isFinite(r.latency_ms)?' · زمن الاستجابة '+r.latency_ms+' ms':''));await loadAiProviders()}catch(x){toast(x.message);await loadAiProviders()}finally{test.disabled=false}return}
  if(toggle){toggle.disabled=true;try{await aiGateway({operation:'toggle',id:toggle.dataset.aiToggle,enabled:toggle.dataset.enabled!=='true'});toast('تم تحديث حالة النموذج');await loadAiProviders()}catch(x){toast(x.message)}finally{toggle.disabled=false}return}
  if(edit){const p=aiProviders.find(x=>x.id===edit.dataset.aiEdit);if(!p)return;const f=$('aiProviderForm');f.elements.id.value=p.id;f.elements.name.value=p.name;f.elements.provider_type.value=p.provider_type;f.elements.model_id.value=p.model_id;f.elements.base_url.value=p.base_url||'';f.elements.account_id.value=p.account_id||'';f.elements.monthly_quota.value=p.monthly_quota||'';f.elements.priority.value=p.priority||100;f.elements.api_key.value='';$('aiProviderForm').querySelector('button[type="submit"]').textContent='حفظ التعديلات';f.scrollIntoView({behavior:'smooth',block:'center'});}
 });
