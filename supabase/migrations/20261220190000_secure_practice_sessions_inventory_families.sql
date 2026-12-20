@@ -260,8 +260,10 @@ for select to authenticated using (
   or (
     (select auth.uid()) is not null
     and (select current_profile_role())='teacher'
-    and created_by=(select auth.uid())
-    and institution_id=(select current_institution_id())
+    and (
+      (status='published' and (institution_id is null or institution_id=(select current_institution_id())))
+      or (created_by=(select auth.uid()) and institution_id=(select current_institution_id()))
+    )
   )
   or (
     (select auth.uid()) is not null
