@@ -62,3 +62,29 @@ export function classifyProviderFailure(message) {
   if (/invalid_structured_output|JSON|تنسيق/i.test(value)) return "invalid_output";
   return "request_failed";
 }
+
+export function validateQuestionBatch(content, expectedCount, expectedType = null, expectedDifficulty = null) {
+  const items = parseQuestionBatch(content, expectedCount);
+  const allowedTypes = new Set(["multiple_choice", "true_false", "short_answer", "essay"]);
+  for (const item of items) {
+    const type = String(item.question_type || "");
+    const prompt = String(item.prompt || "").trim();
+    const skillCode = String(item.skill_code || "").trim();
+    const skillLabel = String(item.skill_label || "").trim();
+    const explanation = String(item.explanation || "").trim();
+    const difficulty = Number(item.difficulty);
+    if (!allowedTypes.has(type) || (expectedType && type !== expectedType)) throw new Error("invalid_structured_output: unsupported question type");
+    if (prompt.length < 12 || prompt.length > 6000 || skillCode.length < 2 || skillLabel.length < 2 || explanation.length < 3) throw new Error("invalid_structured_output: required question fields are missing");
+    if (!Number.isInteger(difficulty) || difficulty < 1 || difficulty > 3 || (expectedDifficulty && difficulty !== expectedDifficulty)) throw new Error("invalid_structured_output: invalid difficulty");
+    if (type === "multiple_choice") {
+      const options = Array.isArray(item.options) ? item.options : [];
+      if (options.length < 2 || options.length > 6 || !options.every((option) => typeof option?.label === "string" && option.label.trim() && option.value !== undefined)) throw new Error("invalid_structured_output: invalid multiple-choice options");
+      if (!options.some((option) => JSON.stringify(option.value) === JSON.stringify(item.correct_answer))) throw new Error("invalid_structured_output: answer does not match an option");
+    } else if (type === "true_false") {
+      if (typeof item.correct_answer !== "boolean") throw new Error("invalid_structured_output: true/false answer must be boolean");
+    } else if (typeof item.correct_answer !== "string" || item.correct_answer.trim().length < 2) {
+      throw new Error("invalid_structured_output: written answer is required");
+    }
+  }
+  return items;
+}
