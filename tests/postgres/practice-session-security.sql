@@ -336,6 +336,17 @@ begin
   if (v_dashboard->0->>'low_watermark')::integer<>6 then raise exception 'FAIL_inventory_policy_not_saved'; end if;
 end $session_test$;
 
+-- New inventory rows do not create a direct student enumeration path.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $student_after_refill$
+declare n integer;
+begin
+  select count(*) into n from public.practice_questions;
+  if n<>0 then raise exception 'FAIL_student_can_enumerate_refilled_question_bank'; end if;
+end $student_after_refill$;
+reset role;
+
 -- Privilege boundary checks run as the database owner, not by reading secrets.
 do $$
 begin
