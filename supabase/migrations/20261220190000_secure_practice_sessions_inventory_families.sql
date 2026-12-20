@@ -270,6 +270,7 @@ for select to authenticated using (
   )
 );
 revoke select on public.practice_questions from public,anon;
+revoke all on public.practice_answer_keys from public,anon,authenticated;
 grant select on public.practice_questions to authenticated;
 
 -- Existing public RPC entry points accepted arbitrary published question IDs.
