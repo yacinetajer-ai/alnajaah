@@ -47,7 +47,9 @@ test('start RPC is idempotent for a student and learning stage; finalization is 
 
 test('learning path client restores active attempts, autosaves answers and finalizes through guarded RPCs', async () => {
   const client = await readFile(new URL('../src/learning-paths.js', import.meta.url), 'utf8');
-  assert.match(client, /start_learning_stage_attempt/);
+  assert.match(client, /start_learning_stage_session/);
+  assert.match(client, /get_learning_stage_session/);
+  assert.doesNotMatch(client, /db\.rpc\(['"]start_learning_stage_attempt['"]/);
   assert.match(client, /save_learning_stage_answer/);
   assert.match(client, /finalize_learning_stage_attempt/);
   assert.match(client, /answer_version/);
