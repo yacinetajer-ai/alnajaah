@@ -595,26 +595,57 @@ security definer
 set search_path = pg_catalog, public, pg_temp
 as $$
 declare
+  v_uid uuid := (select auth.uid());
   v_payload jsonb;
   v_session_id uuid;
   v_attempt_id uuid;
+  v_existing_attempt public.practice_attempts%rowtype;
   v_ids uuid[];
 begin
+  if v_uid is null then
+    raise exception 'authentication_required' using errcode='42501';
+  end if;
+
   v_payload:=public.start_practice_session(null,p_lesson_id,'practice',null,p_question_count);
   v_session_id:=(v_payload->>'session_id')::uuid;
+
+  -- Serialize repeated starts for this student's active session and reuse its
+  -- learning attempt instead of creating a new attempt on every RPC retry.
+  select s.attempt_id into v_attempt_id
+  from public.practice_sessions s
+  where s.id=v_session_id and s.student_id=v_uid
+    and s.status='active' and s.expires_at>now()
+  for update;
+  if not found then
+    raise exception 'practice_session_not_owned_or_active' using errcode='42501';
+  end if;
+
   select array_agg(sq.question_id order by sq.position) into v_ids
   from public.practice_session_questions sq where sq.session_id=v_session_id;
-  select a.id into v_attempt_id
-  from public.practice_attempts a
-  where a.student_id=(select auth.uid())
-    and a.mode='practice' and a.status='in_progress'
-    and a.context->>'kind'='learning_stage'
-    and a.context->>'lesson_id'=p_lesson_id::text
-    and a.context->>'practice_session_id'=v_session_id::text
-  order by a.started_at desc limit 1 for update;
-  if v_attempt_id is null then
-    v_attempt_id:=public.start_learning_stage_attempt(v_ids,p_lesson_id);
-  end if
+
+  if v_attempt_id is not null then
+    select * into v_existing_attempt
+    from public.practice_attempts a
+    where a.id=v_attempt_id and a.student_id=v_uid;
+    if not found then
+      raise exception 'learning_stage_attempt_not_owned' using errcode='42501';
+    end if;
+    if v_existing_attempt.context->>'kind' is distinct from 'learning_stage'
+      or v_existing_attempt.context->>'lesson_id' is distinct from p_lesson_id::text
+      or v_existing_attempt.context->>'practice_session_id' is distinct from v_session_id::text then
+      raise exception 'learning_stage_attempt_context_mismatch';
+    end if;
+    if (select count(*) from public.practice_attempt_answers aa where aa.attempt_id=v_attempt_id)<>cardinality(v_ids)
+      or exists(
+        select 1 from public.practice_attempt_answers aa
+        where aa.attempt_id=v_attempt_id and not (aa.question_id=any(v_ids))
+      ) then
+      raise exception 'existing_learning_attempt_question_set_mismatch';
+    end if;
+    return v_payload||jsonb_build_object('attempt_id',v_attempt_id);
+  end if;
+
+  v_attempt_id:=public.start_learning_stage_attempt(v_ids,p_lesson_id);
   if (select count(*) from public.practice_attempt_answers aa where aa.attempt_id=v_attempt_id)<>cardinality(v_ids)
     or exists(
       select 1 from public.practice_attempt_answers aa
@@ -624,8 +655,15 @@ begin
   end if;
   update public.practice_attempts
   set context=coalesce(context,'{}'::jsonb)||jsonb_build_object('practice_session_id',v_session_id)
-  where id=v_attempt_id;
-  update public.practice_sessions set attempt_id=v_attempt_id where id=v_session_id;
+  where id=v_attempt_id and student_id=v_uid;
+  if not found then
+    raise exception 'learning_stage_attempt_not_owned' using errcode='42501';
+  end if;
+  update public.practice_sessions set attempt_id=v_attempt_id
+  where id=v_session_id and student_id=v_uid and status='active';
+  if not found then
+    raise exception 'practice_session_not_owned_or_active' using errcode='42501';
+  end if;
   return v_payload||jsonb_build_object('attempt_id',v_attempt_id);
 end;
 $$;
