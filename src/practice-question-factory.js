@@ -61,7 +61,7 @@ function answerMatchesOption(question) {
 
 export function validateFactoryQuestion(question, lesson, context = {}) {
   const errors = [];
-  if (!lesson || lesson.verified !== true || !lesson.curriculum_reference || !Number.isInteger(lesson.official_order_index)) {
+  if (!lesson || lesson.verified !== true || !lesson.curriculum_reference || (!Number.isInteger(lesson.official_order_index) || lesson.official_order_index < 1)) {
     errors.push("lesson_curriculum_reference_unverified");
   }
   if (!question || typeof question !== "object" || Array.isArray(question)) {
@@ -193,6 +193,9 @@ export async function runQuestionFactory({
     }
     if (generated === null) break;
     batches++;
+    const acceptedBeforeBatch = accepted.length;
+    const rejectedBeforeBatch = rejected;
+    const duplicatesBeforeBatch = duplicates;
 
     for (let index = 0; index < generated.length; index++) {
       const question = generated[index];
@@ -239,6 +242,9 @@ export async function runQuestionFactory({
       if (accepted.length >= target) break;
     }
     onProgress({ batches, accepted: accepted.length, rejected, duplicates, provider: selectedProvider.name });
+    if (accepted.length === acceptedBeforeBatch && (generated.length === 0 || rejected > rejectedBeforeBatch || duplicates > duplicatesBeforeBatch)) {
+      providerIndex++;
+    }
   }
   const status = accepted.length >= target ? "completed_pending_human_review" :
     providerIndex >= eligible.length ? "waiting_for_qualified_free_provider" : "partial_pending_retry";
