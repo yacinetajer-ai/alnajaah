@@ -54,7 +54,9 @@ test('question generation only selects providers that passed the structured-ques
   assert.match(gateway, /last_error:"capability:question-json-v1"/);
   assert.match(gateway, /last_error:"capability:chat-only"/);
   assert.match(gateway, /لا يوجد نموذج اجتاز اختبار JSON البنيوي بعد/);
-  assert.match(gateway, /qualification_status==="qualified_free"/);\n  assert.match(gateway, /ai_reserve_free_question_generation_quota/);\n  assert.ok(gateway.indexOf("ai_reserve_free_question_generation_quota") < gateway.indexOf("providerSecret(p.secret_id)"));
+  assert.match(gateway, /qualification_status==="qualified_free"/);
+  assert.match(gateway, /ai_reserve_free_question_generation_quota/);
+  assert.ok(gateway.indexOf("ai_reserve_free_question_generation_quota") < gateway.indexOf("providerSecret(p.secret_id)"));
 });
 
 test('gateway classifies and falls back after authentication failures rather than terminating the chain', async () => {
