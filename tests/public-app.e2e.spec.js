@@ -362,7 +362,7 @@ test('learning path assessment saves a submitted answer and unlocks stage comple
   await expect(page.locator('#learningAutosaveStatus')).toContainText('حُفظت إجاباتك تلقائياً');
   await page.reload();
   await expect(page.locator('[data-learning-answer="question-1"]').first()).toBeChecked();
-  await expect(page.locator('#learningAutosaveStatus')).toContainText('تُستعاد إجاباتك المحفوظة');
+  await expect(page.locator('#learningAutosaveStatus')).toContainText('تُستعاد الأسئلة وإجاباتك المحفوظة');
   await page.locator('[data-learning-submit-assessment="lesson-1"]').click();
   await expect(page.locator('.learning-stage-assessment')).toContainText('100.0%');
   await expect(page.locator('[data-learning-complete="lesson-1"]')).toBeVisible();
