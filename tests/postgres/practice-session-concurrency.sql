@@ -17,6 +17,9 @@ on conflict(id) do nothing;
 insert into public.lessons(id,subject_id,title,is_published,term) values
 ('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Fractions — Stage 2',true,'الفصل الأول')
 on conflict(id) do nothing;
+insert into public.lessons(id,subject_id,title,is_published,term) values
+('20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001','Empty lesson rollback fixture',true,'الفصل الأول')
+on conflict(id) do nothing;
 insert into public.practice_questions(
   id,subject_id,lesson_id,skill_code,skill_label,difficulty,question_type,
   prompt,options,source_label,status
@@ -59,7 +62,7 @@ create or replace function public.test_concurrent_save(
 )
 returns text
 language plpgsql
-as $$
+as $
 begin
   perform set_config('request.jwt.claim.sub',p_uid::text,false);
   perform public.save_practice_session_answer(p_session_id,p_question_id,p_response,0);
@@ -67,7 +70,20 @@ begin
 exception
   when sqlstate '40001' then return 'conflict';
 end;
-$$;
+$;
+
+create or replace function public.test_failed_start(p_uid uuid,p_lesson_id uuid)
+returns text
+language plpgsql
+as $
+begin
+  perform set_config('request.jwt.claim.sub',p_uid::text,false);
+  perform public.start_learning_stage_session(p_lesson_id,1);
+  return 'unexpected_success';
+exception when others then
+  return sqlerrm;
+end;
+$;
 
 do $test$
 declare
@@ -196,6 +212,23 @@ begin
     raise exception 'FAIL_concurrent_student_sessions_not_persisted';
   end if;
 
+  -- A failure after the session row is inserted must roll back the whole
+  -- operation; no orphan active session may remain for a lesson with no stock.
+  if dblink_send_query('different_student_a',
+    'select public.test_failed_start(''00000000-0000-0000-0000-000000000007'',''20000000-0000-0000-0000-000000000003'')')<>1 then
+    raise exception 'FAIL_failed_start_request_not_sent';
+  end if;
+  select result into v_save_a from dblink_get_result('different_student_a') as t(result text);
+  perform * from dblink_get_result('different_student_a') as t(result text);
+  if v_save_a<>'no_approved_questions_available' then
+    raise exception 'FAIL_empty_inventory_start_error_unexpected: %',v_save_a;
+  end if;
+  if exists(select 1 from public.practice_sessions
+      where student_id='00000000-0000-0000-0000-000000000007'
+        and lesson_id='20000000-0000-0000-0000-000000000003') then
+    raise exception 'FAIL_failed_session_creation_left_partial_row';
+  end if;
+
   perform dblink_disconnect('different_student_a');
   perform dblink_disconnect('different_student_b');
 end;
@@ -203,3 +236,4 @@ $test$;
 
 drop function public.test_concurrent_start(uuid,uuid,integer);
 drop function public.test_concurrent_save(uuid,uuid,uuid,jsonb);
+drop function public.test_failed_start(uuid,uuid);
