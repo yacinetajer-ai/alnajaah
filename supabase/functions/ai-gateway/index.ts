@@ -137,7 +137,7 @@ Deno.serve(async (req: Request) => {
       return json({ok:true},200,headers);
     }
     if (op === "list") {
-      const {data,error}=await admin.from("ai_provider_configs").select("id,name,provider_type,model_id,base_url,account_id,priority,monthly_quota,monthly_requests,quota_period,is_enabled,last_status,last_error,last_tested_at,created_at,circuit_state,consecutive_failures,circuit_open_until,last_success_at,question_json_capable").order("priority").order("created_at");
+      const {data,error}=await admin.from("ai_provider_configs").select("id,name,provider_type,model_id,base_url,account_id,priority,monthly_quota,monthly_requests,quota_period,is_enabled,last_status,last_error,last_tested_at,created_at,circuit_state,consecutive_failures,circuit_open_until,last_success_at,question_json_capable,qualification_status,free_tier_verified,free_quota_limit,free_quota_remaining,free_verified_at,qualification_expires_at,qualification_evidence,qualified_tasks,question_generation_priority").order("priority").order("created_at");
       if(error) throw error;
       return json({providers:data||[]},200,headers);
     }
@@ -263,11 +263,16 @@ Deno.serve(async (req: Request) => {
       if(error)throw error;
       const eligibleProviders=(providers||[]).filter((provider:any)=>{
         const circuit=providerCircuitStatus(provider,Date.now());
-        return circuit.allowed&&(provider.last_status==="healthy"||circuit.state==="half_open")&&(!questionGeneration||provider.question_json_capable===true);
+        const freeQuestionEligible=provider.qualification_status==="qualified_free"&&provider.free_tier_verified===true&&Number(provider.free_quota_remaining)>0&&provider.question_json_capable===true&&Array.isArray(provider.qualified_tasks)&&provider.qualified_tasks.includes("question_generation")&&provider.free_verified_at&&new Date(provider.free_verified_at).getTime()<=Date.now()&&provider.qualification_expires_at&&new Date(provider.qualification_expires_at).getTime()>Date.now();
+        return circuit.allowed&&(provider.last_status==="healthy"||circuit.state==="half_open")&&(!questionGeneration||freeQuestionEligible);
       });
       const orderedProviders=prioritizeProviders(eligibleProviders,taskType);
       for(const p of orderedProviders){
         try{
+          if(questionGeneration){
+            const reservation=await admin.rpc("ai_reserve_free_question_generation_quota",{p_provider_id:p.id});
+            if(reservation.error||reservation.data!==true){failures.push(p.name+": تعذر حجز الحصة المجانية المؤكدة؛ تم تجاوز النموذج دون استدعائه.");continue;}
+          }
           const key=await providerSecret(p.secret_id);
           const periodStart=new Date(p.quota_period+"T00:00:00Z"),now=new Date();
           const samePeriod=periodStart.getUTCFullYear()===now.getUTCFullYear()&&periodStart.getUTCMonth()===now.getUTCMonth();
@@ -311,8 +316,8 @@ Deno.serve(async (req: Request) => {
           if(/HTTP 429|HTTP 5\d\d/.test(message))await new Promise(resolve=>setTimeout(resolve,Math.min(500*Math.pow(2,Math.min(failures.length-1,2)),2000)));
         }
       }
-      const exhaustedMessage=questionGeneration&&(providers||[]).length>0&&eligibleProviders.length===0
-        ?"لا يوجد نموذج اجتاز اختبار JSON البنيوي بعد. اختبر النماذج من لوحة الإدارة قبل توليد الأسئلة."
+      const exhaustedMessage=questionGeneration
+        ?"توقف توليد الأسئلة بأمان: لا يوجد نموذج اجتاز اختبار JSON وثبتت مجانيته وحصته المتبقية لهذه المهمة. لم يُرسل أي طلب إلى مزود غير مؤهل."
         :providers?.length?"تعذر الحصول على إجابة من النماذج المفعلة.":failures.length?"تعذر الاتصال بالنموذج.":"لم يُفعّل أي نموذج ذكاء اصطناعي بعد.";
       return json({error:exhaustedMessage,fallback_errors:failures},503,headers);
     }
