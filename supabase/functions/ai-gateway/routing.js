@@ -55,8 +55,10 @@ export function classifyProviderFailure(message) {
   const value = String(message || "");
   if (/HTTP 401|مفتاح API غير صحيح/i.test(value)) return "invalid_key";
   if (/HTTP 403|لا توجد صلاحية/i.test(value)) return "permission_denied";
-  if (/HTTP 404|النموذج أو المسار غير موجود/i.test(value)) return "model_not_found";
-  if (/HTTP 429|quota|حصة|حد السرعة/i.test(value)) return "quota_exhausted";
+  if (/HTTP 410|end of life|no longer available|model.{0,30}(retired|deprecated)/i.test(value)) return "model_retired";
+  if (/HTTP 404|النموذج أو المسار غير موجود|not a valid model id|model.{0,40}(does not exist|not found)/i.test(value)) return "model_not_found";
+  if (/HTTP 402|HTTP 429|insufficient balance|more credits|credit balance|no credits remaining|quota|حصة|حد السرعة/i.test(value)) return "quota_exhausted";
+  if (/HTTP 400.{0,100}(credit|balance|model id)/i.test(value)) return /credit|balance/i.test(value) ? "quota_exhausted" : "model_not_found";
   if (/timeout|timed out|AbortError|مهلة|انتهت المهلة/i.test(value)) return "timeout";
   if (/HTTP 5\d\d|المزود متوقف|unavailable/i.test(value)) return "provider_unavailable";
   if (/invalid_structured_output|JSON|تنسيق/i.test(value)) return "invalid_output";
