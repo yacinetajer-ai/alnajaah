@@ -164,6 +164,26 @@ test("factory falls back at most once per failed provider and never selects a pa
   assert.equal(result.providerAttempts, 2);
 });
 
+test("factory falls back when a provider returns only rejected questions", async () => {
+  const providers = [verifiedProvider("low-quality", 1), verifiedProvider("backup-quality", 2)];
+  const calls = [];
+  const result = await runQuestionFactory({
+    lesson, providers, targetAccepted: 1, maxBatches: 2, now,
+    reserveFreeQuota: async () => true,
+    generateBatch: async provider => {
+      calls.push(provider.id);
+      return provider.id === "low-quality"
+        ? [question(10, { correct_answer: "not-an-option" })]
+        : [question(11)];
+    },
+    verifyAnswer: async () => true,
+    saveDraft: async () => ({ saved: true, created: true })
+  });
+  assert.deepEqual(calls, ["low-quality", "backup-quality"]);
+  assert.equal(result.rejected, 1);
+  assert.equal(result.accepted, 1);
+});
+
 test("quota reservation denial skips a provider without making a generation request", async () => {
   let generated = 0;
   const result = await runQuestionFactory({
