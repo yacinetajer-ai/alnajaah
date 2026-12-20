@@ -57,9 +57,9 @@ begin
     raise exception 'disabled_provider_qualification_not_cleared';
   end if;
 
+  update public.ai_provider_configs set is_enabled=true where id=v_id;
   update public.ai_provider_configs
-  set is_enabled=true,
-      qualification_status='qualified_free',
+  set qualification_status='qualified_free',
       free_tier_verified=true,
       free_quota_limit=3,
       free_quota_remaining=3,
