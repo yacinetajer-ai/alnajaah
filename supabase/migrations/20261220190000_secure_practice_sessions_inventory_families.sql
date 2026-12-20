@@ -823,6 +823,10 @@ create table if not exists public.practice_inventory_jobs (
   updated_at timestamptz not null default now(),
   completed_at timestamptz
 );
+alter table public.practice_inventory_jobs add column if not exists lease_token uuid;
+update public.practice_inventory_jobs
+set lease_token=gen_random_uuid()
+where status in ('claimed','running') and lease_token is null;
 create unique index if not exists practice_inventory_one_active_job_per_lesson
   on public.practice_inventory_jobs(lesson_id)
   where status in ('queued','claimed','running');
@@ -980,7 +984,7 @@ $fn$;
 create or replace function public.claim_practice_inventory_jobs(p_limit integer default 5)
 returns table(
   id uuid,lesson_id uuid,subject_id uuid,requested_count integer,
-  accepted_count integer,attempt_count integer,lease_expires_at timestamptz
+  accepted_count integer,attempt_count integer,lease_expires_at timestamptz,lease_token uuid
 )
 language plpgsql
 security definer
@@ -989,7 +993,7 @@ as $fn$
 begin
   if p_limit is null or p_limit<1 or p_limit>20 then raise exception 'invalid_inventory_claim_limit'; end if;
   update public.practice_inventory_jobs as jobs
-  set status='failed',lease_expires_at=null,
+  set status='failed',lease_expires_at=null,lease_token=null,
       last_error='انتهت مهلة المهمة بعد استنفاد محاولات الاستئناف.',
       updated_at=now()
   where jobs.status in ('claimed','running')
@@ -1008,16 +1012,47 @@ begin
   ), claimed as (
     update public.practice_inventory_jobs j
     set status='running',attempt_count=j.attempt_count+1,
-        lease_expires_at=now()+interval '15 minutes',updated_at=now()
+        lease_expires_at=now()+interval '15 minutes',
+        lease_token=gen_random_uuid(),updated_at=now()
     from due where j.id=due.id
-    returning j.id,j.lesson_id,j.subject_id,j.requested_count,j.accepted_count,j.attempt_count,j.lease_expires_at
+    returning j.id,j.lesson_id,j.subject_id,j.requested_count,j.accepted_count,
+      j.attempt_count,j.lease_expires_at,j.lease_token
   )
   select * from claimed;
 end;
 $fn$;
 
+create or replace function public.renew_practice_inventory_job_lease(
+  p_job_id uuid,
+  p_lease_token uuid,
+  p_lease_minutes integer default 15
+)
+returns timestamptz
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $fn$
+declare
+  v_expires timestamptz;
+begin
+  if p_lease_minutes is null or p_lease_minutes<1 or p_lease_minutes>30 then
+    raise exception 'invalid_inventory_lease_duration';
+  end if;
+  update public.practice_inventory_jobs
+  set lease_expires_at=greatest(lease_expires_at,now()+make_interval(mins=>p_lease_minutes)),
+      updated_at=now()
+  where id=p_job_id and status='running'
+    and lease_token=p_lease_token and lease_expires_at>now()
+  returning lease_expires_at into v_expires;
+  if not found then raise exception 'inventory_job_lease_lost' using errcode='40001'; end if;
+  return v_expires;
+end;
+$fn$;
+
+drop function if exists public.complete_practice_inventory_job(uuid,integer,text);
 create or replace function public.complete_practice_inventory_job(
   p_job_id uuid,
+  p_lease_token uuid,
   p_accepted_count integer,
   p_error text default null
 )
@@ -1035,7 +1070,11 @@ declare
 begin
   select * into v_job from public.practice_inventory_jobs where id=p_job_id for update;
   if not found then raise exception 'inventory_job_not_found'; end if;
-  if v_job.status not in ('running','claimed') then raise exception 'inventory_job_not_running'; end if;
+  if v_job.status not in ('running','claimed')
+    or v_job.lease_token is distinct from p_lease_token
+    or v_job.lease_expires_at is null or v_job.lease_expires_at<=now() then
+    raise exception 'inventory_job_lease_lost' using errcode='40001';
+  end if;
   if p_accepted_count is null or p_accepted_count<0 or p_accepted_count>v_job.requested_count then
     raise exception 'invalid_accepted_question_count';
   end if;
@@ -1059,7 +1098,7 @@ begin
   set accepted_count=greatest(accepted_count,v_verified_accepted),
       status=v_status,
       next_run_at=case when v_status='queued' then now()+make_interval(mins=>v_delay) else next_run_at end,
-      lease_expires_at=null,
+      lease_expires_at=null,lease_token=null,
       last_error=case when v_status='completed' then null else left(coalesce(p_error,'لم تكتمل دفعة الأسئلة المعتمدة.'),500) end,
       completed_at=case when v_status='completed' then now() else null end,
       updated_at=now()
@@ -1182,7 +1221,12 @@ revoke all on function public.start_learning_stage_session(uuid,integer) from pu
 revoke all on function public.get_learning_stage_session(uuid) from public,anon;
 revoke all on function public.enqueue_due_practice_inventory_jobs(integer) from public,anon,authenticated;
 revoke all on function public.claim_practice_inventory_jobs(integer) from public,anon,authenticated;
-revoke all on function public.complete_practice_inventory_job(uuid,integer,text) from public,anon,authenticated;
+revoke all on function public.complete_practice_inventory_job(uuid,uuid,integer,text) from public,anon,authenticated;
+revoke all on function public.renew_practice_inventory_job_lease(uuid,uuid,integer) from public,anon,authenticated;
+grant execute on function public.enqueue_due_practice_inventory_jobs(integer) to service_role;
+grant execute on function public.claim_practice_inventory_jobs(integer) to service_role;
+grant execute on function public.complete_practice_inventory_job(uuid,uuid,integer,text) to service_role;
+grant execute on function public.renew_practice_inventory_job_lease(uuid,uuid,integer) to service_role;
 revoke all on function public.get_practice_inventory_dashboard() from public,anon;
 grant execute on function public.start_practice_session(uuid,uuid,text,integer,integer) to authenticated;
 grant execute on function public.save_practice_session_answer(uuid,uuid,jsonb,bigint) to authenticated;
