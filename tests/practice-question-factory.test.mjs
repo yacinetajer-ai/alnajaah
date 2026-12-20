@@ -105,7 +105,7 @@ test("factory uses deterministic adapters to fill a 100-question review batch in
 test("factory rejects structurally invalid and independently unverified questions", async () => {
   let saved = 0;
   const result = await runQuestionFactory({
-    lesson, providers: [verifiedProvider("mock")], targetAccepted: 1, maxBatches: 1, now,
+    lesson, providers: [verifiedProvider("mock")], targetAccepted: 2, maxBatches: 1, now,
     reserveFreeQuota: async () => true,
     generateBatch: async () => [
       question(1, { correct_answer: "missing" }),
