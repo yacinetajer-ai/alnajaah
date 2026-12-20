@@ -158,7 +158,7 @@ export async function runQuestionFactory({
   const batchLimit = Math.max(1, Math.min(20, Number(maxBatches) || 20));
   const size = Math.max(1, Math.min(MAX_BATCH_SIZE, Number(batchSize) || MAX_BATCH_SIZE));
   const accepted = [], errors = [], rejectedReasons = {};
-  let rejected = 0, duplicates = 0, providerIndex = 0, batches = 0, providerCalls = 0;
+  let rejected = 0, duplicates = 0, providerIndex = 0, batches = 0, providerCalls = 0, quotaBlocked = false;
 
   while (accepted.length < target && batches < batchLimit && providerIndex < eligible.length) {
     const provider = eligible[providerIndex];
@@ -173,6 +173,7 @@ export async function runQuestionFactory({
       const reserved = await reserveFreeQuota(candidate, 1, now);
       if (reserved !== true) {
         errors.push(candidate.name + ": free_quota_reservation_denied");
+        quotaBlocked = true;
         providerIndex++;
         continue;
       }
@@ -247,7 +248,9 @@ export async function runQuestionFactory({
     }
   }
   const status = accepted.length >= target ? "completed_pending_human_review" :
-    providerIndex >= eligible.length ? "waiting_for_qualified_free_provider" : "partial_pending_retry";
+    eligible.length === 0 ? "waiting_for_qualified_free_provider" :
+    quotaBlocked && providerCalls === 0 ? "waiting_for_free_quota" :
+    providerIndex >= eligible.length ? "providers_exhausted_partial" : "partial_pending_retry";
   return {
     status, accepted: accepted.length, rejected, duplicates,
     pendingReview: accepted.length, batches, providerAttempts: providerCalls,
