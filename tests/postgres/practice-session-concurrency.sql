@@ -13,6 +13,29 @@ insert into public.profiles(id,role,is_active,institution_id) values
 ('00000000-0000-0000-0000-000000000008','student',true,null)
 on conflict(id) do nothing;
 
+-- A second published lesson lets the same student hold two independent stages.
+insert into public.lessons(id,subject_id,title,is_published,term) values
+('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Fractions — Stage 2',true,'الفصل الأول')
+on conflict(id) do nothing;
+insert into public.practice_questions(
+  id,subject_id,lesson_id,skill_code,skill_label,difficulty,question_type,
+  prompt,options,source_label,status
+) values
+('30000000-0000-0000-0000-000000000008','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000002',
+ 'fraction_compare','مقارنة الكسور',2,'multiple_choice',
+ 'قارن بين الكسرين المعطيين وحدد الكسر الأكبر في التمرين الثامن.',
+ '[{"label":"الخيار أ","value":"A"},{"label":"الخيار ب","value":"B"}]'::jsonb,'مصدر اختبار التزامن','published'),
+('30000000-0000-0000-0000-000000000009','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000002',
+ 'fraction_order','ترتيب الكسور',2,'multiple_choice',
+ 'رتب الكسور الآتية تصاعدياً اعتماداً على توحيد المقامات في التمرين التاسع.',
+ '[{"label":"الخيار أ","value":"A"},{"label":"الخيار ب","value":"B"}]'::jsonb,'مصدر اختبار التزامن','published')
+on conflict(id) do nothing;
+insert into public.practice_answer_keys(question_id,correct_answer,explanation)
+values
+('30000000-0000-0000-0000-000000000008','"A"'::jsonb,'إجابة اختبار التزامن'),
+('30000000-0000-0000-0000-000000000009','"B"'::jsonb,'إجابة اختبار التزامن')
+on conflict(question_id) do nothing;
+
 create or replace function public.test_concurrent_start(p_uid uuid,p_lesson_id uuid,p_count integer)
 returns jsonb
 language plpgsql
@@ -113,6 +136,30 @@ begin
   if (select answer_version from public.practice_session_answers
       where session_id=v_session and question_id=v_question)<>1 then
     raise exception 'FAIL_concurrent_answer_saved_more_than_once';
+  end if;
+
+  -- The same student can start a different lesson stage while the first
+  -- session remains active; its lock scope must not be global per student.
+  if dblink_send_query('same_student_a',
+    $select public.test_concurrent_start('00000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',2)$)<>1 then
+    raise exception 'FAIL_same_stage_resume_request_not_sent';
+  end if;
+  if dblink_send_query('same_student_b',
+    $select public.test_concurrent_start('00000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000002',1)$)<>1 then
+    raise exception 'FAIL_different_stage_request_not_sent';
+  end if;
+  select result into v_a from dblink_get_result('same_student_a') as t(result jsonb);
+  perform * from dblink_get_result('same_student_a') as t(result jsonb);
+  select result into v_b from dblink_get_result('same_student_b') as t(result jsonb);
+  perform * from dblink_get_result('same_student_b') as t(result jsonb);
+  if (v_a->>'session_id')::uuid is distinct from v_session
+    or (v_b->>'session_id')::uuid=v_session
+    or v_b->>'lesson_id' is distinct from '20000000-0000-0000-0000-000000000002' then
+    raise exception 'FAIL_different_learning_stages_blocked_or_misrouted';
+  end if;
+  if (select count(*) from public.practice_sessions
+      where student_id='00000000-0000-0000-0000-000000000001' and status='active')<>2 then
+    raise exception 'FAIL_student_cannot_hold_independent_active_learning_stages';
   end if;
 
   perform dblink_disconnect('same_student_a');
