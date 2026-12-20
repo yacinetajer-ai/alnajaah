@@ -3,11 +3,18 @@
 insert into auth.users(id) values
 ('00000000-0000-0000-0000-000000000001'),
 ('00000000-0000-0000-0000-000000000002'),
-('00000000-0000-0000-0000-000000000003');
-insert into public.profiles(id,role,is_active) values
-('00000000-0000-0000-0000-000000000001','student',true),
-('00000000-0000-0000-0000-000000000002','student',true),
-('00000000-0000-0000-0000-000000000003','super_admin',true);
+('00000000-0000-0000-0000-000000000003'),
+('00000000-0000-0000-0000-000000000004'),
+('00000000-0000-0000-0000-000000000005'),
+('00000000-0000-0000-0000-000000000006');
+insert into public.institutions(id) values('40000000-0000-0000-0000-000000000001');
+insert into public.profiles(id,role,is_active,institution_id) values
+('00000000-0000-0000-0000-000000000001','student',true,null),
+('00000000-0000-0000-0000-000000000002','student',true,null),
+('00000000-0000-0000-0000-000000000003','super_admin',true,null),
+('00000000-0000-0000-0000-000000000004','teacher',true,'40000000-0000-0000-0000-000000000001'),
+('00000000-0000-0000-0000-000000000005','teacher',true,'40000000-0000-0000-0000-000000000001'),
+('00000000-0000-0000-0000-000000000006','institution_admin',true,'40000000-0000-0000-0000-000000000001');
 insert into public.subjects(id,name) values('10000000-0000-0000-0000-000000000001','Mathematics');
 insert into public.lessons(id,subject_id,title,is_published,term) values
 ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Fractions',true,'الفصل الأول');
@@ -26,6 +33,20 @@ select ('30000000-0000-0000-0000-00000000000'||n)::uuid,
   '[{"label":"الخيار أ","value":"A"},{"label":"الخيار ب","value":"B"}]'::jsonb,
   'مصدر تجريبي موثق','published'
 from generate_series(1,5) n;
+insert into public.practice_questions(
+  id,subject_id,lesson_id,institution_id,skill_code,skill_label,difficulty,question_type,
+  prompt,options,source_label,status,created_by
+) values
+('30000000-0000-0000-0000-000000000006','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',
+ '40000000-0000-0000-0000-000000000001','institution_math','رياضيات المؤسسة',2,'multiple_choice',
+ 'احسب محيط الشكل السداسي المنتظم في السؤال المدرسي المحلي.',
+ '[{"label":"الخيار أ","value":"A"},{"label":"الخيار ب","value":"B"}]'::jsonb,
+ 'مصدر مدرسي محلي','published','00000000-0000-0000-0000-000000000004'),
+('30000000-0000-0000-0000-000000000007','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',
+ '40000000-0000-0000-0000-000000000001','institution_math','رياضيات المؤسسة',2,'multiple_choice',
+ 'حدد قياس الزاوية الداخلية في المضلع المنتظم ذي الأضلاع السبعة.',
+ '[{"label":"الخيار أ","value":"A"},{"label":"الخيار ب","value":"B"}]'::jsonb,
+ 'مصدر مدرسي محلي','published','00000000-0000-0000-0000-000000000005');
 insert into public.practice_answer_keys(question_id,correct_answer,explanation)
 select id,'"A"'::jsonb,'التفسير التجريبي' from public.practice_questions;
 
