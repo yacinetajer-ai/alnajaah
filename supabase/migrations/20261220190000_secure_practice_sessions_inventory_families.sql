@@ -5,7 +5,12 @@ alter table public.ai_provider_configs
   add column if not exists circuit_state text not null default 'closed',
   add column if not exists consecutive_failures integer not null default 0,
   add column if not exists circuit_open_until timestamptz,
-  add column if not exists last_success_at timestamptz;
+  add column if not exists last_success_at timestamptz,
+  add column if not exists question_json_capable boolean not null default false;
+
+update public.ai_provider_configs
+set question_json_capable=true
+where last_error='capability:question-json-v1' and question_json_capable=false;
 
 do $fn$
 begin
