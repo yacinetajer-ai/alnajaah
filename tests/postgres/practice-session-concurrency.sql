@@ -75,7 +75,9 @@ begin
     raise exception 'FAIL_concurrent_start_request_b_not_sent';
   end if;
   select result into v_a from dblink_get_result('same_student_a') as t(result jsonb);
+  perform * from dblink_get_result('same_student_a') as t(result jsonb);
   select result into v_b from dblink_get_result('same_student_b') as t(result jsonb);
+  perform * from dblink_get_result('same_student_b') as t(result jsonb);
 
   if (v_a->>'session_id')::uuid is distinct from (v_b->>'session_id')::uuid
     or (v_a->>'attempt_id')::uuid is distinct from (v_b->>'attempt_id')::uuid
@@ -101,7 +103,9 @@ begin
     raise exception 'FAIL_concurrent_save_request_b_not_sent';
   end if;
   select result into v_save_a from dblink_get_result('same_student_a') as t(result text);
+  perform * from dblink_get_result('same_student_a') as t(result text);
   select result into v_save_b from dblink_get_result('same_student_b') as t(result text);
+  perform * from dblink_get_result('same_student_b') as t(result text);
   if (case when v_save_a='saved' then 1 else 0 end)+(case when v_save_b='saved' then 1 else 0 end)<>1
     or (case when v_save_a='conflict' then 1 else 0 end)+(case when v_save_b='conflict' then 1 else 0 end)<>1 then
     raise exception 'FAIL_concurrent_answer_version_not_serialized: %, %',v_save_a,v_save_b;
@@ -128,7 +132,9 @@ begin
     raise exception 'FAIL_concurrent_student_b_not_sent';
   end if;
   select result into v_c from dblink_get_result('different_student_a') as t(result jsonb);
+  perform * from dblink_get_result('different_student_a') as t(result jsonb);
   select result into v_d from dblink_get_result('different_student_b') as t(result jsonb);
+  perform * from dblink_get_result('different_student_b') as t(result jsonb);
 
   if (v_c->>'session_id')::uuid=(v_d->>'session_id')::uuid then
     raise exception 'FAIL_different_students_shared_session';
