@@ -958,6 +958,7 @@ begin
     'low_watermark',i.low_watermark,'refill_batch',i.refill_batch,
     'max_session_questions',i.max_session_questions,
     'available',counts.available,'reserved',counts.reserved,'used',counts.used,
+    'family_count',counts.family_count,'variant_count',counts.variant_count,
     'pending_review',counts.pending_review,'rejected',counts.rejected,
     'jobs',coalesce(jobs.items,'[]'::jsonb)
   ) order by i.subject_id,i.lesson_id),'[]'::jsonb)
@@ -981,6 +982,11 @@ begin
         select 1 from public.student_question_exposures e
         where e.question_id=q.id and e.exposure_count>0
       ))::integer as used,
+      count(distinct q.family_id) filter(where q.status='published')::integer as family_count,
+      count(*) filter(where q.status='published' and exists(
+        select 1 from public.practice_questions sibling
+        where sibling.family_id=q.family_id and sibling.id<>q.id and sibling.status='published'
+      ))::integer as variant_count,
       count(*) filter(where q.status in ('draft','review'))::integer as pending_review,
       count(*) filter(where q.status='rejected')::integer as rejected
     from public.practice_questions q where q.lesson_id=i.lesson_id
