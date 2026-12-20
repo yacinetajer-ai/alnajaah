@@ -163,6 +163,9 @@ begin
   if v_attempt is null or v_result->>'score'<>'100.00' then raise exception 'FAIL_valid_session_answer_not_graded'; end if;
   v_again:=public.submit_practice_session(v_session_a,v_answers);
   if (v_again->>'attempt_id')::uuid is distinct from v_attempt then raise exception 'FAIL_submission_not_idempotent'; end if;
+  -- Completed attempts remain reviewable; the session-expiry guard only blocks in-progress learner writes.
+  update public.practice_attempt_answers set feedback=coalesce(feedback,'')||' مراجعة اختبارية'
+  where attempt_id=v_attempt and question_id=v_question_ids[1];
 
   -- Only the super-admin can create a sibling variant, and it stays in the same family.
   perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
