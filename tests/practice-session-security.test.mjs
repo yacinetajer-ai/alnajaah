@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const migration = await readFile(new URL('../supabase/migrations/20261220190000_secure_practice_sessions_inventory_families.sql', import.meta.url), 'utf8');
+const basePracticeMigration = await readFile(new URL('../supabase/migrations/20261218084046_add_adaptive_practice_and_spaced_review.sql', import.meta.url), 'utf8');
 const practiceLab = await readFile(new URL('../src/practice-lab.js', import.meta.url), 'utf8');
 const learningPaths = await readFile(new URL('../src/learning-paths.js', import.meta.url), 'utf8');
 const workflow = await readFile(new URL('../.github/workflows/validate.yml', import.meta.url), 'utf8');
@@ -13,12 +14,12 @@ test('students cannot enumerate the question bank and legacy arbitrary-question 
   assert.match(migration, /revoke select on public\.practice_questions from public,anon/);
   assert.match(migration, /revoke all on function public\.submit_practice_attempt\(jsonb,text\) from public,anon,authenticated/);
   assert.match(migration, /revoke all on function public\.start_learning_stage_attempt\(uuid\[\],uuid\) from public,anon,authenticated/);
-  assert.match(migration, /revoke all on public\.practice_answer_keys from anon, authenticated/);
+  assert.match(basePracticeMigration, /revoke all on public\.practice_answer_keys from anon, authenticated/);
 });
 
 test('session creation returns only server-assigned question fields and validates active student ownership', () => {
   assert.match(migration, /create or replace function public\.start_practice_session/);
-  assert.match(migration, /v_profile\.role='student'/);
+  assert.match(migration, /p\.role='student'/);
   assert.match(migration, /create or replace function public\.practice_session_payload/);
   assert.match(migration, /'questions',v_questions/);
   assert.doesNotMatch(migration.slice(migration.indexOf('create or replace function public.practice_session_payload'), migration.indexOf('create or replace function public.start_practice_session')), /correct_answer/);
