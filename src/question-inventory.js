@@ -113,6 +113,7 @@ export function selectUnseenQuestionVariants(candidates = [], exposures = [], re
     String(a.item.created_at || "").localeCompare(String(b.item.created_at || "")) ||
     String(a.item.id).localeCompare(String(b.item.id))
   );
+  if (limit === 0) return [];
   const selected = [];
   const usedFamilies = new Set();
   for (const entry of ranked) {
