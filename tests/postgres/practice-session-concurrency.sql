@@ -90,11 +90,11 @@ begin
   -- Same student + same stage: overlapping RPC requests must resolve to the
   -- exact same session and learning attempt, not duplicate rows.
   if dblink_send_query('same_student_a',
-    $q$select public.test_concurrent_start('00000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',2)$q$)<>1 then
+    'select public.test_concurrent_start(''00000000-0000-0000-0000-000000000001'',''20000000-0000-0000-0000-000000000001'',2)')<>1 then
     raise exception 'FAIL_concurrent_start_request_a_not_sent';
   end if;
   if dblink_send_query('same_student_b',
-    $$select public.test_concurrent_start('00000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',2)$$)<>1 then
+    'select public.test_concurrent_start(''00000000-0000-0000-0000-000000000001'',''20000000-0000-0000-0000-000000000001'',2)')<>1 then
     raise exception 'FAIL_concurrent_start_request_b_not_sent';
   end if;
   select result into v_a from dblink_get_result('same_student_a') as t(result jsonb);
@@ -141,7 +141,7 @@ begin
   -- The same student can start a different lesson stage while the first
   -- session remains active; its lock scope must not be global per student.
   if dblink_send_query('same_student_a',
-    $select public.test_concurrent_start('00000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',2)$)<>1 then
+    'select public.test_concurrent_start(''00000000-0000-0000-0000-000000000001'',''20000000-0000-0000-0000-000000000001'',2)')<>1 then
     raise exception 'FAIL_same_stage_resume_request_not_sent';
   end if;
   if dblink_send_query('same_student_b',
@@ -171,11 +171,11 @@ begin
   -- Independent students may start in parallel; SKIP LOCKED must prevent the
   -- same question being assigned to both active sessions.
   if dblink_send_query('different_student_a',
-    $$select public.test_concurrent_start('00000000-0000-0000-0000-000000000007','20000000-0000-0000-0000-000000000001',1)$$)<>1 then
+    'select public.test_concurrent_start(''00000000-0000-0000-0000-000000000007'',''20000000-0000-0000-0000-000000000001'',1)')<>1 then
     raise exception 'FAIL_concurrent_student_a_not_sent';
   end if;
   if dblink_send_query('different_student_b',
-    $$select public.test_concurrent_start('00000000-0000-0000-0000-000000000008','20000000-0000-0000-0000-000000000001',1)$$)<>1 then
+    'select public.test_concurrent_start(''00000000-0000-0000-0000-000000000008'',''20000000-0000-0000-0000-000000000001'',1)')<>1 then
     raise exception 'FAIL_concurrent_student_b_not_sent';
   end if;
   select result into v_c from dblink_get_result('different_student_a') as t(result jsonb);
