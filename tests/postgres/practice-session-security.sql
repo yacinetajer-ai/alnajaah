@@ -238,6 +238,9 @@ begin
   if has_table_privilege('anon','public.practice_questions','SELECT') then
     raise exception 'FAIL_anon_has_question_bank_select';
   end if;
+  if exists(select 1 from pg_policies where schemaname='public' and tablename='practice_questions' and policyname='practice_questions_read_published') then
+    raise exception 'FAIL_legacy_public_question_policy_still_exists';
+  end if;
   if has_table_privilege('authenticated','public.practice_answer_keys','SELECT') then
     raise exception 'FAIL_authenticated_has_answer_key_select';
   end if;
