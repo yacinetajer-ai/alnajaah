@@ -36,6 +36,10 @@ test('provider failure classifier distinguishes credentials, missing models, quo
   assert.equal(classifyProviderFailure('HTTP 401 — مفتاح API غير صحيح'), 'invalid_key');
   assert.equal(classifyProviderFailure('HTTP 404 — النموذج أو المسار غير موجود'), 'model_not_found');
   assert.equal(classifyProviderFailure('HTTP 429 — تجاوز الحصة أو حد السرعة'), 'quota_exhausted');
+  assert.equal(classifyProviderFailure('HTTP 402: request requires more credits'), 'quota_exhausted');
+  assert.equal(classifyProviderFailure('HTTP 400: credit balance is too low'), 'quota_exhausted');
+  assert.equal(classifyProviderFailure('HTTP 410: model reached end of life'), 'model_retired');
+  assert.equal(classifyProviderFailure('HTTP 400: not a valid model ID'), 'model_not_found');
   assert.equal(classifyProviderFailure('AbortError timeout'), 'timeout');
   assert.equal(classifyProviderFailure('HTTP 503'), 'provider_unavailable');
   assert.equal(classifyProviderFailure('invalid_structured_output: JSON'), 'invalid_output');
