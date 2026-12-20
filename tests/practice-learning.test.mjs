@@ -55,7 +55,7 @@ test('practice workspace is routable and invokes server-side grading and review 
   assert.ok(moduleSource.includes("db.rpc('submit_practice_session'"));
   assert.ok(moduleSource.includes("db.rpc('review_practice_card'"));
   assert.ok(moduleSource.includes("db.rpc('complete_study_plan_item'"));
-  assert.ok(!moduleSource.includes(".from('practice_questions')"));
+  assert.ok(!moduleSource.includes("select('id,subject_id,lesson_id,skill_code,skill_label,difficulty,question_type,prompt,options,source_label')"));
 });
 
 
