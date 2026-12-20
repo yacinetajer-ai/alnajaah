@@ -201,6 +201,8 @@ begin
     raise exception 'FAIL_learning_stage_session_not_created';
   end if;
   v_attempt:=(v_learning->>'attempt_id')::uuid;
+  select array_agg((q->>'id')::uuid) into v_question_ids
+  from jsonb_array_elements(v_learning->'questions') q;
   if jsonb_array_length((public.get_learning_stage_session(v_attempt))->'questions')<>2 then
     raise exception 'FAIL_learning_stage_session_not_resumable';
   end if;
