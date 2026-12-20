@@ -15,6 +15,7 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
   let practiceSessionId = '';
   let activeIndex = 0;
   let answers = new Map();
+  let practiceAnswerVersions = new Map();
   let revealedCard = false;
   let currentReviewCard = null;
   let lastResult = null;
@@ -337,6 +338,11 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
       activeQuestions = data.questions;
       activeIndex = 0;
       answers = new Map();
+      practiceAnswerVersions = new Map();
+      for (const question of activeQuestions) {
+        practiceAnswerVersions.set(question.id, Number(question.answer_version || 0));
+        if (question.response !== null && question.response !== undefined) answers.set(question.id, question.response);
+      }
       lastResult = null;
       $('practiceResult').innerHTML = '';
       $('practiceSession').classList.remove('hidden');
@@ -379,31 +385,54 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
       '<div class="flex flex-wrap justify-between gap-2 mt-5"><button id="practicePrevious" type="button" class="btn soft"' +
       (activeIndex === 0 ? ' disabled' : '') + '>السابق</button><button id="practiceNext" type="button" class="btn primary">' +
       (activeIndex === activeQuestions.length - 1 ? 'مراجعة الإجابات' : 'التالي') + '</button></div>';
-    $('practicePrevious')?.addEventListener('click', () => { saveCurrentAnswer(); activeIndex = Math.max(0, activeIndex - 1); renderActiveQuestion(); });
-    $('practiceNext')?.addEventListener('click', () => {
-      saveCurrentAnswer();
+    $('practicePrevious')?.addEventListener('click', async () => {
+      if (!await saveCurrentAnswer()) return;
+      activeIndex = Math.max(0, activeIndex - 1);
+      renderActiveQuestion();
+    });
+    $('practiceNext')?.addEventListener('click', async () => {
+      if (!await saveCurrentAnswer()) return;
       if (activeIndex < activeQuestions.length - 1) { activeIndex += 1; renderActiveQuestion(); }
       else renderSubmissionReview();
     });
   }
 
-  function saveCurrentAnswer() {
+  async function saveCurrentAnswer() {
     const question = activeQuestions[activeIndex];
-    if (!question) return;
-    let response;
+    if (!question) return true;
+    let response = null;
     if (question.question_type === 'multiple_choice') {
       const selected = document.querySelector('input[name="practiceAnswer"]:checked');
-      if (!selected) { answers.delete(question.id); return; }
-      try { response = JSON.parse(selected.value); } catch { return; }
+      if (selected) {
+        try { response = JSON.parse(selected.value); } catch { return false; }
+      }
     } else if (question.question_type === 'true_false') {
       const selected = document.querySelector('input[name="practiceAnswer"]:checked');
-      if (!selected) { answers.delete(question.id); return; }
-      response = selected.value === 'true';
+      if (selected) response = selected.value === 'true';
     } else {
-      response = $('practiceFreeAnswer')?.value?.trim() || '';
+      response = $('practiceFreeAnswer')?.value?.trim() || null;
     }
-    if (response !== '') answers.set(question.id, response);
-    else answers.delete(question.id);
+    if (response === null || response === '') answers.delete(question.id);
+    else answers.set(question.id, response);
+
+    if (!practiceSessionId) return false;
+    const expectedVersion = practiceAnswerVersions.get(question.id) || 0;
+    const { data, error } = await db.rpc('save_practice_session_answer', {
+      p_session_id: practiceSessionId,
+      p_question_id: question.id,
+      p_response: response,
+      p_expected_version: expectedVersion
+    });
+    if (error) {
+      const message = error.code === '40001'
+        ? 'تغيرت إجابة هذا السؤال من جلسة أخرى. أعد تحميل جلسة التدريب لاستعادة آخر نسخة.'
+        : 'تعذر حفظ إجابتك في الجلسة الخادمية. لم ننتقل إلى السؤال التالي.';
+      setStatus(message, true);
+      notify(message);
+      return false;
+    }
+    practiceAnswerVersions.set(question.id, Number(data?.answer_version ?? expectedVersion + 1));
+    return true;
   }
 
   function renderSubmissionReview() {
@@ -438,6 +467,7 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
     lastQuestions = [...activeQuestions];
     activeQuestions = [];
     practiceSessionId = '';
+    practiceAnswerVersions = new Map();
     $('practiceSession').classList.add('hidden');
     renderResult(data);
     await loadStudentProgress();
