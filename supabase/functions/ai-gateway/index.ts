@@ -282,7 +282,10 @@ Deno.serve(async (req: Request) => {
           if(/HTTP 429|HTTP 5\d\d/.test(message))await new Promise(resolve=>setTimeout(resolve,Math.min(500*Math.pow(2,Math.min(failures.length-1,2)),2000)));
         }
       }
-      return json({error:providers?.length?"تعذر الحصول على إجابة من النماذج المفعلة.":failures.length?"تعذر الاتصال بالنموذج.":"لم يُفعّل أي نموذج ذكاء اصطناعي بعد.",fallback_errors:failures},503,headers);
+      const exhaustedMessage=questionGeneration&&(providers||[]).length>0&&eligibleProviders.length===0
+        ?"لا يوجد نموذج اجتاز اختبار JSON البنيوي بعد. اختبر النماذج من لوحة الإدارة قبل توليد الأسئلة."
+        :providers?.length?"تعذر الحصول على إجابة من النماذج المفعلة.":failures.length?"تعذر الاتصال بالنموذج.":"لم يُفعّل أي نموذج ذكاء اصطناعي بعد.";
+      return json({error:exhaustedMessage,fallback_errors:failures},503,headers);
     }
     return json({error:"عملية غير معروفة."},400,headers);
   } catch(err) {
