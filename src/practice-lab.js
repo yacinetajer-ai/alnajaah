@@ -661,7 +661,7 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
       return;
     }
     $('questionAuthorPanel')?.classList.remove('hidden');
-    const [{ data, error }, cards, inventory] = await Promise.all([
+    const [{ data, error }, cards, inventory, publishedQuestions] = await Promise.all([
       db.from('practice_questions')
         .select('id,subject_id,lesson_id,prompt,question_type,difficulty,skill_label,source_label,status,subjects(name)')
         .in('status', ['draft', 'review'])
@@ -670,8 +670,27 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
       db.from('review_cards').select('id,front,source_label,status,subjects(name)')
         .in('status', ['draft', 'review'])
         .order('created_at', { ascending: false }).limit(50),
-      db.rpc('get_practice_inventory_dashboard')
+      db.rpc('get_practice_inventory_dashboard'),
+      db.from('practice_questions')
+        .select('id,subject_id,lesson_id,prompt,skill_code,difficulty,question_type,source_label,subjects(name)')
+        .eq('status', 'published')
+        .order('created_at', { ascending: false })
+        .limit(100)
     ]);
+    const variantSelect = $('practiceVariantOriginal');
+    if (variantSelect) {
+      variantSelect.innerHTML = '<option value="">اختر السؤال الأصلي...</option>' + (publishedQuestions.data || []).map(item =>
+        '<option value="' + escapeHtml(item.id) + '"' +
+        ' data-subject-id="' + escapeHtml(item.subject_id) + '"' +
+        ' data-lesson-id="' + escapeHtml(item.lesson_id || '') + '"' +
+        ' data-skill-code="' + escapeHtml(item.skill_code || '') + '"' +
+        ' data-difficulty="' + Number(item.difficulty || 2) + '"' +
+        ' data-question-type="' + escapeHtml(item.question_type || '') + '"' +
+        ' data-source-label="' + escapeHtml(item.source_label || '') + '">' +
+        escapeHtml((item.subjects?.name || '') + ' · ' + item.prompt) + '</option>'
+      ).join('');
+      if (publishedQuestions.error) variantSelect.innerHTML = '<option value="">تعذر تحميل الأسئلة المنشورة</option>';
+    }
     const inventoryTarget = $('practiceInventoryRows');
     if (inventoryTarget) {
       if (inventory.error) {
@@ -917,6 +936,52 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
   $('questionGenerationSubject')?.addEventListener('change', event => loadQuestionGenerationLessons(event.target.value));
   $('questionGenerationForm')?.addEventListener('submit', generateQuestionDrafts);
   $('reviewCardAuthorForm')?.addEventListener('submit', createReviewCard);
+  $('practiceVariantCreate')?.addEventListener('click', async () => {
+    if (currentProfile()?.role !== 'super_admin') return notify('إنشاء الصيغ البديلة متاح للمسؤول الأعلى فقط.');
+    const select = $('practiceVariantOriginal');
+    const option = select?.selectedOptions?.[0];
+    if (!option?.value) return notify('اختر السؤال الأصلي أولاً.');
+    const prompt = $('practiceVariantPrompt')?.value?.trim() || '';
+    const answerText = $('practiceVariantAnswer')?.value?.trim() || '';
+    let correctAnswer;
+    let options = [];
+    try {
+      correctAnswer = JSON.parse(answerText);
+      const rawOptions = $('practiceVariantOptions')?.value?.trim() || '';
+      options = rawOptions ? JSON.parse(rawOptions) : [];
+    } catch {
+      return notify('صيغة JSON للإجابة أو الخيارات غير صحيحة.');
+    }
+    if (option.dataset.questionType === 'multiple_choice' && !Array.isArray(options)) {
+      return notify('خيارات السؤال يجب أن تكون مصفوفة JSON.');
+    }
+    const button = $('practiceVariantCreate');
+    button.disabled = true;
+    const { data, error } = await db.rpc('admin_create_question_variant', {
+      p_original_question_id: option.value,
+      p_payload: {
+        subject_id: option.dataset.subjectId,
+        lesson_id: option.dataset.lessonId || null,
+        skill_code: option.dataset.skillCode,
+        difficulty: Number(option.dataset.difficulty),
+        question_type: option.dataset.questionType,
+        prompt,
+        options,
+        correct_answer: correctAnswer,
+        explanation: $('practiceVariantExplanation')?.value?.trim() || '',
+        source_label: option.dataset.sourceLabel || 'صيغة بديلة من سؤال منشور'
+      }
+    });
+    button.disabled = false;
+    if (error) return notify('تعذر إنشاء الصيغة البديلة: ' + error.message);
+    $('practiceVariantPrompt').value = '';
+    $('practiceVariantOptions').value = '';
+    $('practiceVariantAnswer').value = '';
+    $('practiceVariantExplanation').value = '';
+    notify('حُفظت الصيغة البديلة كمسودة. لم تُنشر وتحتاج إلى مراجعة بشرية.');
+    await loadAdminQueue();
+  });
+
   $('practiceInventoryRows')?.addEventListener('click', async event => {
     const button = event.target.closest('[data-update-inventory-policy]');
     if (!button) return;
