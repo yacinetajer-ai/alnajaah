@@ -2,7 +2,7 @@ name: Validate and build Alnajaah
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/success-5-execution-baseline]
   pull_request:
     branches: [main]
 
