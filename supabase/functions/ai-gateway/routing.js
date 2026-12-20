@@ -48,7 +48,7 @@ export function transitionProviderCircuit(provider = {}, outcome = {}, options =
     };
   }
   const failureCode = String(outcome.failureCode || status);
-  if (["quota_exhausted", "invalid_key", "permission_denied", "model_retired", "model_not_found"].includes(failureCode)) {
+  if (["quota_exhausted", "invalid_key", "permission_denied", "model_retired", "model_not_found", "invalid_output"].includes(failureCode)) {
     return { ...provider, circuit_state: provider.circuit_state || "closed", consecutive_failures: Number(provider.consecutive_failures || 0), circuit_open_until: provider.circuit_open_until || null };
   }
   const currentState = providerCircuitStatus(provider, nowMs).state;
