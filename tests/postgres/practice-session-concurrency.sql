@@ -46,7 +46,7 @@ exception
 end;
 $$;
 
-do $$
+do $test$
 declare
   v_conn text := 'dbname='||current_database()||' host=127.0.0.1 port=5432 user=postgres password=postgres';
   v_a jsonb;
@@ -146,7 +146,7 @@ begin
   perform dblink_disconnect('different_student_a');
   perform dblink_disconnect('different_student_b');
 end;
-$$;
+$test$;
 
 drop function public.test_concurrent_start(uuid,uuid,integer);
 drop function public.test_concurrent_save(uuid,uuid,uuid,jsonb);
