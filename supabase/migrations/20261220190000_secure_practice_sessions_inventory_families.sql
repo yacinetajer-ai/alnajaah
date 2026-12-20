@@ -997,7 +997,7 @@ begin
       last_error='انتهت مهلة المهمة بعد استنفاد محاولات الاستئناف.',
       updated_at=now()
   where jobs.status in ('claimed','running')
-    and jobs.lease_expires_at<=now() and jobs.attempt_count>=5;
+    and jobs.lease_expires_at<=clock_timestamp() and jobs.attempt_count>=5;
   return query
   with due as (
     select j.id
@@ -1012,7 +1012,7 @@ begin
   ), claimed as (
     update public.practice_inventory_jobs j
     set status='running',attempt_count=j.attempt_count+1,
-        lease_expires_at=now()+interval '15 minutes',
+        lease_expires_at=clock_timestamp()+interval '15 minutes',
         lease_token=gen_random_uuid(),updated_at=now()
     from due where j.id=due.id
     returning j.id,j.lesson_id,j.subject_id,j.requested_count,j.accepted_count,
@@ -1039,10 +1039,10 @@ begin
     raise exception 'invalid_inventory_lease_duration';
   end if;
   update public.practice_inventory_jobs
-  set lease_expires_at=greatest(lease_expires_at,now()+make_interval(mins=>p_lease_minutes)),
+  set lease_expires_at=greatest(lease_expires_at,clock_timestamp()+make_interval(mins=>p_lease_minutes)),
       updated_at=now()
   where id=p_job_id and status='running'
-    and lease_token=p_lease_token and lease_expires_at>now()
+    and lease_token=p_lease_token and lease_expires_at>clock_timestamp()
   returning lease_expires_at into v_expires;
   if not found then raise exception 'inventory_job_lease_lost' using errcode='40001'; end if;
   return v_expires;
@@ -1072,7 +1072,7 @@ begin
   if not found then raise exception 'inventory_job_not_found'; end if;
   if v_job.status not in ('running','claimed')
     or v_job.lease_token is distinct from p_lease_token
-    or v_job.lease_expires_at is null or v_job.lease_expires_at<=now() then
+    or v_job.lease_expires_at is null or v_job.lease_expires_at<=clock_timestamp() then
     raise exception 'inventory_job_lease_lost' using errcode='40001';
   end if;
   if p_accepted_count is null or p_accepted_count<0 or p_accepted_count>v_job.requested_count then
