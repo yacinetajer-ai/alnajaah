@@ -11,6 +11,8 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
 
   let questions = [];
   let activeQuestions = [];
+  let lastQuestions = [];
+  let practiceSessionId = '';
   let activeIndex = 0;
   let answers = new Map();
   let revealedCard = false;
@@ -281,23 +283,13 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
   }
 
   async function loadQuestionBank() {
-    const { data, error } = await db.from('practice_questions')
-      .select('id,subject_id,lesson_id,skill_code,skill_label,difficulty,question_type,prompt,options,source_label')
-      .eq('status', 'published')
-      .order('created_at', { ascending: false })
-      .limit(250);
-    if (error) {
-      if (error.code === '42P01' || /practice_questions/i.test(error.message || '')) {
-        setStatus('منظومة التدريب قيد التهيئة. سيظهر بنك الأسئلة بعد اعتماد ترحيل قاعدة البيانات.', true);
-        return;
-      }
-      setStatus('تعذر تحميل بنك الأسئلة: ' + error.message, true);
-      return;
-    }
-    questions = data || [];
+    // Never enumerate the published bank in the browser. A student's questions
+    // are returned only by start_practice_session for that student's own session.
+    questions = [];
     const count = $('practiceQuestionCount');
-    if (count) count.textContent = String(questions.length);
-    renderQuestionBankState();
+    if (count) count.textContent = 'محمية';
+    const target = $('practiceBankSummary');
+    if (target) target.innerHTML = '<div class="card p-4"><b>بنك الأسئلة محمي</b><p class="muted text-sm mt-2 leading-7">لا تُحمّل الأسئلة إلى المتصفح قبل بدء التدريب. يخصص الخادم أسئلة كل جلسة للتلميذ صاحبها فقط.</p></div>';
   }
 
   function renderQuestionBankState() {
@@ -315,34 +307,48 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
       ).join('') + '</div>';
   }
 
-  function getFilteredQuestions() {
-    const subjectId = $('practiceSubject')?.value || '';
-    const difficulty = $('practiceDifficulty')?.value || '';
-    return questions.filter((question) =>
-      (!subjectId || question.subject_id === subjectId) &&
-      (!difficulty || String(question.difficulty) === difficulty)
-    );
-  }
-
-  function startPractice() {
+  async function startPractice() {
     if (!currentUser() || currentProfile()?.role !== 'student') {
       notify('سجّل الدخول بحساب تلميذ لبدء التدريب وحفظ النتائج.');
       return;
     }
-    const pool = getFilteredQuestions();
-    const requested = Math.min(30, Math.max(1, Number($('practiceCount')?.value || 10)));
-    if (!pool.length) {
-      setStatus('لا توجد أسئلة معتمدة تطابق هذه التصفية بعد. اختر مادة أخرى أو انتظر اعتماد أسئلة موثقة.');
-      return;
+    if (busy) return;
+    const requested = Math.min(20, Math.max(1, Number($('practiceCount')?.value || 10)));
+    const subjectId = $('practiceSubject')?.value || null;
+    const difficultyValue = $('practiceDifficulty')?.value || '';
+    const difficulty = difficultyValue ? Number(difficultyValue) : null;
+    const mode = $('practiceMode')?.value || 'practice';
+    const button = $('practiceStart');
+    if (button) { button.disabled = true; button.textContent = 'جار تخصيص الأسئلة...'; }
+    setStatus('يتحقق الخادم من صلاحيتك ثم يخصص أسئلة غير محجوزة لهذه الجلسة...');
+    try {
+      const { data, error } = await db.rpc('start_practice_session', {
+        p_subject_id: subjectId,
+        p_lesson_id: null,
+        p_mode: mode,
+        p_difficulty: difficulty,
+        p_question_count: requested
+      });
+      if (error) throw error;
+      if (!data?.session_id || !Array.isArray(data.questions) || !data.questions.length) {
+        throw new Error('لم تتوفر أسئلة معتمدة كافية لإنشاء جلسة تدريب.');
+      }
+      practiceSessionId = data.session_id;
+      activeQuestions = data.questions;
+      activeIndex = 0;
+      answers = new Map();
+      lastResult = null;
+      $('practiceResult').innerHTML = '';
+      $('practiceSession').classList.remove('hidden');
+      setStatus('بدأت جلسة تدريب آمنة؛ الأسئلة المخصصة لك فقط ظاهرة الآن.');
+      renderActiveQuestion();
+      $('practiceSession').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (error) {
+      setStatus('تعذر بدء جلسة التدريب: ' + String(error?.message || error), true);
+      notify('تعذر بدء جلسة التدريب: ' + String(error?.message || error));
+    } finally {
+      if (button) { button.disabled = false; button.textContent = 'ابدأ التدريب'; }
     }
-    activeQuestions = [...pool].sort(() => Math.random() - 0.5).slice(0, requested);
-    activeIndex = 0;
-    answers = new Map();
-    lastResult = null;
-    $('practiceResult').innerHTML = '';
-    $('practiceSession').classList.remove('hidden');
-    renderActiveQuestion();
-    $('practiceSession').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function renderActiveQuestion() {
@@ -421,7 +427,7 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
       response: answers.has(question.id) ? answers.get(question.id) : null
     }));
     const mode = $('practiceMode')?.value || 'practice';
-    const { data, error } = await db.rpc('submit_practice_attempt', { p_answers: payload, p_mode: mode });
+    const { data, error } = await db.rpc('submit_practice_session', { p_session_id: practiceSessionId, p_answers: payload });
     busy = false;
     if (error) {
       if (button) { button.disabled = false; button.textContent = 'تسليم الإجابات والتصحيح'; }
@@ -429,7 +435,9 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
       return;
     }
     lastResult = data;
+    lastQuestions = [...activeQuestions];
     activeQuestions = [];
+    practiceSessionId = '';
     $('practiceSession').classList.add('hidden');
     renderResult(data);
     await loadStudentProgress();
@@ -444,7 +452,7 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
       escapeHtml(score) + '</h3><p class="text-sm muted mt-1">' + result.correct_count + ' إجابة صحيحة من ' + result.objective_questions + ' سؤال موضوعي</p></div>' +
       '<div class="text-sm"><p>عدد الأسئلة: ' + result.total_questions + '</p><p>تحتاج مراجعة بشرية: ' + result.pending_review_count + '</p></div></div>' +
       '<div class="mt-4 space-y-3">' + (result.answers || []).map((answer, index) => {
-        const question = questions.find((item) => item.id === answer.question_id);
+        const question = lastQuestions.find((item) => item.id === answer.question_id);
         return '<div class="rounded-xl bg-slate-50 p-3"><b>السؤال ' + (index + 1) + ': ' +
           (answer.is_correct === null ? 'محفوظ للمراجعة' : answer.is_correct ? 'إجابة صحيحة' : 'إجابة تحتاج إلى تصحيح') +
           '</b><p class="text-sm mt-1">' + escapeHtml(question?.prompt || '') + '</p>' +
