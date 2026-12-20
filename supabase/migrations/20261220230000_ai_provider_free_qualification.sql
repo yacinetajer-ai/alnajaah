@@ -129,8 +129,7 @@ begin
     and is_enabled=true
     and qualification_status='qualified_free'
     and free_tier_verified=true
-    and question_json_capable=true
-    and free_quota_remaining>0
+        and free_quota_remaining>0
     and free_verified_at<=clock_timestamp()
     and qualification_expires_at>clock_timestamp()
     and qualified_tasks @> array['question_generation']::text[]
