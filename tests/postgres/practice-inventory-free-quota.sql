@@ -6,8 +6,8 @@ declare
   v_remaining bigint;
 begin
   if has_function_privilege('anon','public.ai_reserve_free_question_generation_quota(uuid,integer)','EXECUTE')
-     or has_function_privilege('authenticated','public.ai_reserve_free_question_generation_quota(uuid)','EXECUTE')
-     or not has_function_privilege('service_role','public.ai_reserve_free_question_generation_quota(uuid)','EXECUTE') then
+     or has_function_privilege('authenticated','public.ai_reserve_free_question_generation_quota(uuid,integer)','EXECUTE')
+     or not has_function_privilege('service_role','public.ai_reserve_free_question_generation_quota(uuid,integer)','EXECUTE') then
     raise exception 'free_quota_reservation_grants_invalid';
   end if;
 
