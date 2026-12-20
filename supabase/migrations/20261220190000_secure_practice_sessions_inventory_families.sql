@@ -309,6 +309,7 @@ declare
   v_session_id uuid;
   v_existing public.practice_sessions%rowtype;
   v_count integer;
+  v_lesson_max integer:=20;
 begin
   select * into v_profile from public.profiles p
   where p.id=v_uid and p.is_active=true and p.role='student';
@@ -326,6 +327,9 @@ begin
     if not found then raise exception 'lesson_not_available' using errcode='42501'; end if;
     if p_subject_id is not null and p_subject_id<>v_lesson.subject_id then raise exception 'lesson_subject_mismatch'; end if;
     p_subject_id:=v_lesson.subject_id;
+    select max_session_questions into v_lesson_max
+    from public.practice_lesson_inventory where lesson_id=p_lesson_id;
+    p_question_count:=least(p_question_count,coalesce(v_lesson_max,20));
   end if;
   if p_subject_id is not null and not exists(
     select 1 from public.subjects s where s.id=p_subject_id and s.is_active=true
@@ -342,8 +346,7 @@ begin
     if v_existing.subject_id is distinct from p_subject_id
       or v_existing.lesson_id is distinct from p_lesson_id
       or v_existing.mode is distinct from p_mode
-      or v_existing.difficulty is distinct from p_difficulty
-      or v_existing.question_count is distinct from p_question_count then
+      or v_existing.difficulty is distinct from p_difficulty then
       raise exception 'active_practice_session_exists' using errcode='55000';
     end if;
     return public.practice_session_payload(v_existing.id);
