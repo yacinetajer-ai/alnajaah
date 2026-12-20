@@ -150,7 +150,7 @@ as $$ select exists(select 1 from public.profiles p where p.id=(select auth.uid(
 grant execute on function public.current_profile_role(),public.current_institution_id(),public.is_super_admin() to anon,authenticated,service_role;
 
 alter table public.practice_questions enable row level security;
-create policy practice_questions_select_scope on public.practice_questions
+create policy practice_questions_read_published on public.practice_questions
 for select to anon,authenticated using (status='published');
 grant select on public.practice_questions to anon,authenticated;
 
