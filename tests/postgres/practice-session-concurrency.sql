@@ -1,0 +1,152 @@
+\set ON_ERROR_STOP on
+
+-- Real multi-connection tests. This file runs against the isolated PostgreSQL
+-- service in GitHub Actions; no production credentials or data are used.
+create extension if not exists dblink;
+
+insert into auth.users(id) values
+('00000000-0000-0000-0000-000000000007'),
+('00000000-0000-0000-0000-000000000008')
+on conflict(id) do nothing;
+insert into public.profiles(id,role,is_active,institution_id) values
+('00000000-0000-0000-0000-000000000007','student',true,null),
+('00000000-0000-0000-0000-000000000008','student',true,null)
+on conflict(id) do nothing;
+
+create or replace function public.test_concurrent_start(p_uid uuid,p_lesson_id uuid,p_count integer)
+returns jsonb
+language plpgsql
+as $$
+declare
+  v_payload jsonb;
+  v_questions jsonb;
+begin
+  perform set_config('request.jwt.claim.sub',p_uid::text,false);
+  v_payload:=public.start_learning_stage_session(p_lesson_id,p_count);
+  select coalesce(jsonb_agg(question_id order by position),'[]'::jsonb)
+  into v_questions
+  from public.practice_session_questions
+  where session_id=(v_payload->>'session_id')::uuid;
+  return v_payload||jsonb_build_object('assigned_question_ids',v_questions);
+end;
+$$;
+
+create or replace function public.test_concurrent_save(
+  p_uid uuid,p_session_id uuid,p_question_id uuid,p_response jsonb
+)
+returns text
+language plpgsql
+as $$
+begin
+  perform set_config('request.jwt.claim.sub',p_uid::text,false);
+  perform public.save_practice_session_answer(p_session_id,p_question_id,p_response,0);
+  return 'saved';
+exception
+  when sqlstate '40001' then return 'conflict';
+end;
+$$;
+
+do $$
+declare
+  v_conn text := 'dbname='||current_database()||' host=127.0.0.1 port=5432 user=postgres password=postgres';
+  v_a jsonb;
+  v_b jsonb;
+  v_c jsonb;
+  v_d jsonb;
+  v_save_a text;
+  v_save_b text;
+  v_session uuid;
+  v_attempt uuid;
+  v_question uuid;
+  v_count integer;
+  v_overlap integer;
+begin
+  perform dblink_connect('same_student_a',v_conn);
+  perform dblink_connect('same_student_b',v_conn);
+
+  -- Same student + same stage: overlapping RPC requests must resolve to the
+  -- exact same session and learning attempt, not duplicate rows.
+  if dblink_send_query('same_student_a',
+    $$select public.test_concurrent_start('00000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',2)$$)<>1 then
+    raise exception 'FAIL_concurrent_start_request_a_not_sent';
+  end if;
+  if dblink_send_query('same_student_b',
+    $$select public.test_concurrent_start('00000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',2)$$)<>1 then
+    raise exception 'FAIL_concurrent_start_request_b_not_sent';
+  end if;
+  select result into v_a from dblink_get_result('same_student_a') as t(result jsonb);
+  select result into v_b from dblink_get_result('same_student_b') as t(result jsonb);
+
+  if (v_a->>'session_id')::uuid is distinct from (v_b->>'session_id')::uuid
+    or (v_a->>'attempt_id')::uuid is distinct from (v_b->>'attempt_id')::uuid
+    or v_a->'assigned_question_ids' is distinct from v_b->'assigned_question_ids' then
+    raise exception 'FAIL_concurrent_same_student_start_not_idempotent';
+  end if;
+  v_session:=(v_a->>'session_id')::uuid;
+  v_attempt:=(v_a->>'attempt_id')::uuid;
+  select count(*) into v_count
+  from public.practice_attempts
+  where student_id='00000000-0000-0000-0000-000000000001'
+    and context->>'practice_session_id'=v_session::text;
+  if v_count<>1 then raise exception 'FAIL_concurrent_duplicate_learning_attempt'; end if;
+
+  -- Two simultaneous writes with the same expected version: exactly one wins.
+  v_question:=(v_a->'assigned_question_ids'->>0)::uuid;
+  if dblink_send_query('same_student_a',
+    format($q$select public.test_concurrent_save('00000000-0000-0000-0000-000000000001','%s','%s','"A"'::jsonb)$q$,v_session,v_question))<>1 then
+    raise exception 'FAIL_concurrent_save_request_a_not_sent';
+  end if;
+  if dblink_send_query('same_student_b',
+    format($q$select public.test_concurrent_save('00000000-0000-0000-0000-000000000001','%s','%s','"B"'::jsonb)$q$,v_session,v_question))<>1 then
+    raise exception 'FAIL_concurrent_save_request_b_not_sent';
+  end if;
+  select result into v_save_a from dblink_get_result('same_student_a') as t(result text);
+  select result into v_save_b from dblink_get_result('same_student_b') as t(result text);
+  if (case when v_save_a='saved' then 1 else 0 end)+(case when v_save_b='saved' then 1 else 0 end)<>1
+    or (case when v_save_a='conflict' then 1 else 0 end)+(case when v_save_b='conflict' then 1 else 0 end)<>1 then
+    raise exception 'FAIL_concurrent_answer_version_not_serialized: %, %',v_save_a,v_save_b;
+  end if;
+  if (select answer_version from public.practice_session_answers
+      where session_id=v_session and question_id=v_question)<>1 then
+    raise exception 'FAIL_concurrent_answer_saved_more_than_once';
+  end if;
+
+  perform dblink_disconnect('same_student_a');
+  perform dblink_disconnect('same_student_b');
+
+  perform dblink_connect('different_student_a',v_conn);
+  perform dblink_connect('different_student_b',v_conn);
+
+  -- Independent students may start in parallel; SKIP LOCKED must prevent the
+  -- same question being assigned to both active sessions.
+  if dblink_send_query('different_student_a',
+    $$select public.test_concurrent_start('00000000-0000-0000-0000-000000000007','20000000-0000-0000-0000-000000000001',1)$$)<>1 then
+    raise exception 'FAIL_concurrent_student_a_not_sent';
+  end if;
+  if dblink_send_query('different_student_b',
+    $$select public.test_concurrent_start('00000000-0000-0000-0000-000000000008','20000000-0000-0000-0000-000000000001',1)$$)<>1 then
+    raise exception 'FAIL_concurrent_student_b_not_sent';
+  end if;
+  select result into v_c from dblink_get_result('different_student_a') as t(result jsonb);
+  select result into v_d from dblink_get_result('different_student_b') as t(result jsonb);
+
+  if (v_c->>'session_id')::uuid=(v_d->>'session_id')::uuid then
+    raise exception 'FAIL_different_students_shared_session';
+  end if;
+  select count(*) into v_overlap
+  from jsonb_array_elements_text(v_c->'assigned_question_ids') a(value)
+  join jsonb_array_elements_text(v_d->'assigned_question_ids') b(value) using(value);
+  if v_overlap<>0 then raise exception 'FAIL_question_assigned_to_two_concurrent_sessions'; end if;
+  if (select count(*) from public.practice_sessions
+      where id in ((v_c->>'session_id')::uuid,(v_d->>'session_id')::uuid)
+        and status='active')<>2 then
+    raise exception 'FAIL_concurrent_student_sessions_not_persisted';
+  end if;
+
+  perform dblink_disconnect('different_student_a');
+  perform dblink_disconnect('different_student_b');
+end;
+$$;
+
+drop function public.test_concurrent_start(uuid,uuid,integer);
+drop function public.test_concurrent_save(uuid,uuid,uuid,jsonb);
