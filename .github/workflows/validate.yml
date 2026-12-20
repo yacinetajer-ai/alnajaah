@@ -57,3 +57,34 @@ jobs:
           path: alnajaah-source-review.zip
           if-no-files-found: error
           retention-days: 30
+
+  postgres-security:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: alnajaah_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d alnajaah_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: alnajaah_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap isolated Supabase-compatible test schema
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/practice-session-fixture.sql
+      - name: Apply the security migration to real PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261220190000_secure_practice_sessions_inventory_families.sql
+      - name: Verify RLS, session ownership, assigned questions and idempotent submission
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/practice-session-security.sql
