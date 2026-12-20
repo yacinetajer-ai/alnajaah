@@ -80,7 +80,10 @@ test("factory uses deterministic adapters to fill a 100-question review batch in
     },
     generateBatch: async (_candidate, request) => {
       generated++;
-      return Array.from({ length: request.count }, (_, index) => question((generated - 1) * 5 + index + 1));
+      return Array.from({ length: request.count }, (_, index) => {
+        const id = (generated - 1) * 5 + index + 1;
+        return question(id, { skill_code: "skill-" + id, learning_objective: "objective-" + id });
+      });
     },
     verifyAnswer: async () => ({ verified: true }),
     saveDraft: async item => {
