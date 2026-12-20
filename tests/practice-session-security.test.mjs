@@ -18,6 +18,7 @@ test('students cannot enumerate the question bank and legacy arbitrary-question 
   assert.match(migration, /revoke all on function public\.submit_practice_attempt\(jsonb,text\) from public,anon,authenticated/);
   assert.match(migration, /revoke all on function public\.start_learning_stage_attempt\(uuid\[\],uuid\) from public,anon,authenticated/);
   assert.match(basePracticeMigration, /revoke all on public\.practice_answer_keys from anon, authenticated/);
+  assert.match(migration, /revoke all on public\.practice_answer_keys from public,anon,authenticated/);
 });
 
 test('session creation returns only server-assigned question fields and validates active student ownership', () => {
