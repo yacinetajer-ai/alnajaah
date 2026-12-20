@@ -1,5 +1,25 @@
 begin;
 
+-- Provider health circuit state is metadata only; it stores no credentials.
+alter table public.ai_provider_configs
+  add column if not exists circuit_state text not null default 'closed',
+  add column if not exists consecutive_failures integer not null default 0,
+  add column if not exists circuit_open_until timestamptz,
+  add column if not exists last_success_at timestamptz;
+
+do $fn$
+begin
+  if not exists(select 1 from pg_constraint where conrelid='public.ai_provider_configs'::regclass and conname='ai_provider_configs_circuit_state_check') then
+    alter table public.ai_provider_configs add constraint ai_provider_configs_circuit_state_check
+      check (circuit_state in ('closed','open','half_open'));
+  end if;
+  if not exists(select 1 from pg_constraint where conrelid='public.ai_provider_configs'::regclass and conname='ai_provider_configs_consecutive_failures_check') then
+    alter table public.ai_provider_configs add constraint ai_provider_configs_consecutive_failures_check
+      check (consecutive_failures between 0 and 100);
+  end if;
+end;
+$fn$;
+
 -- Private, server-issued practice sessions. Students never receive direct SELECT
 -- on the question bank; only the session RPC returns assigned question payloads.
 create table if not exists public.practice_question_families (
