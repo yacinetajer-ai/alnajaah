@@ -14,6 +14,24 @@ as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 grant usage on schema auth to anon,authenticated,service_role;
 grant execute on function auth.uid() to anon,authenticated,service_role;
 
+create table public.ai_provider_configs(
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  provider_type text not null,
+  model_id text not null,
+  is_enabled boolean not null default false,
+  priority integer not null default 100,
+  last_status text not null default 'not_tested',
+  last_error text,
+  last_tested_at timestamptz,
+  secret_id uuid,
+  monthly_quota integer,
+  monthly_requests integer not null default 0,
+  quota_period date not null default current_date,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 create table public.institutions(id uuid primary key default gen_random_uuid());
 create table public.profiles(
   id uuid primary key references auth.users(id) on delete cascade,
