@@ -162,7 +162,7 @@ export async function runQuestionFactory({
   while (accepted.length < target && batches < batchLimit && providerIndex < eligible.length) {
     const provider = eligible[providerIndex];
     const requested = Math.min(size, target - accepted.length);
-    let generated = null;
+    let generated = null;\n    let selectedProvider = provider;
 
     // A batch gets at most one attempt per eligible provider. A failed provider
     // is skipped; no unbounded retry loop and no unqualified fallback is possible.
@@ -236,5 +236,5 @@ export async function runQuestionFactory({
       accepted.push(question);
       if (accepted.length >= target) break;
     }
-    onProgress({ batches, accepted: accepted.length, rejected, duplicates, provider: provider.name });
+    onProgress({ batches, accepted: accepted.length, rejected, duplicates, provider: selectedProvider.name });
   }
