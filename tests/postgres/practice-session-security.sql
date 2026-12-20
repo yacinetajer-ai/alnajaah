@@ -217,6 +217,7 @@ begin
   end;
 
   -- New lesson policies enter the queue without creating duplicate active jobs.
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
   perform public.admin_update_practice_lesson_inventory_policy(
     '20000000-0000-0000-0000-000000000001',5,100,5
   );
