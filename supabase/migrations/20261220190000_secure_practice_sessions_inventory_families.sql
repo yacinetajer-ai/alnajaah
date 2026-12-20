@@ -180,6 +180,20 @@ create table if not exists public.practice_session_questions (
   unique (session_id,position)
 );
 
+create table if not exists public.practice_session_answers (
+  session_id uuid not null,
+  question_id uuid not null,
+  response jsonb,
+  answer_state text not null default 'unanswered' check (answer_state in ('unanswered','answered')),
+  answer_version bigint not null default 0 check (answer_version>=0),
+  saved_at timestamptz,
+  primary key(session_id,question_id),
+  foreign key(session_id,question_id)
+    references public.practice_session_questions(session_id,question_id) on delete cascade
+);
+create index if not exists practice_session_answers_question_idx
+  on public.practice_session_answers(question_id);
+
 create index if not exists practice_sessions_student_active_idx
   on public.practice_sessions(student_id,created_at desc)
   where status='active';
@@ -202,13 +216,14 @@ create index if not exists student_question_exposures_family_idx
 alter table public.practice_question_families enable row level security;
 alter table public.practice_sessions enable row level security;
 alter table public.practice_session_questions enable row level security;
+alter table public.practice_session_answers enable row level security;
 alter table public.student_question_exposures enable row level security;
 
 revoke all on public.practice_question_families,public.practice_sessions,
-  public.practice_session_questions,public.student_question_exposures
+  public.practice_session_questions,public.practice_session_answers,public.student_question_exposures
   from public,anon,authenticated;
 grant all on public.practice_question_families,public.practice_sessions,
-  public.practice_session_questions,public.student_question_exposures to service_role;
+  public.practice_session_questions,public.practice_session_answers,public.student_question_exposures to service_role;
 
 -- A student may no longer enumerate published questions through REST/PostgREST.
 -- Teachers retain only their existing institution-scoped authoring visibility.
@@ -257,11 +272,14 @@ begin
     'id',q.id,'subject_id',q.subject_id,'lesson_id',q.lesson_id,
     'skill_code',q.skill_code,'skill_label',q.skill_label,
     'difficulty',q.difficulty,'question_type',q.question_type,
-    'prompt',q.prompt,'options',q.options,'max_points',coalesce(q.max_points,1)
+    'prompt',q.prompt,'options',q.options,'max_points',coalesce(q.max_points,1),
+    'response',sa.response,'answer_version',coalesce(sa.answer_version,0)
   ) order by sq.position),'[]'::jsonb)
   into v_questions
   from public.practice_session_questions sq
   join public.practice_questions q on q.id=sq.question_id
+  left join public.practice_session_answers sa
+    on sa.session_id=sq.session_id and sa.question_id=sq.question_id
   where sq.session_id=v_session.id;
 
   return jsonb_build_object(
@@ -379,6 +397,65 @@ begin
 end;
 $$;
 
+
+create or replace function public.save_practice_session_answer(
+  p_session_id uuid,
+  p_question_id uuid,
+  p_response jsonb,
+  p_expected_version bigint
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $fn$
+declare
+  v_uid uuid:=(select auth.uid());
+  v_session public.practice_sessions%rowtype;
+  v_version bigint;
+  v_saved_at timestamptz;
+begin
+  if not exists(select 1 from public.profiles p where p.id=v_uid and p.is_active=true and p.role='student') then
+    raise exception 'active_student_required' using errcode='42501';
+  end if;
+  if p_response is not null and octet_length(p_response::text)>12000 then raise exception 'answer_too_large'; end if;
+  select * into v_session from public.practice_sessions s
+  where s.id=p_session_id and s.student_id=v_uid for update;
+  if not found then raise exception 'practice_session_not_owned' using errcode='42501'; end if;
+  if v_session.status<>'active' then raise exception 'practice_session_not_active'; end if;
+  if v_session.expires_at<=now() then
+    update public.practice_sessions set status='expired' where id=p_session_id;
+    raise exception 'practice_session_expired';
+  end if;
+  if not exists(select 1 from public.practice_session_questions sq
+    where sq.session_id=p_session_id and sq.question_id=p_question_id) then
+    raise exception 'question_not_in_practice_session' using errcode='42501';
+  end if;
+
+  insert into public.practice_session_answers(session_id,question_id,response,answer_state,answer_version,saved_at)
+  values(p_session_id,p_question_id,p_response,
+    case when p_response is null or jsonb_typeof(p_response)='null' then 'unanswered' else 'answered' end,
+    1,clock_timestamp())
+  on conflict(session_id,question_id) do update
+  set response=excluded.response,
+      answer_state=excluded.answer_state,
+      answer_version=public.practice_session_answers.answer_version+1,
+      saved_at=excluded.saved_at
+  where public.practice_session_answers.answer_version=p_expected_version
+  returning answer_version,saved_at into v_version,v_saved_at;
+
+  if not found then
+    if not exists(select 1 from public.practice_session_answers sa
+      where sa.session_id=p_session_id and sa.question_id=p_question_id) then
+      raise exception 'question_not_in_practice_session' using errcode='42501';
+    end if;
+    raise exception 'answer_version_conflict' using errcode='40001';
+  end if;
+  return jsonb_build_object('session_id',p_session_id,'question_id',p_question_id,
+    'answer_version',v_version,'saved_at',v_saved_at);
+end;
+$fn$;
+
 create or replace function public.submit_practice_session(
   p_session_id uuid,
   p_answers jsonb
@@ -444,6 +521,15 @@ begin
   ) then raise exception 'answer_question_not_assigned_to_session' using errcode='42501'; end if;
 
   -- The legacy grading function is now reachable only through this owner-checked wrapper.
+  insert into public.practice_session_answers(session_id,question_id,response,answer_state,answer_version,saved_at)
+  select p_session_id,(x->>'question_id')::uuid,x->'response',
+    case when x->'response' is null or jsonb_typeof(x->'response')='null' then 'unanswered' else 'answered' end,
+    1,clock_timestamp()
+  from jsonb_array_elements(p_answers) x
+  on conflict(session_id,question_id) do update
+  set response=excluded.response,answer_state=excluded.answer_state,
+      answer_version=public.practice_session_answers.answer_version+1,saved_at=excluded.saved_at;
+
   v_result:=public.submit_practice_attempt(p_answers,v_session.mode);
   v_attempt_id:=(v_result->>'attempt_id')::uuid;
   if v_attempt_id is null then raise exception 'practice_attempt_creation_failed'; end if;
@@ -773,12 +859,14 @@ revoke all on function public.practice_question_fingerprint(text) from public,an
 revoke all on function public.assign_practice_question_family() from public,anon,authenticated;
 revoke all on function public.practice_session_payload(uuid) from public,anon,authenticated;
 revoke all on function public.start_practice_session(uuid,uuid,text,integer,integer) from public,anon;
+revoke all on function public.save_practice_session_answer(uuid,uuid,jsonb,bigint) from public,anon;
 revoke all on function public.submit_practice_session(uuid,jsonb) from public,anon;
 revoke all on function public.start_learning_stage_session(uuid,integer) from public,anon;
 revoke all on function public.get_learning_stage_session(uuid) from public,anon;
 revoke all on function public.enqueue_due_practice_inventory_jobs(integer) from public,anon,authenticated;
 revoke all on function public.get_practice_inventory_dashboard() from public,anon;
 grant execute on function public.start_practice_session(uuid,uuid,text,integer,integer) to authenticated;
+grant execute on function public.save_practice_session_answer(uuid,uuid,jsonb,bigint) to authenticated;
 grant execute on function public.submit_practice_session(uuid,jsonb) to authenticated;
 grant execute on function public.start_learning_stage_session(uuid,integer) to authenticated;
 grant execute on function public.get_learning_stage_session(uuid) to authenticated;
