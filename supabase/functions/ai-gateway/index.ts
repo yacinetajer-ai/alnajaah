@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { normalizeProviderStream, streamResponse } from "./streaming.js";
-import { classifyTask, prioritizeProviders, parseQuestionBatch, classifyProviderFailure } from "./routing.js";
+import { classifyTask, prioritizeProviders, parseQuestionBatch, validateQuestionBatch, classifyProviderFailure } from "./routing.js";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -35,7 +35,7 @@ async function providerSecret(id: string | null) {
 }
 async function callProvider(p: any, key: string, messages: any[], maxTokens = 800, test: boolean | "json" = false, requestSignal?: AbortSignal, streamMode = false) {
   const prompt = test === "json"
-    ? [{ role: "user", content: 'Return exactly this JSON object and nothing else: {"alnajaah_test":"ok","count":1}' }]
+    ? [{ role: "user", content: 'Return only this JSON array with one question object: [{"question_type":"multiple_choice","prompt":"Which number is even?","options":[{"label":"Two","value":"2"},{"label":"Three","value":"3"}],"correct_answer":"2","explanation":"Two is divisible by two.","skill_code":"test_even","skill_label":"تمييز العدد الزوجي","difficulty":1}]' }]
     : test ? [{ role: "user", content: "Reply with exactly: OK" }] : messages;
   const base = p.base_url || defaults[p.provider_type];
   let url = "", headers: Record<string,string> = { "Content-Type": "application/json" }, body: any = {};
@@ -86,9 +86,7 @@ async function callProvider(p: any, key: string, messages: any[], maxTokens = 80
   if (!content.trim()) throw new Error("أعاد المزود استجابة بلا نص قابل للعرض (قد تكون الاستجابة محجوبة أو بصيغة غير مدعومة).");
   if (test === true && !/^OK[.!]?$/i.test(content.trim())) throw new Error("test_response_mismatch: لم يلتزم النموذج بطلب الاختبار النصي.");
   if (test === "json") {
-    let parsed;
-    try { parsed = JSON.parse(content.trim()); } catch { throw new Error("invalid_structured_output: تعذر تحليل JSON."); }
-    if (parsed?.alnajaah_test !== "ok" || parsed?.count !== 1) throw new Error("invalid_structured_output: لم يطابق النموذج بنية JSON المطلوبة.");
+    validateQuestionBatch(content,1,"multiple_choice",1);
   }
   return { content, usage: data.usage || data.usageMetadata || null };
 }
@@ -251,7 +249,7 @@ Deno.serve(async (req: Request) => {
           const consumed=await admin.rpc("ai_consume_provider_quota",{p_provider_id:p.id});
           if(consumed.error||consumed.data!==true){if(input.stream)await result.stream.cancel("quota exhausted");failures.push(p.name+": بلغت الحصة حدها أثناء الطلب.");continue;}
           if(questionGeneration){
-            try { parseQuestionBatch(result.content,Number(input.question_count)); }
+            try { validateQuestionBatch(result.content,Number(input.question_count)); }
             catch(validationError){
               const detail=String((validationError as Error).message||"invalid_structured_output");
               await admin.from("ai_provider_configs").update({last_status:"failed",last_error:detail,last_tested_at:new Date().toISOString()}).eq("id",p.id);
