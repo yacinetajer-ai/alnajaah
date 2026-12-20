@@ -137,7 +137,7 @@ Deno.serve(async (req: Request) => {
       return json({ok:true},200,headers);
     }
     if (op === "list") {
-      const {data,error}=await admin.from("ai_provider_configs").select("id,name,provider_type,model_id,base_url,account_id,priority,monthly_quota,monthly_requests,quota_period,is_enabled,last_status,last_error,last_tested_at,created_at").order("priority").order("created_at");
+      const {data,error}=await admin.from("ai_provider_configs").select("id,name,provider_type,model_id,base_url,account_id,priority,monthly_quota,monthly_requests,quota_period,is_enabled,last_status,last_error,last_tested_at,created_at,circuit_state,consecutive_failures,circuit_open_until,last_success_at,question_json_capable").order("priority").order("created_at");
       if(error) throw error;
       return json({providers:data||[]},200,headers);
     }
