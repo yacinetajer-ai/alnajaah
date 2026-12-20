@@ -7,7 +7,8 @@ import {
   questionPromptFingerprint,
   selectUnseenQuestionVariants,
   validateQuestionVariant,
-  buildQuestionVariantInstruction
+  buildQuestionVariantInstruction,
+  selectDueLessonReplenishments
 } from '../src/question-inventory.js';
 
 test('lesson stock is independent and queues exactly 100 accepted questions at 50 or below', () => {
@@ -75,4 +76,28 @@ test('variant generation instruction preserves objective and requires JSON witho
   assert.match(prompt, /حافظ على المهارة والهدف التعليمي/);
   assert.match(prompt, /لا تكشف الإجابة/);
   assert.match(prompt, /أعد JSON فقط/);
+});
+
+
+test('free scheduler selects only due low-stock lessons and skips active or unpublished lessons', () => {
+  const due = selectDueLessonReplenishments([
+    { lesson_id: 'lesson-a', approved_count: 50, next_run_at: '2026-12-20T10:00:00Z', is_published: true },
+    { lesson_id: 'lesson-b', approved_count: 12, next_run_at: '2026-12-20T10:00:00Z', is_published: true, active_run: { status: 'running' } },
+    { lesson_id: 'lesson-c', approved_count: 80, next_run_at: '2026-12-20T10:00:00Z', is_published: true },
+    { lesson_id: 'lesson-d', approved_count: 0, next_run_at: '2026-12-21T10:00:00Z', is_published: true },
+    { lesson_id: 'lesson-e', approved_count: 20, next_run_at: '2026-12-20T09:00:00Z', is_published: false }
+  ], { now: '2026-12-20T12:00:00Z' });
+  assert.deepEqual(due.map(item => item.lessonId), ['lesson-a']);
+  assert.equal(due[0].requestedAcceptedCount, 100);
+});
+
+test('free scheduler applies a bounded batch size and does not duplicate lesson rows', () => {
+  const rows = [
+    { lesson_id: 'lesson-a', approved_count: 20, is_published: true },
+    { lesson_id: 'lesson-a', approved_count: 10, is_published: true },
+    { lesson_id: 'lesson-b', approved_count: 30, is_published: true },
+    { lesson_id: 'lesson-c', approved_count: 40, is_published: true }
+  ];
+  const due = selectDueLessonReplenishments(rows, { now: '2026-12-20T12:00:00Z', maxLessons: 2 });
+  assert.deepEqual(due.map(item => item.lessonId), ['lesson-a', 'lesson-b']);
 });

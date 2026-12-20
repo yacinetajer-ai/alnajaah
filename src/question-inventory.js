@@ -159,3 +159,43 @@ export function buildQuestionVariantInstruction(question) {
 }
 
 export { DEFAULT_POLICY as DEFAULT_LESSON_INVENTORY_POLICY };
+
+
+/**
+ * Pure scheduler selection for a free external runner (for example, a
+ * repository workflow). It only returns due lessons; it does not start jobs,
+ * call providers, or mutate inventory records.
+ */
+export function selectDueLessonReplenishments(inventories = [], {
+  now = new Date(),
+  maxLessons = 20,
+  policy: policyOverrides = {}
+} = {}) {
+  const policy = normalizeInventoryPolicy(policyOverrides);
+  const nowMs = new Date(now).getTime();
+  if (!Number.isFinite(nowMs)) throw new TypeError("now must be a valid date");
+  const limit = Math.max(1, Math.min(100, asNonNegativeInteger(maxLessons, "maxLessons")));
+  const seen = new Set();
+  return inventories
+    .filter((item) => {
+      if (!item || !item.lesson_id || item.is_published === false || item.generation_enabled === false) return false;
+      const lessonId = String(item.lesson_id);
+      if (seen.has(lessonId)) return false;
+      seen.add(lessonId);
+      if (item.active_run && ["queued", "claimed", "running"].includes(String(item.active_run.status))) return false;
+      const dueMs = item.next_run_at ? new Date(item.next_run_at).getTime() : 0;
+      if (!Number.isFinite(dueMs) || dueMs > nowMs) return false;
+      return Number(item.approved_count || 0) <= policy.lowWatermark;
+    })
+    .sort((a, b) =>
+      (a.next_run_at ? new Date(a.next_run_at).getTime() : 0) -
+      (b.next_run_at ? new Date(b.next_run_at).getTime() : 0) ||
+      String(a.lesson_id).localeCompare(String(b.lesson_id))
+    )
+    .slice(0, limit)
+    .map((item) => planLessonReplenishment({
+      lessonId: String(item.lesson_id),
+      approvedCount: Number(item.approved_count || 0),
+      policy
+    }));
+}
