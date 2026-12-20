@@ -69,6 +69,14 @@ test('provider diagnostics reserve two verified free quota units before reading 
   assert.ok(testOperation.indexOf('p_units:2') < testOperation.indexOf('providerSecret(p.secret_id)'));
 });
 
+test('super-admin model cards expose qualification state and disable tests without verified free quota', async () => {
+  const app = await read('src/main.js');
+  assert.match(app, /freeQualified=p\.qualification_status==='qualified_free'/);
+  assert.match(app, /أهلية التوليد:/);
+  assert.match(app, /disabled title="يلزم إثبات المجانية وحجز وحدتي اختبار"/);
+  assert.match(app, /أهلية مجانية:/);
+});
+
 test('gateway classifies and falls back after authentication failures rather than terminating the chain', async () => {
   const gateway = await read('supabase/functions/ai-gateway/index.ts');
     assert.ok(gateway.includes('failures.push(p.name+" ["+failureCode+"]: "+message);'));
