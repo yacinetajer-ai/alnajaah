@@ -115,9 +115,10 @@ function isDuplicate(question, accepted, existingQuestions) {
   return candidates.some(existing => {
     if (String(existing.lesson_id) !== String(question.lesson_id)) return false;
     if (existing.family_id && question.family_id && String(existing.family_id) === String(question.family_id)) return true;
-    if (familySignature(existing) !== signature) return false;
     const previous = questionFingerprint(existing.prompt);
-    return previous === fingerprint || questionSimilarity(previous, fingerprint) >= 0.82;
+    const similarity = questionSimilarity(previous, fingerprint);
+    if (previous === fingerprint || similarity >= 0.82) return true;
+    return familySignature(existing) === signature && similarity >= 0.65;
   });
 }
 
