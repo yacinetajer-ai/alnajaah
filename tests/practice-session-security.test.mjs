@@ -7,6 +7,8 @@ const basePracticeMigration = await readFile(new URL('../supabase/migrations/202
 const practiceLab = await readFile(new URL('../src/practice-lab.js', import.meta.url), 'utf8');
 const learningPaths = await readFile(new URL('../src/learning-paths.js', import.meta.url), 'utf8');
 const workflow = await readFile(new URL('../.github/workflows/validate.yml', import.meta.url), 'utf8');
+const gateway = await readFile(new URL('../supabase/functions/ai-gateway/index.ts', import.meta.url), 'utf8');
+const adminHtml = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 
 test('students cannot enumerate the question bank and legacy arbitrary-question RPCs are revoked', () => {
   assert.match(migration, /drop policy if exists practice_questions_read_published/);
@@ -61,6 +63,10 @@ test('per-lesson inventory and family exposure records are database-backed', () 
   assert.match(migration, /practice_inventory_one_active_job_per_lesson/);
   assert.match(migration, /enqueue_due_practice_inventory_jobs/);
   assert.match(migration, /admin_create_question_variant/);
+  assert.match(practiceLab, /db\.rpc\('admin_create_question_variant'/);
+  assert.match(adminHtml, /practiceVariantOriginal/);
+  assert.match(migration, /question_json_capable boolean not null default false/);
+  assert.match(gateway, /providerCircuitStatus\(provider,Date\.now\(\)\)/);
   assert.match(migration, /practice_prompt_similarity/);
   assert.match(migration, /admin_update_practice_lesson_inventory_policy/);
   assert.match(migration, /create or replace function public\.enqueue_due_practice_inventory_jobs/);
