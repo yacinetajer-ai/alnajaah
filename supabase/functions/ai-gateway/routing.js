@@ -27,11 +27,62 @@ export function prioritizeProviders(providers = [], task = "general") {
     if (task === "writing") return /qwen|gemini|claude|gpt/.test(model) ? 0 : 20;
     return 0;
   };
-  return [...providers].sort((a, b) =>
-    score(a) - score(b) ||
-    Number(a?.priority || 0) - Number(b?.priority || 0) ||
-    String(a?.created_at || "").localeCompare(String(b?.created_at || ""))
-  );
+  return [...providers].sort((a, b) => {
+    const taskA = Number(a?.task_priorities?.[task]);
+    const taskB = Number(b?.task_priorities?.[task]);
+    const hasA = Number.isFinite(taskA), hasB = Number.isFinite(taskB);
+    if (hasA || hasB) {
+      if (!hasA) return 1;
+      if (!hasB) return -1;
+      if (taskA !== taskB) return taskA - taskB;
+    }
+    return score(a) - score(b) ||
+      Number(a?.priority || 0) - Number(b?.priority || 0) ||
+      String(a?.created_at || "").localeCompare(String(b?.created_at || ""));
+  });
+}
+
+/**
+ * Deterministic, network-free provider failover simulation.
+ * Outcomes are keyed by provider id, model id, or name and contain
+ * { status: "success" | failure code, latencyMs?: number }.
+ * No credentials, HTTP calls, quota consumption, or provider state are touched.
+ */
+export function simulateProviderFallback(providers = [], task = "general", outcomes = {}, options = {}) {
+  const maxAttempts = Math.max(1, Math.min(3, Number(options.maxAttempts) || 3));
+  const eligible = providers.filter((provider) => {
+    if (provider?.is_enabled === false || (provider?.last_status && provider.last_status !== "healthy")) return false;
+    const supported = provider?.supported_tasks;
+    if (Array.isArray(supported) && !supported.includes(task)) return false;
+    const capabilities = provider?.task_capabilities;
+    if (capabilities && capabilities[task] === false) return false;
+    if (task === "question_generation" && provider?.question_json_capable === false) return false;
+    return true;
+  });
+  const ordered = prioritizeProviders(eligible, task);
+  const attempts = [];
+  for (const provider of ordered.slice(0, maxAttempts)) {
+    const key = String(provider?.id || provider?.model_id || provider?.name || "");
+    const outcome = outcomes[key] || {};
+    const status = String(outcome.status || "unknown");
+    attempts.push({
+      provider: String(provider?.name || provider?.model_id || key),
+      model: String(provider?.model_id || ""),
+      status,
+      latencyMs: Number.isFinite(Number(outcome.latencyMs)) ? Number(outcome.latencyMs) : null
+    });
+    if (status === "success") {
+      return {
+        ok: true,
+        task,
+        selectedProvider: attempts[attempts.length - 1].provider,
+        selectedModel: attempts[attempts.length - 1].model,
+        fallbackUsed: attempts.length > 1,
+        attempts
+      };
+    }
+  }
+  return { ok: false, task, selectedProvider: null, selectedModel: null, fallbackUsed: false, attempts };
 }
 
 export function parseQuestionBatch(content, expectedCount) {
