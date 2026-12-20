@@ -53,7 +53,6 @@ test('question generation only selects providers that passed the structured-ques
 test('gateway classifies and falls back after authentication failures rather than terminating the chain', async () => {
   const gateway = await read('supabase/functions/ai-gateway/index.ts');
     assert.ok(gateway.includes('failures.push(p.name+" ["+failureCode+"]: "+message);'));
-  assert.match(gateway, /failures\.push\(p\.name\+" \["+failureCode\]\: "/);
   assert.equal(gateway.includes('if(/HTTP 401|HTTP 403/.test(message))return json'), false);
 });
 
