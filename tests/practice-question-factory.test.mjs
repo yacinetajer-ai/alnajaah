@@ -130,7 +130,7 @@ test("factory detects same-family near-duplicates and does not publish saved dra
   let saved = 0;
   const result = await runQuestionFactory({
     lesson, providers: [verifiedProvider("mock")], existingQuestions: [base],
-    targetAccepted: 1, maxBatches: 1, now,
+    targetAccepted: 2, maxBatches: 1, now,
     reserveFreeQuota: async () => true,
     generateBatch: async () => [near, question(3)],
     verifyAnswer: async () => true,
