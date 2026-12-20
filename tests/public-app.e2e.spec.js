@@ -467,7 +467,6 @@ test('BEM PDF cards open the embedded viewer and offer optional downloads only f
 });
 
 test('verified BEM exam session saves, resumes and submits a digital answer sheet', async ({ page }) => {
-  await loginAiTestStudent(page, '51000000-0000-4000-8000-000000000901', 'student', { exam_papers: [exam] });
   const exam = {
     id: 'bem-verified-2025-math',
     title: 'امتحان الرياضيات 2025',
@@ -482,6 +481,7 @@ test('verified BEM exam session saves, resumes and submits a digital answer shee
     duration_minutes: null,
     institution_id: null
   };
+  await loginAiTestStudent(page, '51000000-0000-4000-8000-000000000901', 'student', { exam_papers: [exam] });
   const saved = [];
   let starts = 0;
   let submitted = false;
