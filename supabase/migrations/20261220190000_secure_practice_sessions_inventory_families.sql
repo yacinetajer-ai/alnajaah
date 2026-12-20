@@ -735,7 +735,7 @@ begin
   where a.id=new.attempt_id;
   if not found then raise exception 'attempt_not_found'; end if;
   v_session_id:=nullif(v_attempt.context->>'practice_session_id','')::uuid;
-  if v_session_id is null then return new; end if;
+  if v_session_id is null or v_attempt.status is distinct from 'in_progress' then return new; end if;
 
   select * into v_session from public.practice_sessions s
   where s.id=v_session_id and s.student_id=v_attempt.student_id
