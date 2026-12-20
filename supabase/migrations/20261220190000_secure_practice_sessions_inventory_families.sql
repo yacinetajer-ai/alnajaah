@@ -1004,7 +1004,7 @@ begin
     from public.practice_inventory_jobs j
     where (
       (j.status='queued' and j.next_run_at<=now())
-      or (j.status in ('claimed','running') and j.lease_expires_at<=now() and j.attempt_count<5)
+      or (j.status in ('claimed','running') and j.lease_expires_at<=clock_timestamp() and j.attempt_count<5)
     )
     order by j.next_run_at,j.created_at
     limit p_limit
