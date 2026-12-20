@@ -15,14 +15,15 @@ jobs:
       - name: Check existing Supabase repository secrets
         id: credentials
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          PRACTICE_INVENTORY_SCHEDULER_ENABLED: ${{ vars.PRACTICE_INVENTORY_SCHEDULER_ENABLED }}
+          SUPABASE_TEST_URL: ${{ secrets.SUPABASE_TEST_URL }}
+          SUPABASE_TEST_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_TEST_SERVICE_ROLE_KEY }}
         run: |
-          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+          if [ "$PRACTICE_INVENTORY_SCHEDULER_ENABLED" = "true" ] && [ -n "$SUPABASE_TEST_URL" ] && [ -n "$SUPABASE_TEST_SERVICE_ROLE_KEY" ]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "Skipping: existing Supabase secrets are not configured. No network request or database write was made."
+            echo "Skipping: explicit enable flag and isolated TEST database credentials are required. Production credentials are never used."
           fi
       - uses: actions/checkout@v4
         if: steps.credentials.outputs.configured == 'true'
@@ -37,6 +38,6 @@ jobs:
       - name: Enqueue low-stock lessons (no AI provider calls)
         if: steps.credentials.outputs.configured == 'true'
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_TEST_URL: ${{ secrets.SUPABASE_TEST_URL }}
+          SUPABASE_TEST_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_TEST_SERVICE_ROLE_KEY }}
         run: node scripts/enqueue-practice-inventory.mjs

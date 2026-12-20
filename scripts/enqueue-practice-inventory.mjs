@@ -1,10 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
 
-const url = process.env.SUPABASE_URL;
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const url = process.env.SUPABASE_TEST_URL;
+const serviceKey = process.env.SUPABASE_TEST_SERVICE_ROLE_KEY;
 
 if (!url || !serviceKey) {
-  console.warn('Practice inventory scheduler skipped: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY repository secrets are not both configured.');
+  console.warn('Practice inventory scheduler skipped: SUPABASE_TEST_URL and SUPABASE_TEST_SERVICE_ROLE_KEY are not both configured.');
   process.exit(0);
 }
 
