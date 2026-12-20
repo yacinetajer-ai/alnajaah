@@ -194,16 +194,28 @@ Deno.serve(async (req: Request) => {
       try {
         const key=await providerSecret(p.secret_id);
         await callProvider(p,key,[],32,true);
-        await callProvider(p,key,[],48,"json");
+        let structuredJson=true, jsonFailure=null;
+        try { await callProvider(p,key,[],48,"json"); }
+        catch(jsonError) { structuredJson=false; jsonFailure=String((jsonError as Error).message||"فشل اختبار JSON").slice(0,220); }
         const latencyMs=Math.round(performance.now()-startedAt);
-        const saved=await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:question-json-v1",last_tested_at:testedAt}).eq("id",p.id);
-        if(saved.error)throw saved.error;
-        return json({ok:true,message:"نجح اختبار الاتصال والاستجابة المنظمة JSON.",latency_ms:latencyMs,capabilities:{chat:true,structured_json:true},tested_at:testedAt},200,headers);
+        if(structuredJson){
+          const saved=await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:question-json-v1",last_tested_at:testedAt}).eq("id",p.id);
+          if(saved.error)throw saved.error;
+          return json({ok:true,message:"نجح اختبار الاتصال والاستجابة المنظمة JSON.",latency_ms:latencyMs,capabilities:{chat:true,structured_json:true},tested_at:testedAt},200,headers);
+        }
+        const failureCode=classifyProviderFailure(jsonFailure);
+        if(failureCode==="invalid_output"){
+          const saved=await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:chat-only",last_tested_at:testedAt}).eq("id",p.id);
+          if(saved.error)throw saved.error;
+          return json({ok:true,message:"الاتصال النصي يعمل، لكن النموذج لم يجتز اختبار JSON؛ لن يُستخدم في توليد الأسئلة.",error:jsonFailure,failure_code:failureCode,latency_ms:latencyMs,capabilities:{chat:true,structured_json:false},tested_at:testedAt},200,headers);
+        }
+        await admin.from("ai_provider_configs").update({last_status:failureCode==="quota_exhausted"?"quota_exhausted":"failed",last_error:failureCode+": "+jsonFailure,last_tested_at:testedAt}).eq("id",p.id);
+        return json({ok:false,error:jsonFailure,failure_code:failureCode,latency_ms:latencyMs,tested_at:testedAt,capabilities:{chat:true,structured_json:false}},400,headers);
       } catch(err) {
         const message=String((err as Error).message||"فشل الاختبار").slice(0,220);
         const failureCode=classifyProviderFailure(message);
         await admin.from("ai_provider_configs").update({last_status:failureCode==="quota_exhausted"?"quota_exhausted":"failed",last_error:failureCode+": "+message,last_tested_at:testedAt}).eq("id",p.id);
-        return json({ok:false,error:message,failure_code:failureCode,latency_ms:Math.round(performance.now()-startedAt),tested_at:testedAt},400,headers);
+        return json({ok:false,error:message,failure_code:failureCode,latency_ms:Math.round(performance.now()-startedAt),tested_at:testedAt,capabilities:{chat:false,structured_json:false}},400,headers);
       }
     }
     if (op === "chat") {
@@ -258,7 +270,7 @@ Deno.serve(async (req: Request) => {
             }
           }
           await admin.from("platform_usage_events").insert({user_id:user.id,event_type:"ai_question",metadata:{provider:p.name,model:p.model_id,task_type:taskType,usage:result.usage||null}});
-          if(!input.stream)await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:questionGeneration||p.last_error==="capability:question-json-v1"?"capability:question-json-v1":null,last_tested_at:new Date().toISOString()}).eq("id",p.id);
+          if(!input.stream)await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:questionGeneration||p.last_error==="capability:question-json-v1"?"capability:question-json-v1":String(p.last_error||"").startsWith("capability:")?p.last_error:null,last_tested_at:new Date().toISOString()}).eq("id",p.id);
           if(input.stream)return streamResponse(result.stream,headers,p.model_id,p.name,failures.length>0,false);
           return json({ok:true,content:result.content,model:p.model_id,provider:p.name,usage:result.usage,fallback:failures.length>0},200,headers);
         }catch(err){
