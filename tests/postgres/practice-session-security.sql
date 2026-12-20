@@ -191,7 +191,7 @@ begin
   );
   v_expired_session:=(v_expired->>'session_id')::uuid;
   v_expired_question:=(v_expired->'questions'->0->>'id')::uuid;
-  update public.practice_sessions set expires_at=now()-interval '1 minute' where id=v_expired_session;
+  update public.practice_sessions set created_at=now()-interval '2 hours',expires_at=now()-interval '1 minute' where id=v_expired_session;
   begin
     perform public.submit_practice_session(v_expired_session,jsonb_build_array(
       jsonb_build_object('question_id',v_expired_question,'response','"A"'::jsonb)
