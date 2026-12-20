@@ -40,7 +40,7 @@ test('AI gateway validates identity, encrypts keys and routes around exhausted q
   assert.match(gateway, /prioritizeProviders\(eligibleProviders,taskType\)/);
   assert.match(gateway, /normalizeProviderStream/);
   assert.match(gateway, /streamResponse/);
-  assert.match(gateway, /if\(!input\.stream\)await admin\.from\("ai_provider_configs"\)/);
+  assert.match(gateway, /await admin\.from\("ai_provider_configs"\)\.update\([\s\S]*?circuit_state:"closed"/);
   assert.match(gateway, /for\(const p of orderedProviders/);
   assert.match(migration, /enable row level security/i);
   assert.match(migration, /revoke all on public\.ai_provider_configs from anon, authenticated/i);
