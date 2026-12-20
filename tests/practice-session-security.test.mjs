@@ -32,6 +32,10 @@ test('submission requires the exact assigned question set, owner and active unex
   assert.match(migration, /answer_question_not_assigned_to_session/);
   assert.match(migration, /duplicate_question_answer/);
   assert.match(migration, /v_session\.status='completed'/);
+  assert.match(migration, /create or replace function public\.save_practice_session_answer/);
+  assert.match(migration, /answer_version=p_expected_version/);
+  assert.match(migration, /errcode='40001'/);
+  assert.match(migration, /create table if not exists public\.practice_session_answers/);
 });
 
 test('learning path uses session RPCs and never reads the question bank directly', () => {
@@ -57,6 +61,11 @@ test('per-lesson inventory and family exposure records are database-backed', () 
   assert.match(migration, /enqueue_due_practice_inventory_jobs/);
   assert.match(migration, /admin_create_question_variant/);
   assert.match(migration, /practice_prompt_similarity/);
+  assert.match(migration, /admin_update_practice_lesson_inventory_policy/);
+  assert.match(migration, /create or replace function public\.enqueue_due_practice_inventory_jobs/);
+  assert.match(migration, /create or replace function public\.get_practice_inventory_dashboard/);
+  assert.match(migration, /circuit_state text not null default 'closed'/);
+  assert.match(migration, /circuit_open_until timestamptz/);
 });
 
 test('PostgreSQL security test is wired into GitHub Actions with an isolated database service', () => {
