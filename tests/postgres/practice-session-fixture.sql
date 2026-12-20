@@ -19,6 +19,8 @@ create table public.ai_provider_configs(
   name text not null,
   provider_type text not null,
   model_id text not null,
+  base_url text,
+  account_id text,
   is_enabled boolean not null default false,
   priority integer not null default 100,
   last_status text not null default 'not_tested',
