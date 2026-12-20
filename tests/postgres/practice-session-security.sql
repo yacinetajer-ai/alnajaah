@@ -206,6 +206,11 @@ begin
   if jsonb_array_length((public.get_learning_stage_session(v_attempt))->'questions')<>2 then
     raise exception 'FAIL_learning_stage_session_not_resumable';
   end if;
+  v_again:=public.start_learning_stage_session('20000000-0000-0000-0000-000000000001',2);
+  if (v_again->>'attempt_id')::uuid is distinct from v_attempt
+    or (v_again->>'session_id')::uuid is distinct from (v_learning->>'session_id')::uuid then
+    raise exception 'FAIL_learning_stage_session_resume_created_duplicate_attempt';
+  end if;
 
   -- The learning-stage compatibility RPC must obey the linked session expiry too.
   update public.practice_sessions set expires_at=now()-interval '1 minute'
