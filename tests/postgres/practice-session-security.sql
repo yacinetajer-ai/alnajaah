@@ -275,6 +275,9 @@ begin
   if exists(select 1 from pg_policies where schemaname='public' and tablename='practice_questions' and policyname='practice_questions_read_published') then
     raise exception 'FAIL_legacy_public_question_policy_still_exists';
   end if;
+  if exists(select 1 from pg_policies where schemaname='public' and tablename='practice_questions' and 'anon'::name=any(roles)) then
+    raise exception 'FAIL_anon_policy_still_grants_question_access';
+  end if;
   if has_table_privilege('authenticated','public.practice_answer_keys','SELECT') then
     raise exception 'FAIL_authenticated_has_answer_key_select';
   end if;
