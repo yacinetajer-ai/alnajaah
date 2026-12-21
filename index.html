@@ -157,7 +157,21 @@ html{scroll-behavior:smooth;scroll-padding-top:112px}body{background:var(--succe
       <p class="text-sm muted">جار تحميل الإجابات...</p>
     </div>
   </section>
-  <section id="questionAuthorPanel" class="card p-5 mt-6 hidden">
+<section id="teacherQuestionReviewPanel" class="card p-5 mt-6 hidden">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div><h2 class="font-black text-xl">مراجعة أسئلة التدريب</h2>
+      <p class="text-sm muted mt-1">تظهر هنا المسودات المرتبطة بالدروس التي تدرّسها ضمن مؤسستك. لا يُنشر أي سؤال قبل اعتمادك.</p></div>
+      <span class="badge">فضاء الأستاذ</span>
+    </div>
+    <div class="flex flex-wrap gap-2 mt-4">
+      <button id="teacherApproveSelectedQuestions" type="button" class="btn primary text-xs">اعتماد المحدد</button>
+      <button id="teacherRejectSelectedQuestions" type="button" class="btn soft text-xs">رفض المحدد</button>
+    </div>
+    <div id="teacherQuestionReviewQueue" class="grid md:grid-cols-2 gap-3 mt-3" aria-live="polite">
+      <p class="text-sm muted">جار تحميل أسئلة الدروس المخصصة لك...</p>
+    </div>
+  </section>
+    <section id="questionAuthorPanel" class="card p-5 mt-6 hidden">
     <h2 class="font-black text-xl">إدارة بنك الأسئلة — المسؤول الأعلى</h2>
     <p class="text-sm muted mt-1">أدخل سؤالاً بمصدره ومفتاح إجابته. يُحفظ أولاً كمسودة، ولا يظهر للتلاميذ إلا بعد المراجعة والاعتماد.</p>
     <section class="rounded-2xl border p-4 mt-4">
