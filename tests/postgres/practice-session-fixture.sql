@@ -258,3 +258,13 @@ create table if not exists public.exam_papers(
   created_at timestamptz not null default now()
 );
 alter table public.exam_papers enable row level security;
+
+
+create table if not exists public.class_group_members(
+  group_id uuid not null references public.class_groups(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  member_role text not null default 'student' check (member_role in ('teacher','student')),
+  joined_at timestamptz not null default now(),
+  primary key(group_id,user_id)
+);
+alter table public.class_group_members enable row level security;
