@@ -719,17 +719,27 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
     const target = isRoot ? $('questionReviewQueue') : $('teacherQuestionReviewQueue');
     if (!target) return;
     if (error) { target.textContent = 'تعذر تحميل قائمة المراجعة: ' + error.message; return; }
-    const queueHtml = data?.length ? data.map((item) =>
-      '<article class="card p-3">' +
+    const queueHtml = data?.length ? data.map((item) => {
+      const optionsText = Array.isArray(item.options)
+        ? item.options.map((option, index) => (index + 1) + ') ' + String(option.label || '') + ' [' + String(option.value ?? '') + ']').join(' · ')
+        : '';
+      const answerValue = item.answer_key?.correct_answer;
+      const answerText = answerValue === undefined ? 'مفتاح الإجابة غير متوفر' :
+        (typeof answerValue === 'string' ? answerValue : JSON.stringify(answerValue));
+      const explanationText = item.answer_key?.explanation || 'لا يوجد تفسير مرفق';
+      return '<article class="card p-3">' +
       '<label class="flex items-start gap-2"><input type="checkbox" class="mt-1" data-select-question="' + item.id + '"><span><b>' + escapeHtml(item.prompt) + '</b></span></label>' +
       '<p class="text-xs muted mt-2">' + escapeHtml(item.subjects?.name || '') + ' · ' + escapeHtml(item.lesson_title || item.lesson_id || 'غير مرتبط بدرس') +
       ' · ' + escapeHtml(item.question_type) + ' · ' + difficultyLabel(item.difficulty) + ' · ' + escapeHtml(item.skill_label || '') +
       ' · ' + escapeHtml(item.source_label || 'المصدر غير محدد') + ' · ' + escapeHtml(item.status) + '</p>' +
+      (optionsText ? '<p class="text-sm mt-2"><b>الخيارات:</b> ' + escapeHtml(optionsText) + '</p>' : '') +
+      '<p class="text-sm mt-2"><b>الإجابة النموذجية:</b> ' + escapeHtml(answerText) + '</p>' +
+      '<p class="text-sm muted mt-1"><b>التفسير:</b> ' + escapeHtml(explanationText) + '</p>' +
       '<div class="flex flex-wrap gap-2 mt-3">' +
       (isRoot ? '<button type="button" class="btn soft text-xs" data-edit-question="' + item.id + '">تحرير السؤال والإجابة</button>' : '') +
       '<button type="button" class="btn primary text-xs" data-approve-question="' + item.id + '">اعتماد ونشر</button>' +
-      '<button type="button" class="btn soft text-xs" data-reject-question="' + item.id + '">رفض</button></div></article>'
-    ).join('') : '<p class="muted text-sm">لا توجد أسئلة بانتظار المراجعة.</p>';
+      '<button type="button" class="btn soft text-xs" data-reject-question="' + item.id + '">رفض</button></div></article>';
+    }).join('') : '<p class="muted text-sm">لا توجد أسئلة بانتظار المراجعة.</p>';
     target.innerHTML = queueHtml;
     const cardTarget = $('reviewCardQueue');
     if (cardTarget) cardTarget.innerHTML = cards.error ? '<p class="text-sm text-rose-700">تعذر تحميل بطاقات المراجعة: ' + escapeHtml(cards.error.message) + '</p>' : cards.data?.length ? cards.data.map((card) =>
