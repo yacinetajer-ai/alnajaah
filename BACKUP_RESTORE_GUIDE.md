@@ -4,25 +4,28 @@
 تجهيز نسخة قابلة للاستعادة قبل أي تغيير في مخطط قاعدة النجاح. لم تُنشأ نسخة احتياطية عبر أدوات هذه الجلسة، ولم يتم اختبار استعادة؛ يجب عدم اعتبار قاعدة الإنتاج محمية حتى تنفذ الخطوات التالية.
 
 ## المتطلبات
-- جهاز موثوق، وPostgreSQL client tools متوافقة مع PostgreSQL 17.
+- جهاز موثوق بنظام Windows، وأدوات PostgreSQL Client متوافقة مع PostgreSQL 17 (pg_dump وpg_restore).
 - اتصال قاعدة البيانات من لوحة Supabase، دون مشاركة URI أو كلمة المرور في المحادثة أو GitHub.
 - مساحة تخزين مشفرة وكافية للنسخة.
 
-## إنشاء نسخة بصيغة custom
-ضع رابط الاتصال في متغير بيئة محلي آمن باسم `DATABASE_URL`، ولا تضعه في سجل الأوامر أو ملف داخل المستودع.
+## إنشاء نسخة بصيغة custom (PowerShell)
+اضبط `DATABASE_URL` محلياً من خلال متغير بيئة آمن أو مدير أسرار محلي؛ لا تكتب الرابط السري في ملف أو مستودع، ولا تلصقه في المحادثة.
 
-```bash
-pg_dump --format=custom --no-owner --no-privileges --verbose --file=alnajaah-2026-12-21.dump "$DATABASE_URL"
-sha256sum alnajaah-2026-12-21.dump > alnajaah-2026-12-21.dump.sha256
+```powershell
+pg_dump --format=custom --no-owner --no-privileges --verbose --file=alnajaah-2026-12-21.dump "$env:DATABASE_URL"
+if ($LASTEXITCODE -ne 0) { throw "pg_dump failed" }
+Get-FileHash .\alnajaah-2026-12-21.dump -Algorithm SHA256 | Format-List
 ```
 
-## اختبار الاستعادة
-استعد النسخة إلى قاعدة اختبار منفصلة وفارغة، وليس فوق الإنتاج:
+احتفظ بقيمة SHA-256 مع سجل النسخة في مكان آمن.
 
-```bash
-createdb alnajaah_restore_test
-pg_restore --exit-on-error --no-owner --no-privileges --dbname=alnajaah_restore_test alnajaah-2026-12-21.dump
-pg_dump --schema-only --no-owner --no-privileges --dbname=alnajaah_restore_test > restored-schema.sql
+## اختبار الاستعادة
+أنشئ قاعدة اختبار منفصلة وفارغة، محلياً أو في مشروع اختبار موجود، ثم اضبط `RESTORE_URL` لها. لا تستخدم رابط الإنتاج في هذا المتغير.
+
+```powershell
+pg_restore --exit-on-error --no-owner --no-privileges --dbname="$env:RESTORE_URL" .\alnajaah-2026-12-21.dump
+if ($LASTEXITCODE -ne 0) { throw "pg_restore failed" }
+pg_dump --schema-only --no-owner --no-privileges --dbname="$env:RESTORE_URL" --file=restored-schema.sql
 ```
 
 تحقق من الجداول والدوال والسياسات وأعداد السجلات الأساسية، ثم اختبر التطبيق على قاعدة الاختبار بعد إعداد صلاحياتها ومفاتيحها بشكل منفصل.
