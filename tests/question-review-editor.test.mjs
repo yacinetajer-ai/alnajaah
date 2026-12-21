@@ -5,8 +5,9 @@ import { readFile } from 'node:fs/promises';
 const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
 
-test('question answer keys are returned for editing only by a super-admin through a protected RPC', async () => {
+test('question answer keys are returned only through a scoped protected RPC', async () => {
   const migration = await read('supabase/migrations/20261219221000_practice_question_review_editor.sql');
+  const lifecycle = await read('supabase/migrations/20261221090000_practice_inventory_review_lifecycle.sql');
   const practice = await read('src/practice-lab.js');
   assert.match(migration, /admin_get_practice_question_for_review/);
   assert.match(migration, /p\.role='super_admin'/);
@@ -35,8 +36,8 @@ test('question edits validate source, active subject, published lesson, type and
   assert.match(editor, /practice_question_edited/);
 });
 
-test('batch question review checks ownership role, unique IDs, reviewable status and source/key before publishing', async () => {
-  const migration = await read('supabase/migrations/20261219221000_practice_question_review_editor.sql');
+test('batch question review checks scoped role, unique IDs, reviewable status and source/key before publishing', async () => {
+  const migration = await read('supabase/migrations/20261221090000_practice_inventory_review_lifecycle.sql');
   const bulk = migration.slice(migration.indexOf('create or replace function public.admin_review_practice_questions'));
   assert.match(bulk, /p\.role='super_admin'/);
   assert.match(bulk, /cardinality\(p_question_ids\)>50/);
