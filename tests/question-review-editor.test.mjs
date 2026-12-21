@@ -39,7 +39,7 @@ test('question edits validate source, active subject, published lesson, type and
 test('batch question review checks scoped role, unique IDs, reviewable status and source/key before publishing', async () => {
   const migration = await read('supabase/migrations/20261221090000_practice_inventory_review_lifecycle.sql');
   const bulk = migration.slice(migration.indexOf('create or replace function public.admin_review_practice_questions'));
-  assert.match(bulk, /p\.role='super_admin'/);
+  assert.match(bulk, /can_review_practice_lesson\(q\.lesson_id\)/);
   assert.match(bulk, /cardinality\(p_question_ids\)>50/);
   assert.match(bulk, /count\(distinct x\)/);
   assert.match(bulk, /status in \('draft','review'\)/);
