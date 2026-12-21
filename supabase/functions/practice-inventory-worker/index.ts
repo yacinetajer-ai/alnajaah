@@ -143,9 +143,10 @@ async function processJob(admin: any, job: any, providers: any[]) {
     throw new Error("lesson_curriculum_unverified");
   }
 
-  const verifierCandidate = providers.find((p, index) => index > 0 && p.model_id !== providers[0]?.model_id);
+  const verifierCandidate = [...providers].reverse().find(p => p.model_id !== providers[0]?.model_id);
   if (!verifierCandidate) throw new Error("independent_free_verifier_unavailable");
-  const generatorCandidates = providers.filter(p => p.id !== verifierCandidate.id).slice(0, 3);
+  const generatorCandidates = providers.filter(p => p.id !== verifierCandidate.id && p.model_id !== verifierCandidate.model_id).slice(0, 3);
+  if (!generatorCandidates.length) throw new Error("free_generator_unavailable");
   const lessonContent = String(lesson.detailed_content || lesson.content || '').trim();
   if (lessonContent.length < 120) throw new Error('lesson_content_insufficient');
 
