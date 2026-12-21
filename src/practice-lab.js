@@ -672,7 +672,8 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
         .select('id,subject_id,lesson_id,prompt,skill_code,difficulty,question_type,source_label,subjects(name)')
         .eq('status', 'published')
         .order('created_at', { ascending: false })
-        .limit(100) : Promise.resolve({ data: [], error: null })
+        .limit(100) : Promise.resolve({ data: [], error: null }),
+      isRoot ? db.rpc('get_practice_factory_admin_metrics') : Promise.resolve({ data: null, error: null })
     ]);
     const variantSelect = $('practiceVariantOriginal');
     if (variantSelect) {
