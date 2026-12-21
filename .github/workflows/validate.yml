@@ -94,6 +94,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Bootstrap isolated Supabase-compatible test schema
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/practice-session-fixture.sql
+      - name: Apply practice question generation governance migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261219215000_practice_question_generation_governance.sql
       - name: Apply the security migration to real PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261220190000_secure_practice_sessions_inventory_families.sql
       - name: Apply free-tier qualification migration to real PostgreSQL
