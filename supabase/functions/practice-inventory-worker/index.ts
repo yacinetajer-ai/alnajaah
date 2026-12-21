@@ -146,15 +146,17 @@ async function processJob(admin: any, job: any, providers: any[]) {
   const verifierCandidate = providers.find((p, index) => index > 0 && p.model_id !== providers[0]?.model_id);
   if (!verifierCandidate) throw new Error("independent_free_verifier_unavailable");
   const generatorCandidates = providers.filter(p => p.id !== verifierCandidate.id).slice(0, 3);
+  const lessonContent = String(lesson.detailed_content || lesson.content || '').trim();
+  if (lessonContent.length < 120) throw new Error('lesson_content_insufficient');
 
   let staged = 0, rejected = 0, duplicates = 0, lastFailure = "";
-  for (let batch = 0; batch < MAX_BATCHES_PER_RUN && staged < Number(job.requested_count); batch++) {
+  for (let batch = 0; batch < MAX_BATCHES_PER_RUN && Number(job.accepted_count || 0) + staged < Number(job.requested_count); batch++) {
     const renew = await admin.rpc("renew_practice_inventory_job_lease", {
       p_job_id: job.id, p_lease_token: job.lease_token, p_lease_minutes: 15
     });
     if (renew.error) throw new Error("inventory_job_lease_lost");
 
-    const count = Math.min(BATCH_SIZE, Number(job.requested_count) - staged);
+    const count = Math.min(BATCH_SIZE, Number(job.requested_count) - Number(job.accepted_count || 0) - staged);
     const prompt = [
       { role: "system", content: "أنت مولّد أسئلة تربوية لمنهاج السنة الرابعة متوسط في الجزائر. أخرج JSON صالحاً فقط دون Markdown. لا تخترع أي محتوى خارج الدرس المرفق. أنشئ أسئلة متنوعة بمستويات الصعوبة 1 سهل و2 متوسط و3 صعب. أرفق مفتاح الإجابة والشرح. لا تكرر السؤال أو الفكرة." },
       { role: "user", content: JSON.stringify({
