@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
+import { inventoryQuestionsRemaining } from "./inventory-state.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -162,13 +163,13 @@ async function processJob(admin: any, job: any, providers: any[]) {
   const alreadyPending = (existingLinks || []).filter((x: any) => ["draft", "review"].includes(x.question_status)).length;
 
   let staged = 0, rejected = 0, duplicates = 0, lastFailure = "";
-  for (let batch = 0; batch < MAX_BATCHES_PER_RUN && alreadyApproved + alreadyPending + staged < Number(job.requested_count); batch++) {
+  for (let batch = 0; batch < MAX_BATCHES_PER_RUN && inventoryQuestionsRemaining(Number(job.requested_count), alreadyApproved, alreadyPending, staged) > 0; batch++) {
     const renew = await admin.rpc("renew_practice_inventory_job_lease", {
       p_job_id: job.id, p_lease_token: job.lease_token, p_lease_minutes: 15
     });
     if (renew.error) throw new Error("inventory_job_lease_lost");
 
-    const count = Math.min(BATCH_SIZE, Number(job.requested_count) - alreadyApproved - alreadyPending - staged);
+    const count = Math.min(BATCH_SIZE, inventoryQuestionsRemaining(Number(job.requested_count), alreadyApproved, alreadyPending, staged));
     const prompt = [
       { role: "system", content: "أنت مولّد أسئلة تربوية لمنهاج السنة الرابعة متوسط في الجزائر. أخرج JSON صالحاً فقط دون Markdown. لا تخترع أي محتوى خارج الدرس المرفق. أنشئ أسئلة متنوعة بمستويات الصعوبة 1 سهل و2 متوسط و3 صعب. أرفق مفتاح الإجابة والشرح. لا تكرر السؤال أو الفكرة." },
       { role: "user", content: JSON.stringify({
