@@ -235,6 +235,39 @@ revoke all on function public.admin_review_practice_questions(uuid[],boolean) fr
 grant execute on function public.admin_get_practice_question_for_review(uuid) to authenticated;
 grant execute on function public.admin_review_practice_questions(uuid[],boolean) to authenticated;
 
+
+create or replace function public.get_practice_questions_review_queue()
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $queue$
+declare v_result jsonb;
+begin
+  if not exists(
+    select 1 from public.profiles p
+    where p.id=(select auth.uid()) and p.is_active=true
+      and p.role in ('teacher','super_admin')
+  ) then raise exception 'question_review_access_denied' using errcode='42501'; end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id',q.id,'subject_id',q.subject_id,'lesson_id',q.lesson_id,
+    'prompt',q.prompt,'question_type',q.question_type,'difficulty',q.difficulty,
+    'skill_label',q.skill_label,'source_label',q.source_label,'status',q.status,
+    'subjects',jsonb_build_object('name',s.name),
+    'lesson_title',l.title
+  ) order by q.created_at desc),'[]'::jsonb)
+  into v_result
+  from public.practice_questions q
+  join public.subjects s on s.id=q.subject_id
+  left join public.lessons l on l.id=q.lesson_id
+  where q.status in ('draft','review')
+    and public.can_review_practice_lesson(q.lesson_id);
+  return v_result;
+end;
+$queue$;
+revoke all on function public.get_practice_questions_review_queue() from public,anon;
+grant execute on function public.get_practice_questions_review_queue() to authenticated;
+
 -- Every state transition from the review workflow is reflected in the exact job
 -- that produced the question. Rejected drafts reopen only that job for top-up.
 create or replace function public.sync_practice_inventory_job_question_status()
