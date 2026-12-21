@@ -15,6 +15,20 @@
 - فحص متغيرات المشروع أعاد قائمة فارغة و`hiddenProductionEnvCount=0`. لا توجد حالياً أدلة على ضبط إعدادات Supabase المطلوبة في Vercel.
 - لم يُنشأ نشر جديد ولم يُرقَّ أي Preview إلى Production في هذه المرحلة.
 
+
+## 1.1. تدقيق Supabase الإنتاجي — قراءة فقط
+
+تم فحص المشروع القائم `alnajaah` عبر أدوات Supabase دون تنفيذ أي كتابة:
+- المشروع `znmlvcgtjnafnzditbhn` بحالة `ACTIVE_HEALTHY`، وقاعدة البيانات PostgreSQL `17.12.0.002` (وليست PostgreSQL 16).
+- سجل الترحيلات الإنتاجية ينتهي عند `20261219101644_guard_written_answer_review_submission`. لا تظهر فيه ترحيلات 6.2/6.3/6.4 أو ترحيل دورة المراجعة 6.5.
+- استعلام قراءة فقط أكد أن الجداول التالية غير موجودة في الإنتاج: `practice_lesson_inventory`، `practice_inventory_jobs`، `practice_inventory_job_questions`، `practice_inventory_dead_letters`، `practice_question_families`، `practice_question_generation_runs`.
+- الجداول الأساسية `practice_questions` و`practice_answer_keys` و`practice_attempts` موجودة؛ لم تُقرأ محتوياتها ولم تُعدّل.
+- وظائف Supabase المنشورة حالياً هي `username-login` و`username-register` و`ai-gateway` فقط؛ لا توجد وظيفة `practice-inventory-worker`.
+- فحص الصلاحيات للقراءة فقط أظهر أن دور `anon` يستطيع تنفيذ الدوال `current_institution_id()` و`current_profile_role()` و`is_super_admin()`. كما أظهر مستشار الأمان تحذيرات قائمة تخص دوال SECURITY DEFINER وصلاحياتها. هذه نتائج سابقة على نشر 6.5 وتحتاج مراجعة أمنية مستقلة قبل إتاحة نسخة تعتمد عليها.
+- لم يتم تطبيق أي ترحيل أو نشر أي Edge Function أو تغيير أي سر في Supabase الإنتاجي.
+
+**أثر هذا التدقيق:** نشر واجهة 6.5 على Production الآن سيجعلها تعتمد على RPC وجداول غير موجودة في قاعدة الإنتاج. لذلك أُوقف النشر الإنتاجي حتى إعداد خطة ترحيل متوافقة، ومراجعة صلاحيات الدوال، وأخذ نسخة احتياطية والتحقق منها، ثم الحصول على موافقة صريحة لتنفيذ ترحيلات الإنتاج.
+
 ## 2. إصلاح دورة المهمة والمسودات
 
 أُضيف الترحيل:
