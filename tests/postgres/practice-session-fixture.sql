@@ -242,3 +242,19 @@ create table if not exists public.lesson_progress(
   unique(student_id,lesson_id)
 );
 alter table public.lesson_progress enable row level security;
+
+
+-- Existing official exam catalogue is part of the production baseline.
+create table if not exists public.exam_papers(
+  id uuid primary key default gen_random_uuid(),
+  institution_id uuid references public.institutions(id) on delete cascade,
+  subject_id uuid references public.subjects(id) on delete restrict,
+  title text not null default 'Fixture BEM paper',
+  exam_type text not null default 'BEM',
+  is_official boolean not null default false,
+  verification_status text not null default 'pending',
+  is_published boolean not null default false,
+  image_paths text[] not null default '{}',
+  created_at timestamptz not null default now()
+);
+alter table public.exam_papers enable row level security;
