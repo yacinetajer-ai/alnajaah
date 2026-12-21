@@ -11,7 +11,7 @@
 - المشروع القائم `alnajaah-git` موجود ومربوط بالمستودع المطلوب؛ لم يُنشأ مشروع جديد.
 - الفريق الظاهر على Vercel يستخدم خطة Hobby.
 - يوجد Production deployment سابق من فرع `main` على commit `b3ae17d9a3e92bf0751b9aa7ffa54cccc8321a0a` بحالة READY.
-- آخر Preview deployment كان على commit `a5af545c8d87a1ff68495be4af1d7d2a63744fd1` بحالة READY، لكنه ليس رأس PR 6 الحالي ولا يثبت وظائف 6.5.
+- آخر Preview deployment كان على commit `f8cb...` بحالة READY، لكنه ليس رأس PR 6 الحالي ولا يثبت وظائف 6.5.
 - فحص متغيرات المشروع أعاد قائمة فارغة و`hiddenProductionEnvCount=0`. لا توجد حالياً أدلة على ضبط إعدادات Supabase المطلوبة في Vercel.
 - لم يُنشأ نشر جديد ولم يُرقَّ أي Preview إلى Production في هذه المرحلة.
 
