@@ -252,14 +252,17 @@ begin
   ) then raise exception 'question_review_access_denied' using errcode='42501'; end if;
   select coalesce(jsonb_agg(jsonb_build_object(
     'id',q.id,'subject_id',q.subject_id,'lesson_id',q.lesson_id,
-    'prompt',q.prompt,'question_type',q.question_type,'difficulty',q.difficulty,
+    'prompt',q.prompt,'options',q.options,'question_type',q.question_type,'difficulty',q.difficulty,
     'skill_label',q.skill_label,'source_label',q.source_label,'status',q.status,
+    'answer_key',case when k.question_id is null then null else
+      jsonb_build_object('correct_answer',k.correct_answer,'explanation',k.explanation) end,
     'subjects',jsonb_build_object('name',s.name),
     'lesson_title',l.title
   ) order by q.created_at desc),'[]'::jsonb)
   into v_result
   from public.practice_questions q
   join public.subjects s on s.id=q.subject_id
+  left join public.practice_answer_keys k on k.question_id=q.id
   left join public.lessons l on l.id=q.lesson_id
   where q.status in ('draft','review')
     and public.can_review_practice_lesson(q.lesson_id);
