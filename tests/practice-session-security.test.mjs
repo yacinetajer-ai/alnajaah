@@ -80,8 +80,8 @@ test('per-lesson inventory and family exposure records are database-backed', () 
 
 test('PostgreSQL security test is wired into GitHub Actions with an isolated database service', () => {
   assert.match(workflow, /postgres-security:/);
-  assert.match(workflow, /postgres-version: \\[16, 17\\]/);
-  assert.match(workflow, /image: postgres:\\$\\{\\{ matrix\\.postgres-version \\}\\}/);
+  assert.match(workflow, /postgres-version: \[16, 17\]/);
+  assert.match(workflow, /image: postgres:\$\{\{ matrix\.postgres-version \}\}/);
   assert.match(workflow, /tests\/postgres\/practice-session-fixture\.sql/);
   assert.match(workflow, /20261220190000_secure_practice_sessions_inventory_families\.sql/);
   assert.match(workflow, /tests\/postgres\/practice-session-security\.sql/);
