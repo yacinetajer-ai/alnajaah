@@ -40,7 +40,7 @@ create table if not exists public.practice_question_generation_runs (
   check (generated_count + duplicate_count <= requested_count)
 );
 
-do $
+do $$
 begin
   if not exists (
     select 1 from pg_constraint
@@ -53,7 +53,7 @@ begin
       references public.practice_question_generation_runs(id)
       on delete set null;
   end if;
-end $;
+end $$;
 
 create index if not exists practice_question_generation_runs_daily_idx
   on public.practice_question_generation_runs(requested_by,created_at desc);
