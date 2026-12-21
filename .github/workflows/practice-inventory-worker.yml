@@ -1,0 +1,42 @@
+name: Practice inventory generation worker
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: practice-inventory-worker
+  cancel-in-progress: false
+
+jobs:
+  process:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check explicit worker configuration
+        id: config
+        env:
+          ENABLED: ${{ vars.PRACTICE_INVENTORY_WORKER_ENABLED }}
+          WORKER_URL: ${{ secrets.PRACTICE_WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.PRACTICE_WORKER_SECRET }}
+        run: |
+          if [ "$ENABLED" = "true" ] && [ -n "$WORKER_URL" ] && [ -n "$WORKER_SECRET" ]; then
+            case "$WORKER_URL" in
+              https://*) echo "ready=true" >> "$GITHUB_OUTPUT" ;;
+              *) echo "Worker URL must use HTTPS."; exit 1 ;;
+            esac
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Worker skipped: explicit enable flag, HTTPS endpoint and invocation secret are required."
+          fi
+      - name: Invoke one bounded worker cycle
+        if: steps.config.outputs.ready == 'true'
+        env:
+          WORKER_URL: ${{ secrets.PRACTICE_WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.PRACTICE_WORKER_SECRET }}
+        run: |
+          set -euo pipefail
+          curl --silent --show-error --fail-with-body             --max-time 70             --request POST             --header "x-practice-worker-secret: $WORKER_SECRET"             --header "content-type: application/json"             --data '{}'             "$WORKER_URL"
