@@ -208,3 +208,23 @@ begin
   return v_attempt;
 end;
 $$;
+
+
+-- Additional relations required by the 6.5 teacher-scoped review lifecycle.
+create table if not exists public.class_groups(
+  id uuid primary key default gen_random_uuid(),
+  institution_id uuid not null references public.institutions(id),
+  name text not null default 'Test class',
+  subject_id uuid references public.subjects(id),
+  teacher_id uuid not null references public.profiles(id),
+  is_active boolean not null default true
+);
+create table if not exists public.audit_logs(
+  id uuid primary key default gen_random_uuid(),
+  actor_id uuid references public.profiles(id),
+  action text not null,
+  entity_type text not null,
+  entity_id text,
+  details jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
