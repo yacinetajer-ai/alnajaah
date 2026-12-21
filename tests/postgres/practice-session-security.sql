@@ -303,6 +303,9 @@ begin
   insert into public.practice_answer_keys(question_id,correct_answer,explanation)
   select id,'"A"'::jsonb,'اختبار قبول مخزون' from public.practice_questions
   where id between '50000000-0000-0000-0000-000000000001'::uuid and '50000000-0000-0000-0000-000000000040'::uuid;
+  insert into public.practice_inventory_job_questions(job_id,question_id,idempotency_key,question_status)
+  select v_job_id,id,'security-test:'||id::text,'published' from public.practice_questions
+  where id between '50000000-0000-0000-0000-000000000001'::uuid and '50000000-0000-0000-0000-000000000040'::uuid;
   if public.complete_practice_inventory_job(v_job_id,v_job_token,40,'simulated partial batch')<>'queued' then
     raise exception 'FAIL_inventory_partial_batch_not_requeued';
   end if;
@@ -339,6 +342,9 @@ begin
   from generate_series(41,100) n;
   insert into public.practice_answer_keys(question_id,correct_answer,explanation)
   select id,'"A"'::jsonb,'اختبار قبول مخزون' from public.practice_questions
+  where id between '50000000-0000-0000-0000-000000000041'::uuid and '50000000-0000-0000-0000-000000000100'::uuid;
+  insert into public.practice_inventory_job_questions(job_id,question_id,idempotency_key,question_status)
+  select v_job_id,id,'security-test:'||id::text,'published' from public.practice_questions
   where id between '50000000-0000-0000-0000-000000000041'::uuid and '50000000-0000-0000-0000-000000000100'::uuid;
   if public.complete_practice_inventory_job(v_job_id,v_job_token,100,null)<>'completed' then
     raise exception 'FAIL_inventory_job_not_completed';
