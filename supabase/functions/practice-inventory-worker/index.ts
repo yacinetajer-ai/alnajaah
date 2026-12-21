@@ -143,9 +143,9 @@ async function processJob(admin: any, job: any, providers: any[]) {
     throw new Error("lesson_curriculum_unverified");
   }
 
-  const generatorCandidates = providers.slice(0, 3);
-  const verifierCandidate = providers.find(p => !generatorCandidates.slice(0, 1).some(g => g.id === p.id) && p.model_id !== generatorCandidates[0]?.model_id);
+  const verifierCandidate = providers.find((p, index) => index > 0 && p.model_id !== providers[0]?.model_id);
   if (!verifierCandidate) throw new Error("independent_free_verifier_unavailable");
+  const generatorCandidates = providers.filter(p => p.id !== verifierCandidate.id).slice(0, 3);
 
   let staged = 0, rejected = 0, duplicates = 0, lastFailure = "";
   for (let batch = 0; batch < MAX_BATCHES_PER_RUN && staged < Number(job.requested_count); batch++) {
