@@ -271,8 +271,18 @@ Deno.serve(async (request: Request) => {
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false }
   });
+  let runId: string | null = null;
+  const finishRun = async (values: Record<string, unknown>) => {
+    if (!runId) return;
+    await admin.from("practice_inventory_worker_runs")
+      .update({ ...values, completed_at: new Date().toISOString() }).eq("id", runId);
+  };
 
   try {
+    const { data: runRecord, error: runError } = await admin.from("practice_inventory_worker_runs")
+      .insert({ status: "started" }).select("id").single();
+    if (runError || !runRecord?.id) throw new Error("worker_run_record_failed");
+    runId = runRecord.id;
     const { data: providers, error: providerError } = await admin.from("ai_provider_configs")
       .select("id,name,provider_type,model_id,base_url,account_id,secret_id,is_enabled,last_status,circuit_state,question_json_capable,qualification_status,free_tier_verified,free_quota_remaining,free_verified_at,qualification_expires_at,qualified_tasks,question_generation_priority")
       .eq("is_enabled", true).eq("qualification_status", "qualified_free")
@@ -282,12 +292,14 @@ Deno.serve(async (request: Request) => {
     if (providerError) throw new Error("provider_qualification_lookup_failed");
     const eligible = (providers || []).filter((p: any) => isQualified(p));
     if (eligible.length < 2) {
+      await finishRun({ status: "waiting_for_free_provider", error_code: "no_qualified_free_provider_pair" });
       return json({ status: "waiting_for_qualified_free_provider_pair", claimed: 0, processed: 0 });
     }
 
     const { data: jobs, error: claimError } = await admin.rpc("claim_practice_inventory_jobs", { p_limit: 1 });
     if (claimError) throw new Error("inventory_job_claim_failed");
     if (!Array.isArray(jobs) || jobs.length === 0) {
+      await finishRun({ status: "idle" });
       return json({ status: "no_due_jobs", claimed: 0, processed: 0 });
     }
 
@@ -303,8 +315,18 @@ Deno.serve(async (request: Request) => {
         results.push({ job_id: job.id, status: "retry_or_failed", error: safeCode });
       }
     }
+    await finishRun({
+      status: "processed",
+      claimed_count: jobs.length,
+      processed_count: results.filter((x: any) => x.status === "awaiting_review" || x.status === "completed").length,
+      staged_drafts: results.reduce((n: number, x: any) => n + Number(x.staged_drafts || 0), 0),
+      rejected_count: results.reduce((n: number, x: any) => n + Number(x.rejected || 0), 0),
+      duplicate_count: results.reduce((n: number, x: any) => n + Number(x.duplicates || 0), 0),
+      error_code: results.some((x: any) => x.error) ? "one_or_more_jobs_need_retry" : null
+    });
     return json({ status: "processed", claimed: jobs.length, results });
   } catch {
+    await finishRun({ status: "failed", error_code: "practice_worker_failed" });
     return json({ error: "practice_worker_failed" }, 500);
   }
 });
