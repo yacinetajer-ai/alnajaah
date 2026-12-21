@@ -150,14 +150,25 @@ async function processJob(admin: any, job: any, providers: any[]) {
   const lessonContent = String(lesson.detailed_content || lesson.content || '').trim();
   if (lessonContent.length < 120) throw new Error('lesson_content_insufficient');
 
+  // A previous worker may have committed drafts before crashing or losing its
+  // lease. Count those links before generating so a reclaimed job resumes only
+  // the missing portion instead of spending quota to recreate staged drafts.
+  const { data: existingLinks, error: existingLinksError } = await admin
+    .from("practice_inventory_job_questions")
+    .select("question_status")
+    .eq("job_id", job.id);
+  if (existingLinksError) throw new Error("inventory_job_progress_lookup_failed");
+  const alreadyApproved = (existingLinks || []).filter((x: any) => x.question_status === "published").length;
+  const alreadyPending = (existingLinks || []).filter((x: any) => ["draft", "review"].includes(x.question_status)).length;
+
   let staged = 0, rejected = 0, duplicates = 0, lastFailure = "";
-  for (let batch = 0; batch < MAX_BATCHES_PER_RUN && Number(job.accepted_count || 0) + staged < Number(job.requested_count); batch++) {
+  for (let batch = 0; batch < MAX_BATCHES_PER_RUN && alreadyApproved + alreadyPending + staged < Number(job.requested_count); batch++) {
     const renew = await admin.rpc("renew_practice_inventory_job_lease", {
       p_job_id: job.id, p_lease_token: job.lease_token, p_lease_minutes: 15
     });
     if (renew.error) throw new Error("inventory_job_lease_lost");
 
-    const count = Math.min(BATCH_SIZE, Number(job.requested_count) - Number(job.accepted_count || 0) - staged);
+    const count = Math.min(BATCH_SIZE, Number(job.requested_count) - alreadyApproved - alreadyPending - staged);
     const prompt = [
       { role: "system", content: "أنت مولّد أسئلة تربوية لمنهاج السنة الرابعة متوسط في الجزائر. أخرج JSON صالحاً فقط دون Markdown. لا تخترع أي محتوى خارج الدرس المرفق. أنشئ أسئلة متنوعة بمستويات الصعوبة 1 سهل و2 متوسط و3 صعب. أرفق مفتاح الإجابة والشرح. لا تكرر السؤال أو الفكرة." },
       { role: "user", content: JSON.stringify({
@@ -246,7 +257,7 @@ async function processJob(admin: any, job: any, providers: any[]) {
       });
       if (saveError) throw new Error("atomic_question_persistence_failed");
       if (saved?.inserted === true) staged++;
-      else if (saved?.duplicate === true) duplicates++;
+      else if (saved?.duplicate === true || saved?.inserted === false) duplicates++;
     }
     if (generated.length === 0) break;
   }
