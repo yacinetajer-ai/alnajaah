@@ -13,6 +13,71 @@ alter table public.practice_inventory_jobs
   add constraint practice_inventory_jobs_status_check
   check (status in ('queued','claimed','running','awaiting_review','completed','failed','cancelled'));
 
+
+-- Only lessons with an explicitly verified curriculum mapping may enter the AI queue.
+-- Awaiting-review jobs remain active and block duplicate replenishment for the same lesson.
+drop index if exists public.practice_inventory_one_active_job_per_lesson;
+create unique index practice_inventory_one_active_job_per_lesson
+  on public.practice_inventory_jobs(lesson_id)
+  where status in ('queued','claimed','running','awaiting_review');
+
+create or replace function public.enqueue_due_practice_inventory_jobs(p_limit integer default 20)
+returns integer
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $enqueue$
+declare
+  r record;
+  v_added integer:=0;
+  v_available integer;
+begin
+  if p_limit is null or p_limit<1 or p_limit>100 then raise exception 'invalid_inventory_batch_limit'; end if;
+  insert into public.practice_lesson_inventory(lesson_id,subject_id)
+  select l.id,l.subject_id from public.lessons l
+  where l.is_published=true and l.curriculum_verified=true
+    and nullif(btrim(coalesce(l.curriculum_reference,'')),'') is not null
+    and l.official_order_index>0
+  on conflict(lesson_id) do nothing;
+
+  for r in
+    select i.lesson_id,i.subject_id,i.low_watermark,i.refill_batch
+    from public.practice_lesson_inventory i
+    join public.lessons l on l.id=i.lesson_id and l.is_published=true
+      and l.curriculum_verified=true
+      and nullif(btrim(coalesce(l.curriculum_reference,'')),'') is not null
+      and l.official_order_index>0
+    where i.generation_enabled=true and i.next_check_at<=clock_timestamp()
+    order by l.official_order_index,i.lesson_id
+    limit p_limit
+  loop
+    perform pg_advisory_xact_lock(hashtextextended(r.lesson_id::text||':practice-inventory',0));
+    select count(*)::integer into v_available
+    from public.practice_questions q
+    join public.practice_answer_keys k on k.question_id=q.id
+    where q.lesson_id=r.lesson_id and q.status='published'
+      and not exists(
+        select 1 from public.practice_session_questions sq
+        join public.practice_sessions s on s.id=sq.session_id
+        where sq.question_id=q.id and s.status='active' and s.expires_at>clock_timestamp()
+      );
+    if v_available<=r.low_watermark and not exists(
+      select 1 from public.practice_inventory_jobs j
+      where j.lesson_id=r.lesson_id and j.status in ('queued','claimed','running','awaiting_review')
+    ) then
+      insert into public.practice_inventory_jobs(lesson_id,subject_id,requested_count,starting_published_count)
+      values(r.lesson_id,r.subject_id,r.refill_batch,v_available)
+      on conflict do nothing;
+      if found then v_added:=v_added+1; end if;
+    end if;
+    update public.practice_lesson_inventory
+    set next_check_at=clock_timestamp()+interval '6 hours',updated_at=clock_timestamp()
+    where lesson_id=r.lesson_id;
+  end loop;
+  return v_added;
+end;
+$enqueue$;
+
 create table if not exists public.practice_inventory_job_questions (
   id uuid primary key default gen_random_uuid(),
   job_id uuid not null references public.practice_inventory_jobs(id) on delete cascade,
