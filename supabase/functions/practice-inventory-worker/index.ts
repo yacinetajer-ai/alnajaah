@@ -43,7 +43,7 @@ async function reserve(admin: any, provider: any) {
 
 function parseJsonContent(value: unknown) {
   let raw = String(value ?? "").trim();
-  raw = raw.replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/i, "");
+  raw = raw.replace(/^`{3}(?:json)?\s*/i, "").replace(/\s*`{3}$/i, "");
   const start = raw.indexOf("[") >= 0 ? raw.indexOf("[") : raw.indexOf("{");
   const end = raw.lastIndexOf("]") >= 0 ? raw.lastIndexOf("]") + 1 : raw.lastIndexOf("}") + 1;
   if (start < 0 || end <= start) throw new Error("provider_json_missing");
