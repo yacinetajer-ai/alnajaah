@@ -202,7 +202,7 @@ async function processJob(admin: any, job: any, providers: any[]) {
     }
 
     const verifyPrompt = [
-      { role: "system", content: "أنت مراجع مستقل لصحة أسئلة السنة الرابعة متوسط بالجزائر. لا تثق في النموذج المولد. افحص صحة كل إجابة ومطابقة السؤال للمحتوى المقدم. أخرج JSON فقط بالشكل {results:[{index:0,valid:true,reason:""}]}. عند الشك اجعل valid=false." },
+      { role: "system", content: 'أنت مراجع مستقل لصحة أسئلة السنة الرابعة متوسط بالجزائر. لا تثق في النموذج المولد. افحص صحة كل إجابة ومطابقة السؤال للمحتوى المقدم. أخرج JSON فقط بالشكل {results:[{index:0,valid:true,reason:""}]}. عند الشك اجعل valid=false.' },
       { role: "user", content: JSON.stringify({
         lesson: { title: lesson.title, reference: lesson.curriculum_reference, content: String(lesson.detailed_content || lesson.content || "").slice(0, 14000) },
         questions: generated.map((q, index) => ({ index, prompt: q.prompt, question_type: q.question_type, options: q.options, correct_answer: q.correct_answer, explanation: q.explanation }))
