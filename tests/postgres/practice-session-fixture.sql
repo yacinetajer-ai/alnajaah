@@ -228,3 +228,17 @@ create table if not exists public.audit_logs(
   details jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
+
+
+-- Legacy lesson progress exists in production before the resumable assessment migration.
+create table if not exists public.lesson_progress(
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  lesson_id uuid not null references public.lessons(id) on delete cascade,
+  completed_at timestamptz,
+  progress_percent integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(student_id,lesson_id)
+);
+alter table public.lesson_progress enable row level security;
