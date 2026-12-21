@@ -204,3 +204,12 @@ PR #6 ما يزال Draft ومفتوحاً. لم يتم الدمج أو تعدي
 - اجتازت الاختبارات الستة محلياً على Node.js 22.
 - تشغيل CI رقم 50772005975 بدأ على التزام سابق لهذه الإضافات، ثم أُلغي عند تحديث الفرع؛ اكتمل PostgreSQL 16 و17 بنجاح، ونجحت خطوات syntax وDeno typecheck وsmoke، لكن Browser integration وProduction Build لم يكتملَا في ذلك التشغيل. لذلك لا يُسجل هذا التشغيل نجاحاً كاملاً لرأس الفرع الحالي.
 - لا تزال هذه التغييرات في GitHub فقط. لم يُنشر العامل إلى Supabase، ولم تُضبط أسراره، ولم تُطبق ترحيلات 6.5 على قاعدة الإنتاج.
+
+## 8.6. تصحيح حالة Vercel بعد الفحص الحي — 2026-12-21
+
+- أظهر الفحص الحي اللاحق وجود Preview بحالة READY: deployment dpl_DGEe6eiRVtLZoUKe3ux77RWMAdWj على commit bf5b0f9b81b1f8941d0aa1a0391b87b624fb5cb9، الرابط https://alnajaah-k5ygzpqsf-yacinetajer-8675.vercel.app . هذا يصحح فقرة 8.4 التي كانت تشير إلى f8cb بوصفه آخر Preview.
+- هذه المعاينة لا تحتوي على إصلاحات استئناف العامل التي أضيفت بعد bf5، ولا تثبت تشغيل قاعدة Supabase أو العامل.
+- نشر الإنتاج القائم ما زال deployment dpl_ALtzSkKfPvME4Dk816L5jYiQVWPB على main commit b3ae17d9a3e92bf0751b9aa7ffa54cccc8321a0a، بحالة READY. لم يحدث Production Deployment جديد.
+- بعد تعديلات العامل اللاحقة، أظهر Vercel status سبب build-rate-limit على الالتزامات الحديثة؛ لم تُنشأ معاينة أحدث من bf5.
+- فحص HTTP للإنتاج أعاد 200 للمسارات / و/lessons و/assistant و/exams و/classroom. وفحص المعاينة bf5 أعاد 200 للمسارات / و/practice و/assistant و/exams. هذه استجابات HTTP وليست اختباراً وظيفياً لتسجيل الدخول أو عمليات قاعدة البيانات.
+- لا تزال متغيرات بيئة Vercel غير مسجلة في المشروع؛ يستخدم تطبيق الواجهة عنوان Supabase ومفتاح publishable عامين ضمن ملف العميل. هذا لا يهيئ أسرار العامل، ولا يعوض نشر Edge Function أو ترحيلات قاعدة البيانات.
