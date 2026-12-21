@@ -128,18 +128,18 @@ select set_config('request.jwt.claim.role','service_role',true);
 update public.practice_inventory_jobs
 set status='failed',last_error='test_dead_letter_reason',attempt_count=5
 where id='60000000-0000-4000-8000-000000000002';
-do $
+do $$
 begin
   if not exists(select 1 from public.practice_inventory_dead_letters
     where job_id='60000000-0000-4000-8000-000000000002'
       and failure_reason='test_dead_letter_reason') then
     raise exception 'failed_job_not_captured_in_dead_letter_queue';
   end if;
-end $;
+end $$;
 
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
-do $
+do $$
 begin
   begin
     perform public.admin_retry_practice_inventory_job('60000000-0000-4000-8000-000000000002');
@@ -147,11 +147,11 @@ begin
   exception when insufficient_privilege then
     null;
   end;
-end $;
+end $$;
 
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',true);
 select public.admin_retry_practice_inventory_job('60000000-0000-4000-8000-000000000002');
-do $
+do $$
 begin
   if (select status from public.practice_inventory_jobs where id='60000000-0000-4000-8000-000000000002')<>'queued' then
     raise exception 'super_admin_retry_did_not_requeue_job';
@@ -162,6 +162,6 @@ begin
   if (select resolved_at from public.practice_inventory_dead_letters where job_id='60000000-0000-4000-8000-000000000002') is null then
     raise exception 'dead_letter_not_marked_resolved';
   end if;
-end $;
+end $$;
 
 rollback;
