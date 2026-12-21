@@ -508,4 +508,79 @@ $fn$;
 revoke all on function public.complete_practice_inventory_job(uuid,uuid,integer,text) from public,anon,authenticated;
 grant execute on function public.complete_practice_inventory_job(uuid,uuid,integer,text) to service_role;
 
+
+-- Failed jobs form an auditable dead-letter queue. Only a super-admin can retry.
+create table if not exists public.practice_inventory_dead_letters (
+  id uuid primary key default gen_random_uuid(),
+  job_id uuid not null unique references public.practice_inventory_jobs(id) on delete cascade,
+  lesson_id uuid not null references public.lessons(id) on delete cascade,
+  failure_reason text not null,
+  attempt_count integer not null,
+  failed_at timestamptz not null default clock_timestamp(),
+  resolved_at timestamptz,
+  resolved_by uuid references public.profiles(id) on delete set null
+);
+alter table public.practice_inventory_dead_letters enable row level security;
+revoke all on public.practice_inventory_dead_letters from public,anon,authenticated;
+grant all on public.practice_inventory_dead_letters to service_role;
+
+create or replace function public.capture_practice_inventory_dead_letter()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $dead$
+begin
+  if new.status='failed' and old.status is distinct from 'failed' then
+    insert into public.practice_inventory_dead_letters(job_id,lesson_id,failure_reason,attempt_count)
+    values(new.id,new.lesson_id,left(coalesce(new.last_error,'inventory_job_failed'),500),new.attempt_count)
+    on conflict(job_id) do update set
+      failure_reason=excluded.failure_reason,
+      attempt_count=excluded.attempt_count,
+      failed_at=clock_timestamp(),
+      resolved_at=null,
+      resolved_by=null;
+  end if;
+  return new;
+end;
+$dead$;
+drop trigger if exists practice_inventory_dead_letter_capture on public.practice_inventory_jobs;
+create trigger practice_inventory_dead_letter_capture
+after update of status on public.practice_inventory_jobs
+for each row execute function public.capture_practice_inventory_dead_letter();
+
+create or replace function public.admin_retry_practice_inventory_job(p_job_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $retry$
+declare v_job public.practice_inventory_jobs%rowtype; v_uid uuid:=(select auth.uid());
+begin
+  if not exists(select 1 from public.profiles p where p.id=v_uid and p.is_active=true and p.role='super_admin') then
+    raise exception 'super_admin_required' using errcode='42501';
+  end if;
+  select * into v_job from public.practice_inventory_jobs where id=p_job_id for update;
+  if not found or v_job.status<>'failed' then raise exception 'failed_inventory_job_required'; end if;
+  if exists(select 1 from public.practice_inventory_jobs j
+    where j.lesson_id=v_job.lesson_id and j.id<>v_job.id
+      and j.status in ('queued','claimed','running','awaiting_review')) then
+    raise exception 'lesson_has_active_inventory_job';
+  end if;
+  update public.practice_inventory_jobs
+  set status='queued',attempt_count=0,next_run_at=clock_timestamp(),
+      lease_expires_at=null,lease_token=null,last_error=null,completed_at=null,updated_at=clock_timestamp()
+  where id=p_job_id;
+  update public.practice_inventory_dead_letters
+  set resolved_at=clock_timestamp(),resolved_by=v_uid
+  where job_id=p_job_id;
+  insert into public.audit_logs(actor_id,action,entity_type,entity_id,details)
+  values(v_uid,'practice_inventory_job_retried','practice_inventory_job',p_job_id::text,
+    jsonb_build_object('lesson_id',v_job.lesson_id,'previous_attempt_count',v_job.attempt_count));
+  return true;
+end;
+$retry$;
+revoke all on function public.admin_retry_practice_inventory_job(uuid) from public,anon;
+grant execute on function public.admin_retry_practice_inventory_job(uuid) to authenticated;
+
 commit;
