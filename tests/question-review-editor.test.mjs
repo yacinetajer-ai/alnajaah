@@ -79,7 +79,7 @@ test('inventory drafts remain unapproved until teacher review and approved count
   assert.match(migration, /practice_inventory_job_questions/);
   assert.match(migration, /unique\(job_id,idempotency_key\)/);
   assert.match(migration, /question_status in \('draft','review','published','rejected'\)/);
-  assert.match(migration, /status='awaiting_review'/);
+  assert.match(migration, /v_status:='awaiting_review'/);
   assert.match(migration, /counts\.approved>=j\.requested_count/);
   assert.match(migration, /question_status='published'/);
   assert.match(migration, /question_status in \('draft','review'\)/);
