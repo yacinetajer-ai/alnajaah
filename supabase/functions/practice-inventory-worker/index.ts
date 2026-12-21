@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
-import { inventoryQuestionsRemaining } from "./inventory-state.js";
+import { inventoryQuestionsRemaining, hasIndependentProviderPair } from "./inventory-state.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -303,8 +303,8 @@ Deno.serve(async (request: Request) => {
       .gt("free_quota_remaining", 0).order("question_generation_priority", { ascending: true });
     if (providerError) throw new Error("provider_qualification_lookup_failed");
     const eligible = (providers || []).filter((p: any) => isQualified(p));
-    if (eligible.length < 2) {
-      await finishRun({ status: "waiting_for_free_provider", error_code: "no_qualified_free_provider_pair" });
+    if (eligible.length < 2 || !hasIndependentProviderPair(eligible)) {
+      await finishRun({ status: "waiting_for_free_provider", error_code: "no_qualified_independent_free_provider_pair" });
       return json({ status: "waiting_for_qualified_free_provider_pair", claimed: 0, processed: 0 });
     }
 
