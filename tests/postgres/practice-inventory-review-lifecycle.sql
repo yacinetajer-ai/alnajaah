@@ -164,4 +164,30 @@ begin
   end if;
 end $$;
 
+
+-- Real admin metrics include current queue and model states without exposing provider secrets.
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',true);
+do $
+declare v_metrics jsonb;
+begin
+  select public.get_practice_factory_admin_metrics() into v_metrics;
+  if (v_metrics#>>'{jobs,queued}') is null or (v_metrics#>>'{questions,approved}')::integer<1 then
+    raise exception 'factory_admin_metrics_missing_live_counts';
+  end if;
+  if v_metrics ? 'last_worker_run' is false then
+    raise exception 'factory_metrics_missing_worker_state';
+  end if;
+end $;
+
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+do $
+begin
+  begin
+    perform public.get_practice_factory_admin_metrics();
+    raise exception 'student_must_not_read_factory_metrics';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $;
+
 rollback;
