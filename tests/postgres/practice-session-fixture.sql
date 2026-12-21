@@ -273,3 +273,13 @@ create table if not exists public.class_group_members(
   primary key(group_id,user_id)
 );
 alter table public.class_group_members enable row level security;
+
+
+create table if not exists public.class_messages(
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.class_groups(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete set null,
+  content text not null default '',
+  created_at timestamptz not null default now()
+);
+alter table public.class_messages enable row level security;
