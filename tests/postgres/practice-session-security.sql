@@ -16,8 +16,8 @@ insert into public.profiles(id,role,is_active,institution_id) values
 ('00000000-0000-0000-0000-000000000005','teacher',true,'40000000-0000-0000-0000-000000000001'),
 ('00000000-0000-0000-0000-000000000006','institution_admin',true,'40000000-0000-0000-0000-000000000001');
 insert into public.subjects(id,name) values('10000000-0000-0000-0000-000000000001','Mathematics');
-insert into public.lessons(id,subject_id,title,is_published,term) values
-('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Fractions',true,'الفصل الأول');
+insert into public.lessons(id,subject_id,title,is_published,term,curriculum_verified,curriculum_reference,official_order_index) values
+('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Fractions',true,'الفصل الأول',true,'Verified PostgreSQL fixture curriculum reference',1);
 
 insert into public.practice_questions(id,subject_id,lesson_id,skill_code,skill_label,difficulty,question_type,prompt,options,source_label,status)
 select ('30000000-0000-0000-0000-00000000000'||n)::uuid,
