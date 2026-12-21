@@ -696,8 +696,9 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
         const rows = Array.isArray(inventory.data) ? inventory.data : [];
         inventoryTarget.innerHTML = rows.length ? rows.map(item => {
           const jobs = (item.jobs || []).slice(0, 3).map(job =>
-            '<p class="text-xs muted">' + escapeHtml(job.status) + ' · ' + Number(job.accepted_count || 0) + '/' + Number(job.requested_count || 0) +
-            ' · محاولات: ' + Number(job.attempt_count || 0) + '</p>'
+            '<div class="flex flex-wrap items-center justify-between gap-2"><p class="text-xs muted">' + escapeHtml(job.status) + ' · ' + Number(job.accepted_count || 0) + '/' + Number(job.requested_count || 0) +
+            ' · محاولات: ' + Number(job.attempt_count || 0) + (job.last_error ? ' · ' + escapeHtml(job.last_error) : '') + '</p>' +
+            (job.status === 'failed' ? '<button type="button" class="btn soft text-xs" data-retry-inventory-job="' + escapeHtml(job.id) + '">إعادة المحاولة</button>' : '') + '</div>'
           ).join('');
           return '<article class="card p-3" data-inventory-card="' + escapeHtml(item.lesson_id) + '">' +
             '<b>' + escapeHtml(item.subject_name || '') + ' · ' + escapeHtml(item.lesson_title || '') + '</b>' +
@@ -987,6 +988,18 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
   });
 
   $('practiceInventoryRows')?.addEventListener('click', async event => {
+    const retryButton = event.target.closest('[data-retry-inventory-job]');
+    if (retryButton) {
+      if (currentProfile()?.role !== 'super_admin') return notify('إعادة محاولة المهام متاحة للمسؤول الأعلى فقط.');
+      if (!confirm('ستُعاد جدولة هذه المهمة مع إعادة ضبط عداد المحاولات. هل تريد المتابعة؟')) return;
+      retryButton.disabled = true;
+      const { error } = await db.rpc('admin_retry_practice_inventory_job', { p_job_id: retryButton.dataset.retryInventoryJob });
+      retryButton.disabled = false;
+      if (error) return notify('تعذرت إعادة محاولة المهمة: ' + error.message);
+      notify('أُعيدت المهمة إلى قائمة الانتظار.');
+      await loadAdminQueue();
+      return;
+    }
     const button = event.target.closest('[data-update-inventory-policy]');
     if (!button) return;
     if (currentProfile()?.role !== 'super_admin') return notify('تعديل سياسة المخزون متاح للمسؤول الأعلى فقط.');
