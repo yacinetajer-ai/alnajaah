@@ -283,3 +283,32 @@ create table if not exists public.class_messages(
   created_at timestamptz not null default now()
 );
 alter table public.class_messages enable row level security;
+
+
+-- Authorization helpers that exist in the production baseline before this migration.
+create or replace function public.can_manage_class_group(p_group_id uuid)
+returns boolean language sql stable security definer set search_path=pg_catalog,public
+as $fn$
+  select exists(
+    select 1 from public.class_groups g
+    join public.profiles p on p.id=auth.uid()
+    where g.id=p_group_id and p.is_active=true
+      and ((g.teacher_id=p.id and p.role in ('teacher','institution_admin'))
+        or p.role='super_admin'
+        or (p.role='institution_admin' and g.institution_id=p.institution_id))
+  );
+$fn$;
+create or replace function public.is_class_group_member(p_group_id uuid)
+returns boolean language sql stable security definer set search_path=pg_catalog,public
+as $fn$
+  select exists(
+    select 1 from public.profiles p
+    where p.id=auth.uid() and p.is_active=true
+      and (p.role='super_admin' or exists(
+        select 1 from public.class_groups g
+        where g.id=p_group_id and g.is_active=true
+          and ((p.role='institution_admin' and g.institution_id=p.institution_id)
+            or exists(select 1 from public.class_group_members m where m.group_id=g.id and m.user_id=p.id))
+      ))
+  );
+$fn$;
