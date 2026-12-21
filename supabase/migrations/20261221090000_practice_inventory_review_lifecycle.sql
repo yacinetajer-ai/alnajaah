@@ -329,6 +329,8 @@ create trigger practice_inventory_job_question_status_sync
 after update of status on public.practice_questions
 for each row when (old.status is distinct from new.status)
 execute function public.sync_practice_inventory_job_question_status();
+revoke all on function public.sync_practice_inventory_job_question_status() from public,anon,authenticated;
+grant execute on function public.sync_practice_inventory_job_question_status() to service_role;
 
 -- Save question + answer key + idempotent job link in one transaction.
 -- This endpoint is for the isolated worker role only, never a browser/user token.
@@ -512,6 +514,25 @@ revoke all on function public.complete_practice_inventory_job(uuid,uuid,integer,
 grant execute on function public.complete_practice_inventory_job(uuid,uuid,integer,text) to service_role;
 
 
+
+create table if not exists public.practice_inventory_worker_runs (
+  id uuid primary key default gen_random_uuid(),
+  status text not null check(status in ('started','idle','waiting_for_free_provider','processed','failed')),
+  claimed_count integer not null default 0 check(claimed_count>=0),
+  processed_count integer not null default 0 check(processed_count>=0),
+  staged_drafts integer not null default 0 check(staged_drafts>=0),
+  rejected_count integer not null default 0 check(rejected_count>=0),
+  duplicate_count integer not null default 0 check(duplicate_count>=0),
+  error_code text,
+  started_at timestamptz not null default clock_timestamp(),
+  completed_at timestamptz
+);
+create index if not exists practice_inventory_worker_runs_started_idx
+  on public.practice_inventory_worker_runs(started_at desc);
+alter table public.practice_inventory_worker_runs enable row level security;
+revoke all on public.practice_inventory_worker_runs from public,anon,authenticated;
+grant all on public.practice_inventory_worker_runs to service_role;
+
 -- Failed jobs form an auditable dead-letter queue. Only a super-admin can retry.
 create table if not exists public.practice_inventory_dead_letters (
   id uuid primary key default gen_random_uuid(),
@@ -551,6 +572,8 @@ drop trigger if exists practice_inventory_dead_letter_capture on public.practice
 create trigger practice_inventory_dead_letter_capture
 after update of status on public.practice_inventory_jobs
 for each row execute function public.capture_practice_inventory_dead_letter();
+revoke all on function public.capture_practice_inventory_dead_letter() from public,anon,authenticated;
+grant execute on function public.capture_practice_inventory_dead_letter() to service_role;
 
 create or replace function public.admin_retry_practice_inventory_job(p_job_id uuid)
 returns boolean
@@ -585,5 +608,70 @@ end;
 $retry$;
 revoke all on function public.admin_retry_practice_inventory_job(uuid) from public,anon;
 grant execute on function public.admin_retry_practice_inventory_job(uuid) to authenticated;
+
+
+create or replace function public.get_practice_factory_admin_metrics()
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $metrics$
+declare v_result jsonb; v_uid uuid:=(select auth.uid());
+begin
+  if not exists(select 1 from public.profiles p where p.id=v_uid and p.is_active=true and p.role='super_admin') then
+    raise exception 'super_admin_required' using errcode='42501';
+  end if;
+  select jsonb_build_object(
+    'jobs',jsonb_build_object(
+      'queued',(select count(*) from public.practice_inventory_jobs where status='queued'),
+      'processing',(select count(*) from public.practice_inventory_jobs where status in ('claimed','running')),
+      'awaiting_review',(select count(*) from public.practice_inventory_jobs where status='awaiting_review'),
+      'completed',(select count(*) from public.practice_inventory_jobs where status='completed'),
+      'failed',(select count(*) from public.practice_inventory_jobs where status='failed')
+    ),
+    'questions',jsonb_build_object(
+      'approved',(select count(*) from public.practice_questions where status='published'),
+      'draft',(select count(*) from public.practice_questions where status in ('draft','review')),
+      'rejected',(select count(*) from public.practice_questions where status='rejected'),
+      'acceptance_rate',coalesce((
+        select round(100.0*count(*) filter(where status='published')/
+          nullif(count(*) filter(where status in ('published','rejected')),0),1)
+        from public.practice_questions
+      ),0)
+    ),
+    'lessons',jsonb_build_object(
+      'total',(select count(*) from public.practice_lesson_inventory where generation_enabled=true),
+      'at_target',(select count(*) from (
+        select i.lesson_id,count(q.id) filter(where q.status='published') as approved
+        from public.practice_lesson_inventory i
+        left join public.practice_questions q on q.lesson_id=i.lesson_id
+        where i.generation_enabled=true group by i.lesson_id,i.low_watermark,i.refill_batch
+        having count(q.id) filter(where q.status='published')>=i.low_watermark+i.refill_batch
+      ) x),
+      'need_replenishment',(select count(*) from (
+        select i.lesson_id,count(q.id) filter(where q.status='published') as approved
+        from public.practice_lesson_inventory i
+        left join public.practice_questions q on q.lesson_id=i.lesson_id
+        where i.generation_enabled=true group by i.lesson_id,i.low_watermark
+        having count(q.id) filter(where q.status='published')<=i.low_watermark
+      ) x)
+    ),
+    'models',jsonb_build_object(
+      'qualified_free',(select count(*) from public.ai_provider_configs where is_enabled=true and qualification_status='qualified_free' and free_tier_verified=true and free_quota_remaining>0),
+      'limited_or_unverified',(select count(*) from public.ai_provider_configs where is_enabled=true and qualification_status in ('qualified_limited','unverified')),
+      'failed_or_disabled',(select count(*) from public.ai_provider_configs where is_enabled=false or qualification_status in ('failed','disabled'))
+    ),
+    'last_worker_run',(select case when r.id is null then null else jsonb_build_object(
+      'status',r.status,'started_at',r.started_at,'completed_at',r.completed_at,
+      'claimed_count',r.claimed_count,'processed_count',r.processed_count,
+      'staged_drafts',r.staged_drafts,'rejected_count',r.rejected_count,
+      'duplicate_count',r.duplicate_count,'error_code',r.error_code
+    ) end from public.practice_inventory_worker_runs r order by r.started_at desc limit 1)
+  ) into v_result;
+  return v_result;
+end;
+$metrics$;
+revoke all on function public.get_practice_factory_admin_metrics() from public,anon;
+grant execute on function public.get_practice_factory_admin_metrics() to authenticated;
 
 commit;
