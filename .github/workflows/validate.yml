@@ -94,8 +94,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Bootstrap isolated Supabase-compatible test schema
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/practice-session-fixture.sql
+      - name: Apply resumable learning assessment migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261219153000_add_resumable_learning_assessments.sql
+      - name: Apply student-owned class group migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261219202000_student_owned_class_groups.sql
       - name: Apply practice question generation governance migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261219215000_practice_question_generation_governance.sql
+      - name: Apply protected question review editor migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261219221000_practice_question_review_editor.sql
+      - name: Apply resumable BEM exam sessions migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261219223000_resumable_bem_exam_sessions.sql
       - name: Apply the security migration to real PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261220190000_secure_practice_sessions_inventory_families.sql
       - name: Apply free-tier qualification migration to real PostgreSQL
