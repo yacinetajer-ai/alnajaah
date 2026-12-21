@@ -59,3 +59,28 @@ test('review interface supports editing, selecting multiple questions and saves 
   assert.match(practice, /admin_review_practice_questions/);
   assert.match(practice, /admin_get_practice_question_for_review/);
 });
+
+
+test('teacher review queue is scoped to active classes in the same institution and subject', async () => {
+  const migration = await read('supabase/migrations/20261221090000_practice_inventory_review_lifecycle.sql');
+  assert.match(migration, /p\\.role='teacher'/);
+  assert.match(migration, /g\\.teacher_id=p\\.id/);
+  assert.match(migration, /g\\.institution_id=p\\.institution_id/);
+  assert.match(migration, /g\\.subject_id is null or g\\.subject_id=l\\.subject_id/);
+  assert.match(migration, /get_practice_questions_review_queue/);
+  assert.match(migration, /'subjects',jsonb_build_object\\('name',s\\.name\\)/);
+  assert.match(migration, /revoke all on function public\\.get_practice_questions_review_queue\\(\\) from public,anon/);
+  assert.match(migration, /grant execute on function public\\.get_practice_questions_review_queue\\(\\) to authenticated/);
+});
+
+test('inventory drafts remain unapproved until teacher review and approved count is tied to exact job', async () => {
+  const migration = await read('supabase/migrations/20261221090000_practice_inventory_review_lifecycle.sql');
+  assert.match(migration, /practice_inventory_job_questions/);
+  assert.match(migration, /unique\\(job_id,idempotency_key\\)/);
+  assert.match(migration, /question_status in \\('draft','review','published','rejected'\\)/);
+  assert.match(migration, /status='awaiting_review'/);
+  assert.match(migration, /counts\\.approved>=j\\.requested_count/);
+  assert.match(migration, /question_status='published'/);
+  assert.match(migration, /question_status in \\('draft','review'\\)/);
+  assert.match(migration, /inventory_job_lease_lost/);
+});
