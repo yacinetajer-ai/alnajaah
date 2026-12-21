@@ -662,7 +662,7 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
     $('questionAuthorPanel')?.classList.toggle('hidden', !isRoot);
     $('teacherQuestionReviewPanel')?.classList.toggle('hidden', role !== 'teacher');
     if (!canReview) return;
-    const [{ data, error }, cards, inventory, publishedQuestions] = await Promise.all([
+    const [{ data, error }, cards, inventory, publishedQuestions, factoryMetrics] = await Promise.all([
       db.rpc('get_practice_questions_review_queue'),
       isRoot ? db.from('review_cards').select('id,front,source_label,status,subjects(name)')
         .in('status', ['draft', 'review'])
