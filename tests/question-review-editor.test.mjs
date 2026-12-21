@@ -85,3 +85,25 @@ test('inventory drafts remain unapproved until teacher review and approved count
   assert.match(migration, /question_status in \('draft','review'\)/);
   assert.match(migration, /inventory_job_lease_lost/);
 });
+
+
+test('scoped teacher review queue returns options and answer key only through the protected RPC', async () => {
+  const migration = await read('supabase/migrations/20261221090000_practice_inventory_review_lifecycle.sql');
+  const ui = await read('src/practice-lab.js');
+  assert.match(migration, /get_practice_questions_review_queue/);
+  assert.match(migration, /'answer_key',case when k\.question_id is null/);
+  assert.match(migration, /left join public\.practice_answer_keys k on k\.question_id=q\.id/);
+  assert.match(ui, /الإجابة النموذجية/);
+  assert.match(ui, /teacherQuestionReviewQueue/);
+});
+
+test('factory metrics are backed by worker run and inventory tables and restricted to super-admin', async () => {
+  const migration = await read('supabase/migrations/20261221090000_practice_inventory_review_lifecycle.sql');
+  const ui = await read('src/practice-lab.js');
+  assert.match(migration, /create table if not exists public\.practice_inventory_worker_runs/);
+  assert.match(migration, /create or replace function public\.get_practice_factory_admin_metrics/);
+  assert.match(migration, /p\.role='super_admin'/);
+  assert.match(migration, /revoke all on function public\.get_practice_factory_admin_metrics\(\) from public,anon/);
+  assert.match(ui, /get_practice_factory_admin_metrics/);
+  assert.match(ui, /practiceFactoryMetrics/);
+});
