@@ -31,6 +31,7 @@ declare
   r record;
   v_added integer:=0;
   v_available integer;
+  v_published integer;
 begin
   if p_limit is null or p_limit<1 or p_limit>100 then raise exception 'invalid_inventory_batch_limit'; end if;
   insert into public.practice_lesson_inventory(lesson_id,subject_id)
@@ -61,12 +62,16 @@ begin
         join public.practice_sessions s on s.id=sq.session_id
         where sq.question_id=q.id and s.status='active' and s.expires_at>clock_timestamp()
       );
+    select count(*)::integer into v_published
+    from public.practice_questions q
+    join public.practice_answer_keys k on k.question_id=q.id
+    where q.lesson_id=r.lesson_id and q.status='published';
     if v_available<=r.low_watermark and not exists(
       select 1 from public.practice_inventory_jobs j
       where j.lesson_id=r.lesson_id and j.status in ('queued','claimed','running','awaiting_review')
     ) then
       insert into public.practice_inventory_jobs(lesson_id,subject_id,requested_count,starting_published_count)
-      values(r.lesson_id,r.subject_id,r.refill_batch,v_available)
+      values(r.lesson_id,r.subject_id,r.refill_batch,v_published)
       on conflict do nothing;
       if found then v_added:=v_added+1; end if;
     end if;
