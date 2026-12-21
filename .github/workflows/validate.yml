@@ -69,10 +69,15 @@ jobs:
           retention-days: 30
 
   postgres-security:
+    name: PostgreSQL ${{ matrix.postgres-version }} security
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres-version: [16, 17]
     services:
       postgres:
-        image: postgres:16
+        image: postgres:${{ matrix.postgres-version }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
