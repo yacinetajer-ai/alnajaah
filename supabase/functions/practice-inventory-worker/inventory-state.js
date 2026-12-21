@@ -10,3 +10,22 @@ export function inventoryQuestionsRemaining(requestedCount, approvedCount, pendi
   }
   return Math.max(0, requestedCount - approvedCount - pendingCount - newlyStagedCount);
 }
+/**
+ * Require two distinct configured models before claiming a job: one generator
+ * and one independent verifier. This avoids consuming a retry when only
+ * duplicate model IDs are present in multiple provider records.
+ */
+export function hasIndependentProviderPair(providers) {
+  if (!Array.isArray(providers)) return false;
+  return providers.some((left, index) =>
+    providers.some((right, otherIndex) =>
+      index !== otherIndex &&
+      left?.id !== right?.id &&
+      typeof left?.model_id === "string" &&
+      left.model_id.length > 0 &&
+      typeof right?.model_id === "string" &&
+      right.model_id.length > 0 &&
+      left.model_id !== right.model_id
+    )
+  );
+}
