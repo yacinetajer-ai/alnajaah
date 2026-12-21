@@ -27,6 +27,12 @@ jobs:
         run: npm audit --audit-level=high
       - name: Check JavaScript syntax
         run: node --check src/main.js
+      - name: Check Supabase inventory worker TypeScript
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check the guarded inventory worker
+        run: deno check supabase/functions/practice-inventory-worker/index.ts
       - name: Run automated smoke tests
         run: npm test
       - name: Browser integration tests
