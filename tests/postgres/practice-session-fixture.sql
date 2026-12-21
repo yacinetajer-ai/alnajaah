@@ -215,9 +215,14 @@ create table if not exists public.class_groups(
   id uuid primary key default gen_random_uuid(),
   institution_id uuid not null references public.institutions(id),
   name text not null default 'Test class',
+  grade text not null default '4 متوسط',
+  academic_year text not null default '2026-2027',
   subject_id uuid references public.subjects(id),
   teacher_id uuid not null references public.profiles(id),
-  is_active boolean not null default true
+  invite_code text unique default upper(substr(encode(gen_random_bytes(8),'hex'),1,10)),
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 create table if not exists public.audit_logs(
   id uuid primary key default gen_random_uuid(),
