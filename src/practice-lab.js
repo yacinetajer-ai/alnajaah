@@ -689,6 +689,33 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
       ).join('');
       if (publishedQuestions.error) variantSelect.innerHTML = '<option value="">تعذر تحميل الأسئلة المنشورة</option>';
     }
+    const metricsTarget = $('practiceFactoryMetrics');
+    if (metricsTarget) {
+      if (factoryMetrics.error) {
+        metricsTarget.textContent = 'تعذر تحميل مؤشرات المصنع: ' + factoryMetrics.error.message;
+      } else if (factoryMetrics.data) {
+        const m = factoryMetrics.data;
+        const cards = [
+          ['مهام منتظرة', m.jobs?.queued], ['قيد التنفيذ', m.jobs?.processing],
+          ['بانتظار الأستاذ', m.jobs?.awaiting_review], ['مكتملة', m.jobs?.completed],
+          ['فاشلة', m.jobs?.failed], ['مسودات', m.questions?.draft],
+          ['أسئلة معتمدة', m.questions?.approved], ['مرفوضة', m.questions?.rejected],
+          ['معدل القبول', (m.questions?.acceptance_rate ?? 0) + '%'],
+          ['دروس عند الهدف', m.lessons?.at_target], ['دروس تحتاج تجديداً', m.lessons?.need_replenishment],
+          ['نماذج مجانية مؤهلة', m.models?.qualified_free], ['محدودة/غير موثقة', m.models?.limited_or_unverified],
+          ['فاشلة/معطلة', m.models?.failed_or_disabled]
+        ];
+        const last = m.last_worker_run;
+        const lastText = last
+          ? 'آخر تشغيل: ' + (last.status || '') + ' · ' + (last.started_at ? new Date(last.started_at).toLocaleString('ar-DZ') : '') +
+            (last.error_code ? ' · ' + last.error_code : '')
+          : 'لم يُسجّل تشغيل للعامل بعد';
+        metricsTarget.innerHTML = cards.map(([label, value]) =>
+          '<div class="rounded-xl border p-3"><p class="text-xs muted">' + escapeHtml(label) +
+          '</p><b class="text-lg">' + escapeHtml(value ?? 0) + '</b></div>'
+        ).join('') + '<div class="col-span-2 md:col-span-4 rounded-xl border p-3 text-xs muted">' + escapeHtml(lastText) + '</div>';
+      }
+    }
     const inventoryTarget = $('practiceInventoryRows');
     if (inventoryTarget) {
       if (inventory.error) {
