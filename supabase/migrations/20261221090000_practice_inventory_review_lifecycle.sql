@@ -266,7 +266,7 @@ begin
     raise exception 'inventory_job_lease_lost' using errcode='40001';
   end if;
 
-  select * into v_existing from public.practice_inventory_job_questions
+  select question_id into v_existing from public.practice_inventory_job_questions
   where job_id=p_job_id and idempotency_key=p_idempotency_key;
   if found then
     return jsonb_build_object('inserted',false,'duplicate',false,'question_id',v_existing);
