@@ -656,26 +656,23 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
   }
 
   async function loadAdminQueue() {
-    if (currentProfile()?.role !== 'super_admin') {
-      $('questionAuthorPanel')?.classList.add('hidden');
-      return;
-    }
-    $('questionAuthorPanel')?.classList.remove('hidden');
+    const role = currentProfile()?.role;
+    const isRoot = role === 'super_admin';
+    const canReview = isRoot || role === 'teacher';
+    $('questionAuthorPanel')?.classList.toggle('hidden', !isRoot);
+    $('teacherQuestionReviewPanel')?.classList.toggle('hidden', role !== 'teacher');
+    if (!canReview) return;
     const [{ data, error }, cards, inventory, publishedQuestions] = await Promise.all([
-      db.from('practice_questions')
-        .select('id,subject_id,lesson_id,prompt,question_type,difficulty,skill_label,source_label,status,subjects(name)')
+      db.rpc('get_practice_questions_review_queue'),
+      isRoot ? db.from('review_cards').select('id,front,source_label,status,subjects(name)')
         .in('status', ['draft', 'review'])
-        .order('created_at', { ascending: false })
-        .limit(50),
-      db.from('review_cards').select('id,front,source_label,status,subjects(name)')
-        .in('status', ['draft', 'review'])
-        .order('created_at', { ascending: false }).limit(50),
-      db.rpc('get_practice_inventory_dashboard'),
-      db.from('practice_questions')
+        .order('created_at', { ascending: false }).limit(50) : Promise.resolve({ data: [], error: null }),
+      isRoot ? db.rpc('get_practice_inventory_dashboard') : Promise.resolve({ data: [], error: null }),
+      isRoot ? db.from('practice_questions')
         .select('id,subject_id,lesson_id,prompt,skill_code,difficulty,question_type,source_label,subjects(name)')
         .eq('status', 'published')
         .order('created_at', { ascending: false })
-        .limit(100)
+        .limit(100) : Promise.resolve({ data: [], error: null })
     ]);
     const variantSelect = $('practiceVariantOriginal');
     if (variantSelect) {
@@ -718,19 +715,21 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
         }).join('') : '<p class="text-sm muted">لا توجد دروس منشورة ضمن مخزون التدريب بعد.</p>';
       }
     }
-    const target = $('questionReviewQueue');
+    const target = isRoot ? $('questionReviewQueue') : $('teacherQuestionReviewQueue');
     if (!target) return;
     if (error) { target.textContent = 'تعذر تحميل قائمة المراجعة: ' + error.message; return; }
-    target.innerHTML = data?.length ? data.map((item) =>
+    const queueHtml = data?.length ? data.map((item) =>
       '<article class="card p-3">' +
       '<label class="flex items-start gap-2"><input type="checkbox" class="mt-1" data-select-question="' + item.id + '"><span><b>' + escapeHtml(item.prompt) + '</b></span></label>' +
-      '<p class="text-xs muted mt-2">' + escapeHtml(item.subjects?.name || '') + ' · ' + escapeHtml(item.lesson_id || 'غير مرتبط بدرس') +
+      '<p class="text-xs muted mt-2">' + escapeHtml(item.subjects?.name || '') + ' · ' + escapeHtml(item.lesson_title || item.lesson_id || 'غير مرتبط بدرس') +
       ' · ' + escapeHtml(item.question_type) + ' · ' + difficultyLabel(item.difficulty) + ' · ' + escapeHtml(item.skill_label || '') +
       ' · ' + escapeHtml(item.source_label || 'المصدر غير محدد') + ' · ' + escapeHtml(item.status) + '</p>' +
-      '<div class="flex flex-wrap gap-2 mt-3"><button type="button" class="btn soft text-xs" data-edit-question="' + item.id + '">تحرير السؤال والإجابة</button>' +
+      '<div class="flex flex-wrap gap-2 mt-3">' +
+      (isRoot ? '<button type="button" class="btn soft text-xs" data-edit-question="' + item.id + '">تحرير السؤال والإجابة</button>' : '') +
       '<button type="button" class="btn primary text-xs" data-approve-question="' + item.id + '">اعتماد ونشر</button>' +
       '<button type="button" class="btn soft text-xs" data-reject-question="' + item.id + '">رفض</button></div></article>'
     ).join('') : '<p class="muted text-sm">لا توجد أسئلة بانتظار المراجعة.</p>';
+    target.innerHTML = queueHtml;
     const cardTarget = $('reviewCardQueue');
     if (cardTarget) cardTarget.innerHTML = cards.error ? '<p class="text-sm text-rose-700">تعذر تحميل بطاقات المراجعة: ' + escapeHtml(cards.error.message) + '</p>' : cards.data?.length ? cards.data.map((card) =>
       '<article class="card p-3"><b>' + escapeHtml(card.front) + '</b><p class="text-xs muted mt-1">' + escapeHtml(card.subjects?.name || '') + ' · ' + escapeHtml(card.source_label || '') + '</p>' +
@@ -842,13 +841,17 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
   }
 
   async function reviewSelectedQuestions(approve) {
-    if (currentProfile()?.role !== 'super_admin') return notify('اعتماد بنك الأسئلة متاح للمسؤول الأعلى فقط.');
-    const selected = [...($('questionReviewQueue')?.querySelectorAll('[data-select-question]:checked') || [])]
+    const role = currentProfile()?.role;
+    if (!['super_admin','teacher'].includes(role)) return notify('مراجعة الأسئلة متاحة للأستاذ أو المسؤول الأعلى فقط.');
+    const queueId = role === 'teacher' ? 'teacherQuestionReviewQueue' : 'questionReviewQueue';
+    const selected = [...($(queueId)?.querySelectorAll('[data-select-question]:checked') || [])]
       .map(input => input.dataset.selectQuestion);
     if (!selected.length) return notify('حدد سؤالاً واحداً على الأقل أولاً.');
     if (selected.length > 50) return notify('يمكن مراجعة 50 سؤالاً في الدفعة الواحدة.');
     if (!confirm((approve ? 'سيتم اعتماد ونشر ' : 'سيتم رفض ') + selected.length + ' سؤالاً. هل تريد المتابعة؟')) return;
-    const button = $(approve ? 'approveSelectedQuestions' : 'rejectSelectedQuestions');
+    const button = $(role === 'teacher'
+      ? (approve ? 'teacherApproveSelectedQuestions' : 'teacherRejectSelectedQuestions')
+      : (approve ? 'approveSelectedQuestions' : 'rejectSelectedQuestions'));
     button.disabled = true;
     const { data, error } = await db.rpc('admin_review_practice_questions', {
       p_question_ids: selected,
@@ -915,8 +918,9 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
     const approve = button.hasAttribute('data-approve-question') || button.hasAttribute('data-approve-card');
     const id = button.dataset.approveQuestion || button.dataset.rejectQuestion || button.dataset.approveCard || button.dataset.rejectCard;
     button.disabled = true;
-    const { error } = await db.rpc(isCard ? 'admin_review_review_card' : 'admin_review_practice_question',
-      isCard ? { p_card_id: id, p_approve: approve } : { p_question_id: id, p_approve: approve });
+    const { error } = isCard
+      ? await db.rpc('admin_review_review_card', { p_card_id: id, p_approve: approve })
+      : await db.rpc('admin_review_practice_questions', { p_question_ids: [id], p_approve: approve });
     if (error) { button.disabled = false; notify('تعذر تحديث حالة السؤال: ' + error.message); return; }
     notify(approve ? (isCard ? 'تم اعتماد بطاقة المراجعة ونشرها.' : 'تم اعتماد السؤال ونشره.') : (isCard ? 'تم رفض البطاقة.' : 'تم رفض السؤال.'));
     await Promise.all([loadAdminQueue(), loadQuestionBank(), loadReviewCard()]);
@@ -1016,6 +1020,9 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
   $('questionEditModal')?.addEventListener('click', event => { if (event.target === $('questionEditModal')) closeQuestionEdit(); });
   $('approveSelectedQuestions')?.addEventListener('click', () => reviewSelectedQuestions(true));
   $('rejectSelectedQuestions')?.addEventListener('click', () => reviewSelectedQuestions(false));
+  $('teacherApproveSelectedQuestions')?.addEventListener('click', () => reviewSelectedQuestions(true));
+  $('teacherRejectSelectedQuestions')?.addEventListener('click', () => reviewSelectedQuestions(false));
+  $('teacherQuestionReviewQueue')?.addEventListener('click', reviewQuestion);
   $('reviewCardQueue')?.addEventListener('click', reviewQuestion);
   $('teacherReviewQueue')?.addEventListener('click', reviewWrittenAnswer);
   $('practicePlan')?.addEventListener('click', async (event) => {
