@@ -1,0 +1,123 @@
+\set ON_ERROR_STOP on
+begin;
+
+insert into public.institutions(id) values ('10000000-0000-4000-8000-000000000001');
+insert into auth.users(id) values
+ ('20000000-0000-4000-8000-000000000001'),
+ ('20000000-0000-4000-8000-000000000002');
+insert into public.profiles(id,role,is_active,institution_id) values
+ ('20000000-0000-4000-8000-000000000001','teacher',true,'10000000-0000-4000-8000-000000000001'),
+ ('20000000-0000-4000-8000-000000000002','student',true,'10000000-0000-4000-8000-000000000001');
+
+insert into public.subjects(id,name,is_active)
+values ('30000000-0000-4000-8000-000000000001','رياضيات',true);
+insert into public.lessons(id,subject_id,institution_id,title,is_published,lesson_order,
+  curriculum_verified,curriculum_reference,official_order_index)
+values ('40000000-0000-4000-8000-000000000001',
+ '30000000-0000-4000-8000-000000000001',
+ '10000000-0000-4000-8000-000000000001',
+ 'العمليات على الأعداد النسبية',true,1,true,'منهاج الرياضيات الرسمي — مرجع اختبار',1);
+insert into public.class_groups(id,institution_id,name,subject_id,teacher_id,is_active)
+values ('50000000-0000-4000-8000-000000000001',
+ '10000000-0000-4000-8000-000000000001','4AM-A',
+ '30000000-0000-4000-8000-000000000001',
+ '20000000-0000-4000-8000-000000000001',true);
+
+insert into public.practice_lesson_inventory(lesson_id,subject_id)
+values ('40000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001')
+on conflict(lesson_id) do update set generation_enabled=true;
+
+insert into public.practice_inventory_jobs(
+ id,lesson_id,subject_id,status,requested_count,attempt_count,lease_expires_at,lease_token
+) values (
+ '60000000-0000-4000-8000-000000000001',
+ '40000000-0000-4000-8000-000000000001',
+ '30000000-0000-4000-8000-000000000001',
+ 'running',1,1,clock_timestamp()+interval '10 minutes',
+ '70000000-0000-4000-8000-000000000001'
+);
+
+select set_config('request.jwt.claim.role','service_role',true);
+select public.record_practice_inventory_job_question(
+ '60000000-0000-4000-8000-000000000001',
+ '70000000-0000-4000-8000-000000000001',
+ 'job-6-5-question-0001',
+ '{"prompt":"احسب مجموع العددين النسبيين 1 و1.","question_type":"multiple_choice","options":[{"label":"2","value":"2"},{"label":"3","value":"3"}],"skill_code":"rational-addition","skill_label":"جمع الأعداد النسبية","difficulty":1,"learning_objective":"إجراء جمع عددين نسبيين","explanation":"نجمع العددين فنحصل على 2."}'::jsonb,
+ '{"correct_answer":"2","explanation":"نجمع العددين فنحصل على 2."}'::jsonb,
+ 'mock-provider','mock-model'
+);
+
+do $$
+declare v_status text;
+begin
+  v_status:=public.complete_practice_inventory_job(
+    '60000000-0000-4000-8000-000000000001',
+    '70000000-0000-4000-8000-000000000001',0,null
+  );
+  if v_status<>'awaiting_review' then raise exception 'drafts_must_wait_for_review_not_requeue: %',v_status; end if;
+  if (select accepted_count from public.practice_inventory_jobs where id='60000000-0000-4000-8000-000000000001')<>0 then
+    raise exception 'drafts_must_not_count_as_approved_stock';
+  end if;
+end $$;
+
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+do $$
+declare v_question uuid; v_count integer; v_status text;
+begin
+  select question_id into v_question from public.practice_inventory_job_questions
+  where job_id='60000000-0000-4000-8000-000000000001';
+  if public.can_review_practice_lesson('40000000-0000-4000-8000-000000000001') is not true then
+    raise exception 'assigned_teacher_should_review_lesson';
+  end if;
+  v_count:=public.admin_review_practice_questions(array[v_question],true);
+  if v_count<>1 then raise exception 'teacher_approval_failed'; end if;
+  select status into v_status from public.practice_inventory_jobs
+  where id='60000000-0000-4000-8000-000000000001';
+  if v_status<>'completed' then raise exception 'approved_target_must_complete_job: %',v_status; end if;
+  if (select accepted_count from public.practice_inventory_jobs where id='60000000-0000-4000-8000-000000000001')<>1 then
+    raise exception 'approved_count_not_updated_atomically';
+  end if;
+end $$;
+
+-- A second generated draft is rejected; it must not count as stock and the same
+-- inventory job must return to queued for replacement generation.
+select set_config('request.jwt.claim.role','service_role',true);
+insert into public.practice_inventory_jobs(
+ id,lesson_id,subject_id,status,requested_count,attempt_count,lease_expires_at,lease_token
+) values (
+ '60000000-0000-4000-8000-000000000002',
+ '40000000-0000-4000-8000-000000000001',
+ '30000000-0000-4000-8000-000000000001',
+ 'running',1,1,clock_timestamp()+interval '10 minutes',
+ '70000000-0000-4000-8000-000000000002'
+);
+select public.record_practice_inventory_job_question(
+ '60000000-0000-4000-8000-000000000002',
+ '70000000-0000-4000-8000-000000000002',
+ 'job-6-5-question-0002',
+ '{"prompt":"ما ناتج طرح العدد 5 من العدد 9؟","question_type":"multiple_choice","options":[{"label":"4","value":"4"},{"label":"5","value":"5"}],"skill_code":"integer-subtraction","skill_label":"طرح الأعداد الصحيحة","difficulty":1,"learning_objective":"إجراء عملية طرح","explanation":"9 ناقص 5 يساوي 4."}'::jsonb,
+ '{"correct_answer":"4","explanation":"9 ناقص 5 يساوي 4."}'::jsonb,
+ 'mock-provider','mock-model'
+);
+select public.complete_practice_inventory_job(
+ '60000000-0000-4000-8000-000000000002',
+ '70000000-0000-4000-8000-000000000002',0,null
+);
+
+select set_config('request.jwt.claim.role','authenticated',true);
+do $$
+declare v_question uuid; v_status text;
+begin
+  select question_id into v_question from public.practice_inventory_job_questions
+  where job_id='60000000-0000-4000-8000-000000000002';
+  perform public.admin_review_practice_questions(array[v_question],false);
+  select status into v_status from public.practice_inventory_jobs
+  where id='60000000-0000-4000-8000-000000000002';
+  if v_status<>'queued' then raise exception 'rejected_question_must_requeue_for_replacement: %',v_status; end if;
+  if (select accepted_count from public.practice_inventory_jobs where id='60000000-0000-4000-8000-000000000002')<>0 then
+    raise exception 'rejected_question_counted_as_approved';
+  end if;
+end $$;
+
+rollback;
