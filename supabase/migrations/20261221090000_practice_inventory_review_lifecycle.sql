@@ -116,19 +116,20 @@ security definer
 set search_path = pg_catalog, public
 as $fn$
   select exists (
-    select 1
-    from public.profiles p
-    join public.lessons l on l.id=p_lesson_id
+    select 1 from public.profiles p
     where p.id=(select auth.uid()) and p.is_active=true
       and (
         p.role='super_admin'
         or (
           p.role='teacher'
           and p.institution_id is not null
+          and p_lesson_id is not null
           and exists (
-            select 1 from public.class_groups g
-            where g.teacher_id=p.id and g.is_active=true
-              and g.institution_id=p.institution_id
+            select 1
+            from public.lessons l
+            join public.class_groups g on g.institution_id=p.institution_id
+            where l.id=p_lesson_id
+              and g.teacher_id=p.id and g.is_active=true
               and (g.subject_id is null or g.subject_id=l.subject_id)
               and (l.institution_id is null or l.institution_id=p.institution_id)
           )
