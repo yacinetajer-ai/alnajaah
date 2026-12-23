@@ -8,9 +8,9 @@
 ## إجراءات لاحقة بعد نجاح النسخة والاستعادة
 1. مصالحة مخطط الإنتاج وسجل 51 migration مع ملفات المستودع، واختبار backfills والقيود على نسخة مستعادة أو PostgreSQL 17 محلياً.
 2. بعد اجتياز التوافق وخطة rollback، تطبيق migrations أمامية آمنة على الإنتاج عبر المسار الرسمي.
-3. نشر practice-inventory-worker بعد اكتمال الجداول، وضبط PRACTICE_WORKER_SECRET من لوحة Supabase دون كشفه.
-4. ضبط GitHub Actions variables/secrets المذكورة في ENVIRONMENT_VARIABLES.md مع قاعدة اختبار منفصلة للـenqueue، ثم اختبار العامل مع Mock Provider.
-5. توفير حسابات اختبار مصرح بها للطالب والأستاذ والمسؤول الأعلى لاستكمال اختبارات الدخول والأدوار والوظائف.
-6. إنشاء Preview على آخر SHA ثم ترقية Production والتحقق من alias.
+3. العامل منشور بالفعل كـEdge Function ACTIVE version 1. بعد اكتمال الجداول، اضبط PRACTICE_WORKER_SECRET من لوحة Supabase، ولا تلصق السر في المحادثة.
+4. اضبط GitHub Actions variables/secrets المذكورة في ENVIRONMENT_VARIABLES.md مع قاعدة اختبار منفصلة للـenqueue، ثم اختبر العامل مع Mock Provider قبل تمكين الجدولة.
+5. وفر حسابات اختبار مصرحاً بها للطالب والأستاذ والمسؤول الأعلى لاستكمال اختبارات الدخول والأدوار والوظائف.
+6. بعد اجتياز الاختبارات، أنشئ Preview على آخر SHA ثم رقّ Production وتحقق من alias.
 
 لا db reset ولا db push أعمى، ولا دمج PR #6 أو نشر Production قبل إغلاق البوابات.
