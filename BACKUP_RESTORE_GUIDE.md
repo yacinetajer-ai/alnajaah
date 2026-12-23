@@ -1,37 +1,39 @@
-# Backup and restore guide
+# BACKUP & RESTORE GUIDE — PostgreSQL 17
 
-## الغرض
-تجهيز نسخة قابلة للاستعادة قبل أي تغيير في مخطط قاعدة النجاح. لم تُنشأ نسخة احتياطية عبر أدوات هذه الجلسة، ولم يتم اختبار استعادة؛ يجب عدم اعتبار قاعدة الإنتاج محمية حتى تنفذ الخطوات التالية.
+## الحالة الفعلية (2026-12-23)
+لم تنشأ نسخة احتياطية من أدوات هذه الجلسة، ولم يجر اختبار استعادة. لا تطبق أي migration على الإنتاج قبل إتمام النسخ والاستعادة. لا ترسل connection string أو كلمة المرور أو ملف dump إلى المحادثة أو GitHub.
 
 ## المتطلبات
-- جهاز موثوق بنظام Windows، وأدوات PostgreSQL Client متوافقة مع PostgreSQL 17 (pg_dump وpg_restore).
-- اتصال قاعدة البيانات من لوحة Supabase، دون مشاركة URI أو كلمة المرور في المحادثة أو GitHub.
-- مساحة تخزين مشفرة وكافية للنسخة.
+- جهاز موثوق بنظام Windows مع PostgreSQL Client 17 أو إصدار متوافق (pg_dump وpg_restore).
+- مساحة تخزين مشفرة، وقاعدة اختبار منفصلة وفارغة لاستعادة النسخة.
+- خذ connection string من Supabase Dashboard للمشروع `znmlvcgtjnafnzditbhn` محلياً فقط.
 
-## إنشاء نسخة بصيغة custom (PowerShell)
-اضبط `DATABASE_URL` محلياً من خلال متغير بيئة آمن أو مدير أسرار محلي؛ لا تكتب الرابط السري في ملف أو مستودع، ولا تلصقه في المحادثة.
+## إنشاء النسخة
+اضبط DATABASE_URL محلياً من مدير أسرار محلي أو متغير بيئة في جلسة PowerShell خاصة، ولا تكتبه في المستودع:
 
 ```powershell
-pg_dump --format=custom --no-owner --no-privileges --verbose --file=alnajaah-2026-12-21.dump "$env:DATABASE_URL"
-if ($LASTEXITCODE -ne 0) { throw "pg_dump failed" }
-Get-FileHash .\alnajaah-2026-12-21.dump -Algorithm SHA256 | Format-List
+pg_dump --format=custom --no-owner --no-privileges --verbose --file=alnajaah-prod-2026-12-23.dump "$env:DATABASE_URL"
+if ($LASTEXITCODE -ne 0) { throw 'pg_dump failed' }
+Get-Item .\alnajaah-prod-2026-12-23.dump | Select-Object Name,Length,LastWriteTime
+Get-FileHash .\alnajaah-prod-2026-12-23.dump -Algorithm SHA256
 ```
 
-احتفظ بقيمة SHA-256 مع سجل النسخة في مكان آمن.
+احتفظ بنسختين مشفرتين في موقعين منفصلين مع التاريخ والحجم وSHA-256. لا تضع connection string في command history.
 
 ## اختبار الاستعادة
-أنشئ قاعدة اختبار منفصلة وفارغة، محلياً أو في مشروع اختبار موجود، ثم اضبط `RESTORE_URL` لها. لا تستخدم رابط الإنتاج في هذا المتغير.
+جهّز PostgreSQL 17 منفصلاً (محلياً عبر Docker أو خدمة اختبار مجانية قائمة)، واضبط RESTORE_URL محلياً. لا تستخدم رابط الإنتاج:
 
 ```powershell
-pg_restore --exit-on-error --no-owner --no-privileges --dbname="$env:RESTORE_URL" .\alnajaah-2026-12-21.dump
-if ($LASTEXITCODE -ne 0) { throw "pg_restore failed" }
+pg_restore --exit-on-error --no-owner --no-privileges --dbname="$env:RESTORE_URL" .\alnajaah-prod-2026-12-23.dump
+if ($LASTEXITCODE -ne 0) { throw 'pg_restore failed' }
 pg_dump --schema-only --no-owner --no-privileges --dbname="$env:RESTORE_URL" --file=restored-schema.sql
+if ($LASTEXITCODE -ne 0) { throw 'schema verification dump failed' }
 ```
 
-تحقق من الجداول والدوال والسياسات وأعداد السجلات الأساسية، ثم اختبر التطبيق على قاعدة الاختبار بعد إعداد صلاحياتها ومفاتيحها بشكل منفصل.
+بعدها تحقق من الجداول والدوال والسياسات وأعداد السجلات الأساسية، وشغّل استعلامات RLS المناسبة. انتهاء pg_restore وحده ليس كافياً.
 
-## ضوابط
-- احتفظ بنسختين مشفرتين في موقعين منفصلين.
-- لا ترفع النسخ أو ملفات الأسرار إلى GitHub أو محادثة ChatGPT.
-- وثّق تاريخ النسخة وحجمها وSHA-256 ونتيجة اختبار الاستعادة.
-- لا تنفذ migrations إنتاجية قبل نجاح اختبار الاستعادة.
+## ما ترسله بعد التنفيذ
+أرسل فقط نجاح/فشل pg_dump، الحجم، SHA-256، نجاح/فشل pg_restore، ونتيجة فحص الجداول. لا ترسل السر أو ملف dump.
+
+## القرار
+لا migrations إنتاجية قبل نجاح restore على قاعدة منفصلة ومصالحة المخطط وخطة rollback. لا تستخدم db reset أو db push لتجاوز drift.
