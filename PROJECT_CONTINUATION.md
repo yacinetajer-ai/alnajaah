@@ -527,3 +527,15 @@
 - Vercel Production alias ما زال على `dpl_ALtzSkKfPvME4Dk816L5jYiQVWPB`، main commit `b3ae17d9a3e92bf0751b9aa7ffa54cccc8321a0a`. Preview 9dd ليست Production. قائمة Vercel envs فارغة؛ العميل يستخدم Supabase URL ومفتاح publishable داخل src/main.js، وهو مفتاح عام. مسح أربعة ملفات مصدر لم يجد أنماط أسرار شائعة.
 - لم تنفذ أي كتابة على قاعدة الإنتاج أو نشر للعامل أو ترقية للنطاق. لا اختبار دخول تفاعلي/أدوار أو محادثة AI حية لعدم توفر حسابات اختبار ومخطط متوافق.
 - يبقى PR #6 مفتوحاً Draft. قرار الإصدار: غير جاهز للإنتاج حتى backup/restore، مصالحة migrations، نشر العامل وإعداد أسراره، ثم اختبار تفاعلي على قاعدة متوافقة.
+
+
+---
+
+## تصحيح حالة النجاح 7.0 بعد إصلاح الاعتماد ونشر العامل — 2026-12-23
+- عالجت فشل npm audit الذي كشف GHSA-fp33-4hh4-xjj5 في mammoth 1.11.0؛ رُفع الاعتماد إلى 1.12.3 وثُبّت lockfile. اجتاز npm ci وnpm audit في CI الجديد.
+- الالتزام البرمجي `491ab377eb03869f5bc1e289d78ffa30bd223f13` اجتاز GitHub Actions run `51276510355` (#1063) success: validate، PostgreSQL 16 security، PostgreSQL 17 security. اجتازت validate اختبارات المتصفح والبناء وفحص app shell.
+- Vercel Preview `dpl_BJApHuYebHbRPV9eHQN7VCRcXVVz` READY على SHA `491ab377eb03869f5bc1e289d78ffa30bd223f13`؛ النطاق الإنتاجي ما زال على commit main القديم.
+- نُشرت Edge Function `practice-inventory-worker` في Supabase بنجاح، ACTIVE version 1، verify_jwt=false مع تحقق داخلي من سر الاستدعاء. هذا نشر للكود فقط؛ لم تُشغّل لأنها تحتاج جداول الترحيلات غير المطبقة وسر `PRACTICE_WORKER_SECRET` غير المتحقق، ولم تُفعّل GitHub Actions.
+- لا تزال قاعدة الإنتاج عند migration `20261219101644`، ولا توجد نسخة backup أو restore مختبرة، ولم تطبق أي من الترحيلات الثماني. لا تغيير على بيانات الإنتاج.
+- لم يُجر اختبار تفاعلي حقيقي لتسجيل الدخول أو أدوار المستخدمين أو AI أو التدريب؛ معاينة Vercel READY وبناء CI لا يثبتان اتصالاً وظيفياً بمخطط قاعدة البيانات الحالي.
+- لا يزال قرار الإصدار: غير جاهز للإنتاج. الإجراء الخارجي الأول هو dump كامل واختبار restore على قاعدة منفصلة؛ وبعده يلزم اختبار/تطبيق الترحيلات ثم ضبط السر وجدولة العامل وإجراء الاختبارات التفاعلية.
