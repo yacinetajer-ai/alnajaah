@@ -1,31 +1,24 @@
-# Test results — 2026-12-21
+# TEST RESULTS — Alnajaah 7.0
 
-## GitHub Actions
-- Workflow: Validate and build Alnajaah
-- Run: `50772375695`
-- Commit: `ce32c7102a0847a5f0bf030ad7787ad7850ab668`
-- Conclusion: **success**
+**Commit المعاينة:** 9ddf61c9a6c0816e2956d1ea8b6051a497b79d60  
+**GitHub Actions:** [50791894663](https://github.com/yacinetajer-ai/alnajaah/actions/runs/50791894663) — success  
+**Vercel Preview:** READY — dpl_GEdta2DNU2GwyEYCQ6XU5Ye5p5VK
 
-## Jobs الناجحة
-- PostgreSQL 16 security: success.
-- PostgreSQL 17 security: success.
-- validate: success.
+## CI jobs
+- validate: success — npm audit، JavaScript syntax، TypeScript للعامل، Deno type-check، smoke tests، Browser integration tests، production build، app shell verification.
+- PostgreSQL 16 security: success — تطبيق migrations الثماني على fixture معزول، ثم اختبارات RLS وملكية الجلسات والتخصيص والتزامن وحصص المزودين ودورة مراجعة الأسئلة.
+- PostgreSQL 17 security: success — النطاق نفسه على PostgreSQL 17.
 
-## نطاق التحقق الذي أظهرته سجلات الوظائف
-- تثبيت الحزم وnpm audit وفحوص JavaScript syntax.
-- فحص TypeScript للعامل الخلفي وDeno type-check.
-- تطبيق migrations الثماني على fixture اختباري معزول.
-- اختبارات RLS وملكية الجلسات وتخصيص الأسئلة والتسليم idempotent.
-- اختبارات التزامن وحجز الأسئلة وحفظ الإجابات بإصدارات.
-- تأهيل الحصة المجانية للمزودين ودورة المسودات ومراجعة الأستاذ والقبول/الرفض.
-- smoke tests وPlaywright وproduction build والتحقق من app shell.
+## فحص الإنتاج (قراءة فقط)
+- Supabase ACTIVE_HEALTHY، PostgreSQL 17.12، 51 migration، آخرها 20261219101644.
+- 30 جدولاً عاماً؛ migrations الثماني غير مطبقة، وجداول الجلسات/المخزون/العامل غير موجودة.
+- 9 مواد نشطة، 99 درساً، 84 منشوراً، امتحان واحد، 9 أسئلة منشورة.
+- Edge Functions المنشورة: username-register وusername-login وai-gateway؛ العامل غير منشور.
+- لا توجد نسخة backup أو restore مختبرة.
 
-## ما لم يثبته هذا التشغيل
-- لا يثبت تطبيق الترحيلات على Supabase الإنتاجية.
-- لا يثبت نشر أو تشغيل practice-inventory-worker في الإنتاج.
-- لا يثبت وجود حصة مجانية حقيقية لدى مزود AI.
-- لا يثبت وجود نسخة احتياطية أو نجاح استعادتها.
-- لا يثبت وجود Preview على رأس الفرع الحالي.
-- لا يُعد HTTP 200 وحده اختباراً وظيفياً.
-
-لم يتم تشغيل الاختبارات محلياً في بيئة هذه الجلسة؛ النتائج أعلاه مأخوذة من GitHub Actions مباشرة.
+## حدود الاختبار
+- CI استخدم fixture اختبارياً، وليس نسخة مستعادة من بيانات الإنتاج.
+- لم يجر تسجيل دخول حقيقي أو اختبار صلاحيات الطالب/الأستاذ/المسؤول الأعلى لغياب حسابات اختبار مصرح بها ومخطط متوافق.
+- لم يجر إرسال سؤال حي إلى AI أو تشغيل العامل مع Mock Provider؛ لم تستهلك أي حصة حقيقية.
+- حالة Preview READY لا تعني اختباراً تفاعلياً كاملاً؛ قارئ الويب لم يتمكن من فتحها في هذه الجولة.
+- لم تطبق أي migrations على الإنتاج، ولم ينشر العامل، ولم يتغير alias الإنتاجي.
