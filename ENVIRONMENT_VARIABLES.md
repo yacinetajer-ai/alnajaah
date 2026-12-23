@@ -1,19 +1,24 @@
-# Environment variables — inventory only
+# ENVIRONMENT VARIABLES — Alnajaah 7.0
 
-لا يحتوي هذا الملف على قيم أو أسرار. اضبط القيم من لوحات الخدمة أو مخزن الأسرار فقط.
-
-## Supabase Edge Function: practice-inventory-worker
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY` — سر خادمي فقط، لا يضاف إلى أي متغير عميل أو `VITE_*`.
-- `PRACTICE_WORKER_SECRET` — سر استدعاء مستقل وعالي العشوائية.
-
-## GitHub Actions: practice-inventory-worker.yml
-- Repository variable: `PRACTICE_INVENTORY_WORKER_ENABLED` (يظل false/غير مضبوط حتى اكتمال الترحيلات ونشر العامل).
-- Repository secrets: `PRACTICE_WORKER_URL` (HTTPS فقط)، `PRACTICE_WORKER_SECRET`.
-
-## GitHub Actions: practice-inventory-scheduler.yml
-- Repository variable: `PRACTICE_INVENTORY_SCHEDULER_ENABLED`.
-- Repository secrets: `SUPABASE_TEST_URL` و`SUPABASE_TEST_SERVICE_ROLE_KEY` لقاعدة اختبار معزولة فقط. لا تستخدم بيانات اعتماد الإنتاج لهذا الـworkflow.
+لا تضع أي قيمة سرية في هذا الملف أو GitHub أو المحادثة. جرد الأسماء والحالة بتاريخ 2026-12-23.
 
 ## Vercel
-راجع أسماء متغيرات الواجهة والخادم الموجودة في إعدادات المشروع وقارنها بملفات التطبيق دون طباعة القيم. لا تنشئ أو تعدل متغيرات Vercel في هذه الجولة.
+- فحص إعدادات المشروع أعاد envs فارغة وhiddenProductionEnvCount=0.
+- العميل في src/main.js يحتوي Supabase URL ومفتاحاً من نوع sb_publishable_. هذا مفتاح عميل عام وليس service_role؛ لا تضع أسراراً في VITE_* أو bundle.
+
+## Supabase Edge Function: practice-inventory-worker
+- SUPABASE_URL — إعداد خادمي.
+- SUPABASE_SERVICE_ROLE_KEY — سر خادمي فقط، لا يضاف إلى أي متغير عميل.
+- PRACTICE_WORKER_SECRET — سر استدعاء مستقل وعالي العشوائية.
+- حالة أسرار Edge Function غير قابلة للقراءة/الضبط من الأدوات الحالية؛ لا ندعي أنها موجودة.
+
+## GitHub Actions — worker كل 15 دقيقة
+- Repository variable: PRACTICE_INVENTORY_WORKER_ENABLED=true.
+- Repository secrets: PRACTICE_WORKER_URL (HTTPS فقط)، PRACTICE_WORKER_SECRET.
+- لا تفعّل قبل اكتمال المخطط ونشر العامل.
+
+## GitHub Actions — enqueue كل 6 ساعات
+- Repository variable: PRACTICE_INVENTORY_SCHEDULER_ENABLED=true.
+- Repository secrets: SUPABASE_TEST_URL وSUPABASE_TEST_SERVICE_ROLE_KEY لقاعدة اختبار معزولة فقط. لا تستخدم بيانات اعتماد الإنتاج.
+
+وجود workflows لا يثبت ضبط المتغيرات أو الأسرار؛ حالتها غير متحققة في هذه الجولة.
