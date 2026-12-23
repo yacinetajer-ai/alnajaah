@@ -1,20 +1,26 @@
-# Vercel deployment guide — 2026-12-21
+# VERCEL DEPLOYMENT GUIDE — Alnajaah 7.0
 
-## المشروع الصحيح
-- Team: `yacinetajer-8675` (Hobby)
-- Project: `alnajaah-git`
-- Project ID: `prj_hAl9asF5X9hIVVnH2n3A1xz1YD2w`
-- Production alias: `https://alnajaah-git.vercel.app`
+## المشروع
+- Team Hobby: yacinetajer-8675.
+- Project: alnajaah-git — `prj_hAl9asF5X9hIVVnH2n3A1xz1YD2w`.
+- Production domain: `https://alnajaah-git.vercel.app`.
 
-## الوضع الذي تحققنا منه
-- نشر الإنتاج `dpl_ALtzSkKfPvME4Dk816L5jYiQVWPB` READY على `main` commit `b3ae17d9a3e92bf0751b9aa7ffa54cccc8321a0a`.
-- آخر Preview معروف `dpl_DGEe6eiRVtLZoUKe3ux77RWMAdWj` READY على commit `bf5b0f9b81b1f8941d0aa1a0391b87b624fb5cb9`.
-- رأس الفرع وقت التدقيق `ce32c7102a0847a5f0bf030ad7787ad7850ab668`، ولم يظهر له Deployment في استعلام Vercel.
+## Preview المتحقق منها
+- Deployment `dpl_GEdta2DNU2GwyEYCQ6XU5Ye5p5VK` — READY.
+- URL: `https://alnajaah-lw642uwsv-yacinetajer-8675.vercel.app`.
+- Branch: feature/success-5-execution-baseline.
+- Commit: `9ddf61c9a6c0816e2956d1ea8b6051a497b79d60`.
+- CI run `50791894663` على SHA نفسه success.
 
-## قبل إنشاء Preview
-لا تنشر نسخة تتوقع الجداول الجديدة قبل تجهيز قاعدة اختبار متوافقة. بعد اكتمال ذلك، أنشئ Preview من الفرع نفسه وتحقق من أن SHA في Vercel يطابق SHA الذي اختبرته.
+## Production الحالي
+- Deployment `dpl_ALtzSkKfPvME4Dk816L5jYiQVWPB` — READY.
+- Commit main: `b3ae17d9a3e92bf0751b9aa7ffa54cccc8321a0a`.
+- alias الإنتاج ما زال مرتبطاً بهذا النشر؛ لم تتم ترقية Preview.
 
-## النشر
-لا تنفذ `vercel --prod` من فرع التطوير. استخدم Git integration المعتاد للـPreview، ثم لا تنشر Production إلا بعد مصالحة قاعدة البيانات واختبار المعاينة وموافقة صاحب المشروع.
+## Environment
+- Vercel API أعاد envs فارغة وhiddenProductionEnvCount=0.
+- كود العميل يحدد Supabase URL ومفتاح publishable داخل src/main.js. المفتاح عام؛ لا تضع service_role أو أسرار العامل في bundle.
+- لم نغير alias أو environment أو خطة Vercel.
 
-لا توجد في هذا التدقيق محاولة نشر جديدة أو ترقية خطة أو تغيير alias.
+## بوابة النشر
+لا تنشر الفرع على Production قبل backup/restore ومصالحة مخطط Supabase ونشر العامل وضبط أسراره واختبار الوظائف الفعلية على Preview. بعد الترقية تحقق من target=production وDeployment ID وCommit SHA وalias.
