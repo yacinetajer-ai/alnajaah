@@ -13,7 +13,7 @@
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
     "jszip": "^3.10.1",
-    "mammoth": "^1.11.0",
+    "mammoth": "^1.12.3",
     "pdfjs-dist": "^4.10.38"
   },
   "devDependencies": {
