@@ -15,7 +15,7 @@ test('mock provider returns structured JSON without any external network request
       assert.equal(init.method, 'POST');
       assert.equal(init.headers.authorization, 'Bearer mock-secret');
       assert.equal(JSON.parse(init.body).model, 'mock-model');
-      return response({ choices: [{ message: { content: '```json\\n{"ok":true,"questions":[1]}\\n```' } }] });
+      return response({ choices: [{ message: { content: '```json\n{"ok":true,"questions":[1]}\n```' } }] });
     }
   });
   assert.equal(called, 1);
@@ -65,7 +65,7 @@ test('Gemini mock response uses the provider-specific content envelope', async (
   const gemini = { provider_type: 'google_gemini', model_id: 'gemini-mock', base_url: 'https://gemini.invalid' };
   const result = await callProvider(gemini, 'mock-key', messages, {
     fetchImpl: async (url, init) => {
-      assert.match(url, /gemini-mock:generateContent\\?key=mock-key/);
+      assert.match(url, /gemini-mock:generateContent\?key=mock-key/);
       const body = JSON.parse(init.body);
       assert.equal(body.generationConfig.responseMimeType, 'application/json');
       return response({ candidates: [{ content: { parts: [{ text: '{"mock":true}' }] } }] });
@@ -75,6 +75,6 @@ test('Gemini mock response uses the provider-specific content envelope', async (
 });
 
 test('JSON parser accepts fenced arrays and rejects empty source', () => {
-  assert.deepEqual(parseJsonContent('```json\\n[{"id":1}]\\n```'), [{ id: 1 }]);
+  assert.deepEqual(parseJsonContent('```json\n[{"id":1}]\n```'), [{ id: 1 }]);
   assert.throws(() => parseJsonContent(''), /provider_json_missing/);
 });
