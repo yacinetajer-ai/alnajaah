@@ -1,10 +1,33 @@
 export function parseJsonContent(value) {
   let raw = String(value ?? "").trim();
-  raw = raw.replace(/^`{3}(?:json)?\s*/i, "").replace(/\s*`{3}$/i, "");
-  const start = raw.indexOf("[") >= 0 ? raw.indexOf("[") : raw.indexOf("{");
-  const end = raw.lastIndexOf("]") >= 0 ? raw.lastIndexOf("]") + 1 : raw.lastIndexOf("}") + 1;
-  if (start < 0 || end <= start) throw new Error("provider_json_missing");
-  return JSON.parse(raw.slice(start, end));
+  raw = raw.replace(/^`{3}(?:json)?\\s*/i, "").replace(/\\s*`{3}$/i, "").trim();
+  const starts = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    if (raw[i] === "{" || raw[i] === "[") starts.push(i);
+  }
+  for (const start of starts) {
+    const stack = [];
+    let inString = false;
+    let escaped = false;
+    for (let i = start; i < raw.length; i += 1) {
+      const ch = raw[i];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === "\\\\") escaped = true;
+        else if (ch === '"') inString = false;
+        continue;
+      }
+      if (ch === '"') { inString = true; continue; }
+      if (ch === "{" || ch === "[") { stack.push(ch === "{" ? "}" : "]"); continue; }
+      if (ch === "}" || ch === "]") {
+        if (stack.pop() !== ch) break;
+        if (stack.length === 0) {
+          try { return JSON.parse(raw.slice(start, i + 1)); } catch { break; }
+        }
+      }
+    }
+  }
+  throw new Error("provider_json_missing");
 }
 
 export async function callProvider(provider, key, messages, options = {}) {
