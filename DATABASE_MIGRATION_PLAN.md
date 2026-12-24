@@ -34,3 +34,23 @@
 4. توثيق خطة rollback ثم تطبيق forward migrations فقط بعد نجاح كل البوابات.
 
 لم تُطبق أي migration من الثماني على الإنتاج. لا db reset ولا db push أعمى ولا تعديل migration history لإسكات اختلاف التاريخ.
+
+## ملحق التنفيذ 7.1 — 2026-12-24
+
+تم تطبيق الترحيلات الثماني التالية فعلياً على المشروع znmlvcgtjnafnzditbhn، بالترتيب:
+1. add_resumable_learning_assessments
+2. student_owned_class_groups
+3. practice_question_generation_governance
+4. practice_question_review_editor
+5. resumable_bem_exam_sessions
+6. secure_practice_sessions_inventory_families
+7. ai_provider_free_qualification
+8. practice_inventory_review_lifecycle
+
+ثم طُبق fix_practice_session_answer_initial_version لمنع أول حفظ بإصدار متوقع غير صفري. لم يُستخدم reset أو db push ولم تُحذف بيانات.
+
+**مصالحة مهمة:** أداة تطبيق Supabase سجّلت الإصدارات التشغيلية 20261224072652، 20261224072654، 20261224072656، 20261224072659، 20261224072701، 20261224072703، 20261224072705، 20261224072707، 20261224072848. هذه لا تطابق timestamps الأصلية في أسماء ملفات migrations بالمستودع. لا تعدّل schema_migrations يدوياً؛ قبل أي db push مستقبلي يجب توحيد أسماء ملفات المصدر مع السجل عبر إجراء موثق واختبار CI.
+
+التحقق بعد التنفيذ: جداول الجلسات والمخزون والعائلات والعامل وDLQ وBEM موجودة؛ 9 أسئلة منشورة/9 مفاتيح إجابة، 9 عائلات، 84 صف مخزون، 0 جلسات/مهام دائمة. لا توجد بيانات curriculum_verified، ولا مزود qualified_free، ولا BEM موثق منشور.
+
+اختبارات الإنتاج المنفذة كانت معاملات تجريبية تنتهي بـROLLBACK: بدء جلسة طالب/إسناد سؤال/إخفاء مفتاح الإجابة/حفظ/تسليم؛ رفض optimistic-lock stale version؛ اعتماد سؤال تجريبي وتحديث accepted_count وحالة job. لا تمثل هذه الاختبارات اختبار ضغط متزامن متعدد الاتصالات أو restore لنسخة إنتاج.
