@@ -17,7 +17,7 @@ export async function callProvider(provider, key, messages, options = {}) {
     anthropic: "https://api.anthropic.com",
     cloudflare_workers_ai: "https://api.cloudflare.com/client/v4"
   })[type] || "").replace(/\/+$/, "");
-  let url = "", headers: Record<string,string> = { "content-type": "application/json" }, body: any;
+  let url = "", headers = { "content-type": "application/json" }, body;
   if (type === "openai_compatible" || type === "nvidia") {
     url = base + "/chat/completions";
     headers.authorization = "Bearer " + key;
@@ -57,8 +57,8 @@ export async function callProvider(provider, key, messages, options = {}) {
   const result = await response.json();
   let content = "";
   if (type === "openai_compatible" || type === "nvidia") content = result?.choices?.[0]?.message?.content ?? "";
-  else if (type === "google_gemini") content = result?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") ?? "";
-  else if (type === "anthropic") content = result?.content?.filter((p: any) => p.type === "text").map((p: any) => p.text).join("") ?? "";
+  else if (type === "google_gemini") content = result?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") ?? "";
+  else if (type === "anthropic") content = result?.content?.filter((p) => p.type === "text").map((p) => p.text).join("") ?? "";
   else content = result?.result?.response ?? result?.response ?? "";
   if (!content) throw new Error("provider_empty_response");
   return parseJsonContent(content);
