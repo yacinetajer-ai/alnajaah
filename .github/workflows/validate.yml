@@ -115,6 +115,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261220230000_ai_provider_free_qualification.sql
       - name: Apply review lifecycle and atomic inventory migration to real PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221090000_practice_inventory_review_lifecycle.sql
+      - name: Apply initial practice-session answer version fix
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261224082500_fix_practice_session_answer_initial_version.sql
       - name: Verify RLS, session ownership, assigned questions and idempotent submission
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres/practice-session-security.sql
       - name: Verify concurrent session starts, question reservations and answer writes
