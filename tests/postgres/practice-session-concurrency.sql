@@ -6,11 +6,13 @@ create extension if not exists dblink;
 
 insert into auth.users(id) values
 ('00000000-0000-0000-0000-000000000007'),
-('00000000-0000-0000-0000-000000000008')
+('00000000-0000-0000-0000-000000000008'),
+('00000000-0000-0000-0000-000000000009')
 on conflict(id) do nothing;
 insert into public.profiles(id,role,is_active,institution_id) values
 ('00000000-0000-0000-0000-000000000007','student',true,null),
-('00000000-0000-0000-0000-000000000008','student',true,null)
+('00000000-0000-0000-0000-000000000008','student',true,null),
+('00000000-0000-0000-0000-000000000009','student',true,null)
 on conflict(id) do nothing;
 
 -- A second published lesson lets the same student hold two independent stages.
@@ -38,6 +40,21 @@ insert into public.practice_answer_keys(question_id,correct_answer,explanation)
 values
 ('30000000-0000-0000-0000-000000000008','"A"'::jsonb,'إجابة اختبار التزامن'),
 ('30000000-0000-0000-0000-000000000009','"B"'::jsonb,'إجابة اختبار التزامن')
+on conflict(question_id) do nothing;
+
+-- Dedicated fixture for simultaneous normal-practice submission.
+insert into public.lessons(id,subject_id,title,is_published,term) values
+('20000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','Concurrent submission fixture',true,'الفصل الأول')
+on conflict(id) do nothing;
+insert into public.practice_questions(
+ id,subject_id,lesson_id,skill_code,skill_label,difficulty,question_type,prompt,options,source_label,status
+) values
+('30000000-0000-0000-0000-000000000010','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000004','submit-a','اختبار التسليم المتزامن أ',1,'multiple_choice','اختر الإجابة الصحيحة في اختبار التسليم المتزامن الأول.','[{"label":"أ","value":"A"},{"label":"ب","value":"B"}]'::jsonb,'مصدر اختبار التزامن','published'),
+('30000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000004','submit-b','اختبار التسليم المتزامن ب',1,'multiple_choice','اختر الإجابة الصحيحة في اختبار التسليم المتزامن الثاني.','[{"label":"أ","value":"A"},{"label":"ب","value":"B"}]'::jsonb,'مصدر اختبار التزامن','published')
+on conflict(id) do nothing;
+insert into public.practice_answer_keys(question_id,correct_answer,explanation) values
+('30000000-0000-0000-0000-000000000010','"A"'::jsonb,'إجابة اختبار التسليم الأول'),
+('30000000-0000-0000-0000-000000000011','"A"'::jsonb,'إجابة اختبار التسليم الثاني')
 on conflict(question_id) do nothing;
 
 create or replace function public.test_concurrent_start(p_uid uuid,p_lesson_id uuid,p_count integer)
@@ -73,6 +90,15 @@ exception
 end;
 $fn$;
 
+
+create or replace function public.test_concurrent_submit(p_uid uuid,p_session_id uuid,p_answers jsonb)
+returns jsonb language plpgsql as $fn$
+begin
+  perform set_config('request.jwt.claim.sub',p_uid::text,false);
+  return public.submit_practice_session(p_session_id,p_answers);
+end;
+$fn$;
+
 create or replace function public.test_failed_start(p_uid uuid,p_lesson_id uuid)
 returns text
 language plpgsql
@@ -100,9 +126,57 @@ declare
   v_question uuid;
   v_count integer;
   v_overlap integer;
+  v_submit_payload jsonb;
+  v_submit_answers jsonb;
+  v_submit_a jsonb;
+  v_submit_b jsonb;
+  v_submit_session uuid;
+  v_submit_attempt uuid;
 begin
   perform dblink_connect('same_student_a',v_conn);
   perform dblink_connect('same_student_b',v_conn);
+
+  -- Two simultaneous submits for one normal-practice session must resolve to
+  -- the same completed attempt, never create duplicate attempts or answers.
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000009',false);
+  v_submit_payload:=public.start_practice_session(
+    '10000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000004','practice',null,2
+  );
+  v_submit_session:=(v_submit_payload->>'session_id')::uuid;
+  select jsonb_agg(jsonb_build_object('question_id',q->>'id','response','"A"'::jsonb) order by ord)
+  into v_submit_answers
+  from jsonb_array_elements(v_submit_payload->'questions') with ordinality as t(q,ord);
+  if jsonb_array_length(v_submit_answers)<>2 then raise exception 'FAIL_concurrent_submit_fixture_question_count'; end if;
+  if dblink_send_query('same_student_a',format(
+    'select public.test_concurrent_submit(%L::uuid,%L::uuid,%L::jsonb)',
+    '00000000-0000-0000-0000-000000000009',v_submit_session,v_submit_answers::text))<>1 then
+    raise exception 'FAIL_concurrent_submit_request_a_not_sent';
+  end if;
+  if dblink_send_query('same_student_b',format(
+    'select public.test_concurrent_submit(%L::uuid,%L::uuid,%L::jsonb)',
+    '00000000-0000-0000-0000-000000000009',v_submit_session,v_submit_answers::text))<>1 then
+    raise exception 'FAIL_concurrent_submit_request_b_not_sent';
+  end if;
+  select result into v_submit_a from dblink_get_result('same_student_a') as t(result jsonb);
+  perform * from dblink_get_result('same_student_a') as t(result jsonb);
+  select result into v_submit_b from dblink_get_result('same_student_b') as t(result jsonb);
+  perform * from dblink_get_result('same_student_b') as t(result jsonb);
+  v_submit_attempt:=(v_submit_a->>'attempt_id')::uuid;
+  if v_submit_attempt is null or (v_submit_b->>'attempt_id')::uuid is distinct from v_submit_attempt then
+    raise exception 'FAIL_concurrent_submit_not_idempotent';
+  end if;
+  if (select count(*) from public.practice_attempts a
+      where a.id=v_submit_attempt and a.student_id='00000000-0000-0000-0000-000000000009'
+        and a.context->>'practice_session_id'=v_submit_session::text)<>1 then
+    raise exception 'FAIL_concurrent_submit_created_duplicate_attempt';
+  end if;
+  if (select count(*) from public.practice_attempt_answers where attempt_id=v_submit_attempt)<>2 then
+    raise exception 'FAIL_concurrent_submit_answer_count_mismatch';
+  end if;
+  if (select status from public.practice_sessions where id=v_submit_session)<>'completed' then
+    raise exception 'FAIL_concurrent_submit_session_not_completed';
+  end if;
 
   -- Same student + same stage: overlapping RPC requests must resolve to the
   -- exact same session and learning attempt, not duplicate rows.
@@ -237,4 +311,5 @@ $test$;
 
 drop function public.test_concurrent_start(uuid,uuid,integer);
 drop function public.test_concurrent_save(uuid,uuid,uuid,jsonb);
+drop function public.test_concurrent_submit(uuid,uuid,jsonb);
 drop function public.test_failed_start(uuid,uuid);
