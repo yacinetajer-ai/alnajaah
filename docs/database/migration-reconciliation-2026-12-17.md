@@ -179,3 +179,33 @@
 - فُحصت حزم المصدر المحفوظة كـGitHub Actions artifacts. الحزمة الأحدث من التشغيل 50494647316 (commit 94ccf2922a0a3d9fedbf1fc614bf221b089ed95e) تحتوي 24 ملف ترحيل محلياً فقط. كما فُحصت حزمة مبكرة من 2026-12-07 (artifact 16086389388) واحتوت ملفي SQL فقط. لم تظهر ملفات الإصدارات السبعة والعشرين في هاتين الحزمتين.
 - نتيجة إعادة الفحص: لا يوجد SQL أصلي مستعاد يمكن نسبته بأمان إلى الترحيلات السبعة والعشرين. لا تُنشأ ملفات تاريخية بأسمائها أو أرقامها اعتماداً على أسماء السجل فقط.
 - جرد المخطط الحي الحالي محفوظ في docs/database/schema-inventory-2026-12-19.md؛ وهو جرد وصفي وليس baseline لإعادة البناء.
+
+## 2026-12-24 — 7.2 migration version reconciliation evidence
+
+The live Supabase migration registry contains the same nine migration names as the branch, but the registry versions were generated at application time rather than taken from the checked-in filenames. This is a migration-history key mismatch. No SQL was executed to alter the registry directly.
+
+| Checked-in migration version | Name | Current remote registry version |
+|---|---|---|
+| 20261219153000 | add_resumable_learning_assessments | 20261224072652 |
+| 20261219202000 | student_owned_class_groups | 20261224072654 |
+| 20261219215000 | practice_question_generation_governance | 20261224072656 |
+| 20261219221000 | practice_question_review_editor | 20261224072659 |
+| 20261219223000 | resumable_bem_exam_sessions | 20261224072701 |
+| 20261220190000 | secure_practice_sessions_inventory_families | 20261224072703 |
+| 20261220230000 | ai_provider_free_qualification | 20261224072705 |
+| 20261221090000 | practice_inventory_review_lifecycle | 20261224072707 |
+| 20261224082500 | fix_practice_session_answer_initial_version | 20261224072848 |
+
+### Safe CLI reconciliation procedure
+
+The nine matching names and live schema inventory were inspected. The migration bodies are exercised by the isolated PostgreSQL 16/17 CI workflow. The appropriate Supabase CLI operation is migration repair (history-only; it does not execute migration SQL), not db push.
+
+Do not run until the live schema preflight is repeated and the mapping above is still exact:
+
+1. Run `supabase migration list --remote` and save its output.
+2. Mark the nine operational surrogate versions above as reverted using `supabase migration repair <all-nine-remote-versions> --status reverted --remote`.
+3. Mark the nine checked-in versions above as applied using `supabase migration repair <all-nine-local-versions> --status applied --remote`.
+4. Run `supabase migration list --remote` again and confirm every local version matches one remote version, with no missing or extra rows.
+5. Re-run read-only schema checks and CI migration tests. Do not run `db push` as part of this procedure.
+
+This procedure was documented but not executed in this run because the connected Supabase tools expose SQL/migration application, not the authenticated Supabase CLI repair command; no Supabase CLI/db-password credentials are available in this execution surface. The production history table was intentionally left untouched rather than edited directly or repaired speculatively.
