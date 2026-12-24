@@ -56,6 +56,10 @@ insert into public.practice_answer_keys(question_id,correct_answer,explanation) 
 ('30000000-0000-0000-0000-000000000010','"A"'::jsonb,'إجابة اختبار التسليم الأول'),
 ('30000000-0000-0000-0000-000000000011','"A"'::jsonb,'إجابة اختبار التسليم الثاني')
 on conflict(question_id) do nothing;
+insert into public.practice_lesson_inventory(lesson_id,subject_id) values
+('20000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001') on conflict(lesson_id) do nothing;
+insert into public.practice_inventory_jobs(id,lesson_id,subject_id,status,requested_count,attempt_count)
+values ('60000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','queued',100,0);
 
 -- Commit the normal-practice session before the dblink connections try to
 -- submit it; dblink connections cannot see an uncommitted outer transaction.
@@ -108,6 +112,13 @@ begin
 end;
 $fn$;
 
+
+create or replace function public.test_claim_inventory_job()
+returns jsonb language sql as $claim$
+  select coalesce(jsonb_agg(jsonb_build_object('id',id,'lease_token',lease_token)),'[]'::jsonb)
+  from public.claim_practice_inventory_jobs(1);
+$claim$;
+
 create or replace function public.test_failed_start(p_uid uuid,p_lesson_id uuid)
 returns text
 language plpgsql
@@ -141,6 +152,9 @@ declare
   v_submit_b jsonb;
   v_submit_session uuid;
   v_submit_attempt uuid;
+  v_claim_a jsonb;
+  v_claim_b jsonb;
+  v_claim_token uuid;
 begin
   perform dblink_connect('same_student_a',v_conn);
   perform dblink_connect('same_student_b',v_conn);
@@ -309,6 +323,38 @@ begin
     raise exception 'FAIL_failed_session_creation_left_partial_row';
   end if;
 
+
+  -- Two concurrent worker claimers must never acquire the same queued job.
+  if has_function_privilege('authenticated','public.claim_practice_inventory_jobs(integer)','EXECUTE') then
+    raise exception 'FAIL_authenticated_can_claim_inventory_jobs';
+  end if;
+  if not has_function_privilege('service_role','public.claim_practice_inventory_jobs(integer)','EXECUTE') then
+    raise exception 'FAIL_service_role_cannot_claim_inventory_jobs';
+  end if;
+  if dblink_send_query('different_student_a','select public.test_claim_inventory_job()')<>1 then
+    raise exception 'FAIL_worker_claim_a_not_sent';
+  end if;
+  if dblink_send_query('different_student_b','select public.test_claim_inventory_job()')<>1 then
+    raise exception 'FAIL_worker_claim_b_not_sent';
+  end if;
+  select result into v_claim_a from dblink_get_result('different_student_a') as t(result jsonb);
+  perform * from dblink_get_result('different_student_a') as t(result jsonb);
+  select result into v_claim_b from dblink_get_result('different_student_b') as t(result jsonb);
+  perform * from dblink_get_result('different_student_b') as t(result jsonb);
+  if jsonb_array_length(v_claim_a)+jsonb_array_length(v_claim_b)<>1 then
+    raise exception 'FAIL_inventory_job_claimed_by_zero_or_two_workers: %, %',v_claim_a,v_claim_b;
+  end if;
+  v_claim_token:=coalesce(v_claim_a->0->>'lease_token',v_claim_b->0->>'lease_token')::uuid;
+  if (coalesce(v_claim_a->0->>'id',v_claim_b->0->>'id'))::uuid is distinct from '60000000-0000-0000-0000-000000000002'::uuid then
+    raise exception 'FAIL_wrong_inventory_job_claimed';
+  end if;
+  if not exists(select 1 from public.practice_inventory_jobs
+      where id='60000000-0000-0000-0000-000000000002' and status='running'
+        and attempt_count=1 and lease_token=v_claim_token
+        and lease_expires_at>clock_timestamp()) then
+    raise exception 'FAIL_inventory_claim_did_not_persist_single_fenced_lease';
+  end if;
+
   perform dblink_disconnect('different_student_a');
   perform dblink_disconnect('different_student_b');
 end;
@@ -317,4 +363,5 @@ $test$;
 drop function public.test_concurrent_start(uuid,uuid,integer);
 drop function public.test_concurrent_save(uuid,uuid,uuid,jsonb);
 drop function public.test_concurrent_submit(uuid,uuid,jsonb);
+drop function public.test_claim_inventory_job();
 drop function public.test_failed_start(uuid,uuid);
