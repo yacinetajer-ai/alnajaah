@@ -1,6 +1,6 @@
 export function parseJsonContent(value) {
   let raw = String(value ?? "").trim();
-  raw = raw.replace(/^`{3}(?:json)?\\s*/i, "").replace(/\\s*`{3}$/i, "").trim();
+  raw = raw.replace(/^`{3}(?:json)?\s*/i, "").replace(/\s*`{3}$/i, "").trim();
   const starts = [];
   for (let i = 0; i < raw.length; i += 1) {
     if (raw[i] === "{" || raw[i] === "[") starts.push(i);
@@ -13,7 +13,7 @@ export function parseJsonContent(value) {
       const ch = raw[i];
       if (inString) {
         if (escaped) escaped = false;
-        else if (ch === "\\\\") escaped = true;
+        else if (ch === "\\") escaped = true;
         else if (ch === '"') inString = false;
         continue;
       }
