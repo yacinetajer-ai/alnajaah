@@ -1,0 +1,94 @@
+name: Reconcile Supabase migration history (metadata only)
+
+on:
+  push:
+    branches: [feature/success-5-execution-baseline]
+
+jobs:
+  reconcile:
+    if: contains(github.event.head_commit.message, '[reconcile-migrations]')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: znmlvcgtjnafnzditbhn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Require existing credentials and link the existing project
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
+            echo 'Required existing GitHub secrets SUPABASE_ACCESS_TOKEN / SUPABASE_DB_PASSWORD are not configured.' >&2
+            exit 2
+          fi
+          test "$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | wc -l)" -eq 60
+          supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+      - name: Preflight exact 13 timestamp-only mismatches
+        run: |
+          supabase migration list --remote | tee /tmp/migrations-before.txt
+          python3 - <<'PY'
+          import re
+          text = open('/tmp/migrations-before.txt', encoding='utf-8').read()
+          local_only, remote_only = set(), set()
+          aligned = set()
+          for line in text.splitlines():
+              if '│' not in line:
+                  continue
+              parts = line.split('│')
+              if len(parts) < 2:
+                  continue
+              left = re.findall(r'\b\d{14}\b', parts[0])
+              right = re.findall(r'\b\d{14}\b', parts[1])
+              if left and right and left[0] == right[0]:
+                  aligned.add(left[0])
+              elif left and right:
+                  local_only.add(left[0]); remote_only.add(right[0])
+              elif left:
+                  local_only.add(left[0])
+              elif right:
+                  remote_only.add(right[0])
+          expected_local = {
+              '20261207171000','20261207174200','20261210204000','20261211161000',
+              '20261219153000','20261219202000','20261219215000','20261219221000',
+              '20261219223000','20261220190000','20261220230000','20261221090000','20261224082500'
+          }
+          expected_remote = {
+              '20261207170848','20261207174407','20261210203820','20261211160246',
+              '20261224072652','20261224072654','20261224072656','20261224072659',
+              '20261224072701','20261224072703','20261224072705','20261224072707','20261224072848'
+          }
+          if local_only != expected_local or remote_only != expected_remote or len(aligned) != 47:
+              raise SystemExit(f'Unexpected migration history; local-only={sorted(local_only)}, remote-only={sorted(remote_only)}, aligned={len(aligned)}. No repair executed.')
+          print('Preflight passed: 47 aligned, 13 exact local-only and 13 exact remote-only versions.')
+          PY
+      - name: Repair only the verified migration history keys
+        run: |
+          supabase migration repair 20261207170848 20261207174407 20261210203820 20261211160246 20261224072652 20261224072654 20261224072656 20261224072659 20261224072701 20261224072703 20261224072705 20261224072707 20261224072848 --status reverted --remote --yes
+          supabase migration repair 20261207171000 20261207174200 20261210204000 20261211161000 20261219153000 20261219202000 20261219215000 20261219221000 20261219223000 20261220190000 20261220230000 20261221090000 20261224082500 --status applied --remote --yes
+      - name: Verify all 60 local and remote migration versions match
+        run: |
+          supabase migration list --remote | tee /tmp/migrations-after.txt
+          python3 - <<'PY'
+          import re
+          text = open('/tmp/migrations-after.txt', encoding='utf-8').read()
+          aligned, unmatched = set(), []
+          for line in text.splitlines():
+              if '│' not in line:
+                  continue
+              parts = line.split('│')
+              if len(parts) < 2:
+                  continue
+              left = re.findall(r'\b\d{14}\b', parts[0])
+              right = re.findall(r'\b\d{14}\b', parts[1])
+              if left and right and left[0] == right[0]:
+                  aligned.add(left[0])
+              elif left or right:
+                  unmatched.append(line)
+          if len(aligned) != 60 or unmatched:
+              raise SystemExit(f'Migration history still mismatched: aligned={len(aligned)}, unmatched={unmatched}')
+          print('Verified: all 60 migration timestamps are aligned. No schema SQL was executed.')
+          PY
