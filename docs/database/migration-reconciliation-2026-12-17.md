@@ -203,8 +203,10 @@ The nine matching names and live schema inventory were inspected. The migration 
 Do not run until the live schema preflight is repeated and the mapping above is still exact:
 
 1. Run `supabase migration list --remote` and save its output.
-2. Mark the nine operational surrogate versions above as reverted using `supabase migration repair <all-nine-remote-versions> --status reverted --remote`.
-3. Mark the nine checked-in versions above as applied using `supabase migration repair <all-nine-local-versions> --status applied --remote`.
+2. Mark the nine operational surrogate versions as reverted with the Supabase CLI v3 command:
+   `supabase migration repair 20261224072652 20261224072654 20261224072656 20261224072659 20261224072701 20261224072703 20261224072705 20261224072707 20261224072848 --status reverted --remote`.
+3. Mark the nine checked-in versions as applied:
+   `supabase migration repair 20261219153000 20261219202000 20261219215000 20261219221000 20261219223000 20261220190000 20261220230000 20261221090000 20261224082500 --status applied --remote`.
 4. Run `supabase migration list --remote` again and confirm every local version matches one remote version, with no missing or extra rows.
 5. Re-run read-only schema checks and CI migration tests. Do not run `db push` as part of this procedure.
 
