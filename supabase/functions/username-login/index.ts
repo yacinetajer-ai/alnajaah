@@ -3,7 +3,7 @@ const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!,
 const admin=createClient(url,service),auth=createClient(url,anon);
 async function hash(s:string){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("")}
 const allowedOrigins=new Set(["https://alnajaah.vercel.app","https://alnajaah-git.vercel.app"]);
-const corsHeaders=(req:Request)=>{const origin=req.headers.get("origin")||"";return {"Access-Control-Allow-Origin":allowedOrigins.has(origin)?origin:"https://alnajaah.vercel.app","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json; charset=utf-8"};};
+const corsHeaders=(req:Request)=>{const origin=req.headers.get("origin")||"";const isAlnajaahVercelOrigin=/^https:\/\/alnajaah(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin);return {"Access-Control-Allow-Origin":(allowedOrigins.has(origin)||isAlnajaahVercelOrigin)?origin:"https://alnajaah-git.vercel.app","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json; charset=utf-8","Vary":"Origin"};};
 Deno.serve(async(req)=>{
  const headers=corsHeaders(req);
  if(req.method==="OPTIONS")return new Response("ok",{headers});
@@ -11,7 +11,7 @@ Deno.serve(async(req)=>{
  try{
  const body=await req.json();
  if(body.operation==="admin_reset_password"){
-  const token=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");
+  const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
   if(!token)return new Response(JSON.stringify({error:"يلزم تسجيل الدخول."}),{status:401,headers});
   const caller=createClient(url,anon,{auth:{persistSession:false},global:{headers:{Authorization:"Bearer "+token}}});
   const {data:{user:actor},error:authError}=await caller.auth.getUser(token);
@@ -37,7 +37,7 @@ Deno.serve(async(req)=>{
   return new Response(JSON.stringify({ok:true,username:target.username,temporary_password:temporaryPassword}),{status:200,headers});
  }
  if(body.operation==="admin_delete_student_preview"||body.operation==="admin_delete_student"){
-  const token=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");
+  const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
   if(!token)return new Response(JSON.stringify({error:"يلزم تسجيل الدخول."}),{status:401,headers});
   const caller=createClient(url,anon,{auth:{persistSession:false},global:{headers:{Authorization:"Bearer "+token}}});
   const {data:{user:actor},error:authError}=await caller.auth.getUser(token);

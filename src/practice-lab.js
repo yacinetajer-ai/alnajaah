@@ -291,6 +291,7 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
     if (count) count.textContent = 'محمية';
     const target = $('practiceBankSummary');
     if (target) target.innerHTML = '<div class="card p-4"><b>بنك الأسئلة محمي</b><p class="muted text-sm mt-2 leading-7">لا تُحمّل الأسئلة إلى المتصفح قبل بدء التدريب. يخصص الخادم أسئلة كل جلسة للتلميذ صاحبها فقط.</p></div>';
+    setStatus('بنك الأسئلة جاهز؛ اختر المادة والمستوى ثم اضغط «ابدأ التدريب».');
   }
 
   function renderQuestionBankState() {
@@ -974,7 +975,7 @@ export function initPracticeLab({ db, getUser, getProfile, getSubjects, toast })
   }
 
   $('practiceStart')?.addEventListener('click', startPractice);
-  $('practiceSubject')?.addEventListener('change', () => setStatus('عدد الأسئلة المتاحة بعد التصفية: ' + getFilteredQuestions().length));
+  $('practiceSubject')?.addEventListener('change', () => setStatus('سيخصص الخادم الأسئلة المعتمدة حسب المادة المختارة عند بدء التدريب.'));
   $('questionAuthorForm')?.addEventListener('submit', createQuestion);
   $('questionGenerationSubject')?.addEventListener('change', event => loadQuestionGenerationLessons(event.target.value));
   $('questionGenerationForm')?.addEventListener('submit', generateQuestionDrafts);

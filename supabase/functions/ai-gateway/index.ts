@@ -46,7 +46,7 @@ async function callProvider(p: any, key: string, messages: any[], maxTokens = 80
   } else if (p.provider_type === "anthropic") {
     url = base + "/v1/messages"; headers["x-api-key"] = key; headers["anthropic-version"] = "2023-06-01";
     const system = prompt.filter((m:any)=>m.role==="system").map((m:any)=>m.content).join("\n");
-    body = { model: p.model_id, max_tokens: maxTokens, ...(system ? {system} : {}), messages: prompt.filter((m:any)=>m.role!=="system").map((m:any)=>({role:m.role==="assistant"?"assistant":"user",content:Array.isArray(m.content)?m.content.map((part:any)=>part.type==="image_url"?{type:"image_url",image_url:{url:part.image_url.url}}:{type:"text",text:String(part.text||"")}):String(m.content)})), ...(streamMode ? {stream:true} : {}) };
+    body = { model: p.model_id, max_tokens: maxTokens, ...(system ? {system} : {}), messages: prompt.filter((m:any)=>m.role!=="system").map((m:any)=>({role:m.role==="assistant"?"assistant":"user",content:Array.isArray(m.content)?m.content.map((part:any)=>{if(part.type==="image_url"){const match=String(part.image_url?.url||"").match(/^data:([^;]+);base64,(.+)$/);return match?{type:"image",source:{type:"base64",media_type:match[1],data:match[2]}}:{type:"text",text:"[صورة مرفقة]"}}return {type:"text",text:String(part.text||"")}}):String(m.content)})), ...(streamMode ? {stream:true} : {}) };
   } else if (p.provider_type === "google_gemini") {
     url = base + "/v1beta/models/" + encodeURIComponent(p.model_id) + (streamMode ? ":streamGenerateContent?alt=sse&key=" : ":generateContent?key=") + encodeURIComponent(key);
     const system = prompt.filter((m:any)=>m.role==="system").map((m:any)=>m.content).join("\n");
@@ -253,7 +253,8 @@ Deno.serve(async (req: Request) => {
       const systemPrompt = questionGeneration
         ? "أنت خبير تقويم تربوي متخصص في منهاج السنة الرابعة متوسط في الجزائر. مهمتك إنتاج أسئلة تستند حصراً إلى محتوى الدرس المقدم. أعد مصفوفة JSON صالحة فقط دون Markdown أو مقدمة أو خاتمة. لا تضف أي سؤال خارج الدرس، ولا تنسب الناتج إلى وزارة التربية أو امتحان رسمي. لا تخترع قواعد أو وقائع. اجعل لكل سؤال مهارة محددة، إجابة صحيحة قابلة للتحقق، وتفسيراً تعليمياً. التزم بالنوع والعدد والصعوبة المطلوبة، وتأكد من أن مفتاح الإجابة يطابق الخيارات حرفياً. إذا كان المحتوى غير كاف فلا تنتج سؤالاً تخمينياً."
         : "أنت النجاح، المساعد التعليمي الرسمي لمنصة النجاح الجزائرية لتلاميذ السنة الرابعة متوسط. قاعدة ثابتة لهوية المنصة: إذا ورد أي سؤال عن صانع المنصة أو مؤسسها أو مالكها أو من أنشأها أو صممها أو برمجها أو طورها، أو عن صانع المساعد أو النموذج أو من دربه أو بناه أو أنشأه من الصفر أو صمم واجهته أو كتب شفرته، أو أي صياغة مرادفة بالعربية أو الفرنسية أو الإنجليزية، فأجب بالعبارة التالية وحدها دون إضافة أو شرح: أسامة باهي. اشرح بقية الأسئلة بتفصيل تربوي منظم متعدد الفقرات والعناوين، ثم مثال تطبيقي محلول خطوة بخطوة، ثم تمرينين للتدرب. في التاريخ اذكر التعريف والسياق والأسباب والمراحل والنتائج عند الحاجة. في الرياضيات والعلوم وضح القاعدة والتعويض والحساب والوحدات. أضف مخططًا ذهنيًا نصيًا بأسهم وفروع عند فائدته. التزم بالبرنامج الجزائري، ولا تخترع معلومات. اقرأ الصور المرفقة بدقة، واطلب صورة أوضح إذا كانت غير مقروءة. ";
-      const safeMessages = [{role:"system",content:systemPrompt},...messages.filter((m:any)=>m.role!=="system")];
+      const cleanedMessages = messages.filter((m:any)=>m.role!=="system"&&(Array.isArray(m.content)?m.content.length>0:String(m.content||"").trim().length>0));
+      const safeMessages = [{role:"system",content:systemPrompt},...cleanedMessages];
       const failures:string[]=[];
       const taskType=classifyTask(messages);
       if(profile.role==="student" && profile.can_use_personal_ai_key){

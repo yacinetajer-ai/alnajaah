@@ -207,12 +207,25 @@ async function processJob(admin: any, job: any, providers: any[]) {
   return { job_id: job.id, status: completed.data, staged_drafts: staged, rejected, duplicates };
 }
 
+async function secretsEqual(provided: string, expected: string) {
+  const enc = new TextEncoder();
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(provided)),
+    crypto.subtle.digest("SHA-256", enc.encode(expected))
+  ]);
+  const av = new Uint8Array(a), bv = new Uint8Array(b);
+  let diff = av.length ^ bv.length;
+  for (let i = 0; i < Math.min(av.length, bv.length); i++) diff |= av[i] ^ bv[i];
+  return diff === 0;
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   if (!WORKER_SECRET || !SUPABASE_URL || !SERVICE_ROLE_KEY) {
     return json({ error: "worker_not_configured" }, 503);
   }
-  if (request.headers.get("x-practice-worker-secret") !== WORKER_SECRET) {
+  const providedSecret = request.headers.get("x-practice-worker-secret") ?? "";
+  if (!(await secretsEqual(providedSecret, WORKER_SECRET))) {
     return json({ error: "unauthorized" }, 401);
   }
 

@@ -8,6 +8,19 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
 }[char]));
 
+const formatLessonMarkdown = value => {
+  let safe = escapeHtml(value);
+  safe = safe.replace(/^### (.+)$/gm, '<h4 class="font-black text-base mt-4 mb-1">$1</h4>')
+    .replace(/^## (.+)$/gm, '<h3 class="font-black text-lg mt-5 mb-2">$1</h3>')
+    .replace(/^# (.+)$/gm, '<h2 class="font-black text-xl mt-5 mb-2">$1</h2>');
+  safe = safe.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*([^*\n]+?)\*/g, '$1<em>$2</em>');
+  safe = safe.replace(/(?:^[-*] .+(?:\n|$))+/gm, list => '<ul class="list-disc pr-5 my-2 space-y-1">' + list.trim().split('\n').map(line => '<li>' + line.replace(/^[-*] /, '') + '</li>').join('') + '</ul>');
+  safe = safe.replace(/\n/g, '<br>').replace(/(<\/(?:h[2-4]|ul)>)<br>/g, '$1').replace(/<br>(<(?:h[2-4]|ul))/g, '$1');
+  return safe;
+};
+
+const pluralAr = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? few : many;
+
 const hasLessonContent = lesson => Boolean(
   String(lesson?.detailed_content || '').trim() || String(lesson?.content || '').trim()
 );
@@ -257,7 +270,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
       return `<article class="learning-subject-card">
         <div class="learning-subject-top"><span class="learning-subject-icon">${subject.name.includes('رياض')?'∑':subject.name.includes('عربي')?'أ':subject.name.includes('فرنسي')?'🇫🇷':subject.name.includes('إنجليزي')?'🇬🇧':subject.name.includes('طبيعة')?'🧬':subject.name.includes('فيزي')?'⚛️':subject.name.includes('تاريخ')?'🌍':subject.name.includes('إسلام')?'☪️':'⚖️'}</span><span class="badge">${hasStarted?'بدأته':'متاح للبدء'}</span></div>
         <h3>${escapeHtml(subject.name)}</h3>
-        <p>${lessons.length} درساً منشوراً في أرشيف المادة، مرتباً حسب الفصل والوحدة.</p>
+        <p>${lessons.length} ${pluralAr(lessons.length,'درس منشور','درسان منشوران','دروس منشورة','درساً منشوراً')} في أرشيف المادة، مرتباً حسب الفصل والوحدة.</p>
         <div class="learning-progress-track"><span style="width:${percent}%"></span></div>
         <div class="learning-progress-meta"><span>${done} من ${lessons.length} مكتمل</span><b>${percent}%</b></div>
         <a class="btn primary" href="/learn?subject=${encodeURIComponent(subject.id)}" data-learning-open-subject="${escapeHtml(subject.id)}">${hasStarted?'متابعة المسار':'ابدأ المسار'}</a>
@@ -299,7 +312,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
         <span class="badge">مسار تعليمي</span>
         <h2>${escapeHtml(subject.name)}</h2>
         <p>تعلّم وفق الدروس المنشورة، وأكمل كل مرحلة لتسجيل تقدمك وفتح المرحلة التالية.</p>
-        <div class="learning-path-progress"><div class="learning-progress-track"><span style="width:${percent}%"></span></div><div class="learning-progress-meta"><span>${done} من ${lessons.length} مرحلة مكتملة</span><b>${percent}%</b></div></div>
+        <div class="learning-path-progress"><div class="learning-progress-track"><span style="width:${percent}%"></span></div><div class="learning-progress-meta"><span>${done} من ${lessons.length} ${pluralAr(lessons.length,'مرحلة مكتملة','مرحلتين مكتملتين','مراحل مكتملة','مرحلة مكتملة')}</span><b>${percent}%</b></div></div>
       </div>
       ${progressError ? '<p class="learning-inline-note" role="status">'+progressError+'</p>' : ''}
       ${lessons.length ? list : '<div class="card p-5">لا توجد دروس منشورة لهذه المادة بعد.</div>'}
@@ -319,7 +332,10 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
     const canMoveNext = !next || completed;
     const exampleHtml = examples.length ? examples.map((item, i) => `<article class="learning-content-card"><h4>مثال ${i+1}: ${escapeHtml(item.title || 'تطبيق')}</h4><p>${escapeHtml(item.prompt || '')}</p>${item.solution ? '<div class="learning-solution"><b>الحل:</b><p>'+escapeHtml(item.solution)+'</p></div>' : ''}</article>`).join('') : '<p class="learning-inline-note">لا توجد أمثلة مرفقة بهذا الدرس حتى الآن.</p>';
     const exerciseHtml = exercises.length ? exercises.map((item, i) => `<article class="learning-content-card"><h4>نشاط ${i+1}</h4><p>${escapeHtml(item.prompt || item.question || '')}</p>${item.solution ? '<details><summary>عرض التصحيح</summary><p>'+escapeHtml(item.solution)+'</p></details>' : '<small>لم يرفق تصحيح لهذا النشاط.</small>'}</article>`).join('') : '<p class="learning-inline-note">لا توجد أنشطة منشورة لهذه المرحلة بعد.</p>';
-    const assessmentHtml = stageLoadingError
+    const isGuest = !getUser()?.id;
+    const assessmentHtml = isGuest
+      ? '<section class="learning-content-section learning-stage-assessment"><h3>اختبار اجتياز المرحلة</h3><div class="learning-inline-note">سجّل الدخول بحسابك لبدء اختبار المرحلة وحفظ تقدمك واستعادته تلقائياً.</div><button class="btn primary mt-3" type="button" data-learning-signin>تسجيل الدخول لبدء الاختبار</button></section>'
+      : stageLoadingError
       ? '<p class="learning-inline-note" role="alert">'+escapeHtml(stageLoadingError)+'</p>'
       : !stageQuestions.length
         ? '<div class="learning-inline-note">لا توجد أسئلة مراجعة منشورة لهذه المرحلة بعد. ستظل المرحلة متاحة للدراسة، لكن لا يمكن تسجيل اجتيازها أو فتح المرحلة التالية قبل اعتماد أسئلة مناسبة.</div>'
@@ -354,7 +370,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
         <span class="learning-kicker">${escapeHtml(subject.name)} · ${escapeHtml(lesson.term || '')} · ${escapeHtml(lesson.unit || '')}</span>
         <h2>${escapeHtml(lesson.title)}</h2>
         <div class="learning-objective"><b>هدف هذه المرحلة</b><p>فهم محتوى الدرس المنشور، واستيعاب أمثلته، ومراجعة الأنشطة المرتبطة به.</p></div>
-        ${content ? '<section class="learning-content-section"><h3>الشرح</h3><div class="learning-rich-text">'+escapeHtml(content).replace(/\n/g,'<br>')+'</div></section>' : '<div class="learning-inline-note">محتوى هذه المرحلة يحتاج إلى استكمال من فريق التحرير؛ لن نسجلها مكتملة قبل توفر شرح منشور.</div>'}
+        ${content ? '<section class="learning-content-section"><h3>الشرح</h3><div class="learning-rich-text">'+formatLessonMarkdown(content)+'</div></section>' : '<div class="learning-inline-note">محتوى هذه المرحلة يحتاج إلى استكمال من فريق التحرير؛ لن نسجلها مكتملة قبل توفر شرح منشور.</div>'}
         <section class="learning-content-section"><h3>أمثلة توضيحية</h3><div class="learning-content-grid">${exampleHtml}</div></section>
         <section class="learning-content-section"><h3>أنشطة وتطبيقات</h3><div class="learning-content-grid">${exerciseHtml}</div></section>
         ${assessmentHtml}
@@ -444,6 +460,7 @@ export function initLearningPaths({ db, getUser, getSubjects, getLessons, toast,
   });
 
   root.addEventListener('click', async event => {
+    if (event.target.closest('[data-learning-signin]')) { showAuth?.(); return; }
     const subjectButton = event.target.closest('[data-learning-open-subject]');
     if (subjectButton) { event.preventDefault(); await openSubject(subjectButton.dataset.learningOpenSubject); return; }
     const backButton = event.target.closest('[data-learning-back]');
