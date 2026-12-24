@@ -42,3 +42,13 @@
 - [ ] Preview على آخر SHA ثم ترقية Production والتحقق من alias والبيانات.
 
 لا يدمج PR #6 ولا ينشر Production قبل إغلاق هذه الشروط.
+
+## ملحق 7.1 — 2026-12-24
+- Production Supabase: طُبقت migrations الثماني المطلوبة بالترتيب، ثم إصلاح initial answer version. سجل Supabase إصدارات تشغيلية 20261224072652–20261224072707 و20261224072848؛ لا تطابق timestamps أسماء ملفات المصدر، ويجب حل هذه المصالحة قبل أي db push لاحق.
+- جداول practice sessions / families / inventory / job questions / worker runs / dead letters / BEM sessions موجودة. RLS مفعّل على الجداول الحساسة.
+- اختبارات rollback على الإنتاج: إنشاء جلسة طالب، عدم كشف الإجابة قبل التسليم، حفظ/تسليم؛ رفض optimistic-lock versions القديمة؛ اعتماد سؤال تجريبي وتحديث job إلى completed/accepted_count=1. لم تترك الاختبارات بيانات دائمة.
+- البيانات: 9 مواد نشطة من أصل 13 سجلاً، 9 أسئلة منشورة مع مفاتيحها، 84 صف مخزون. لا درس واحد مستوفٍ لحقول توثيق المنهاج، لا مزود qualified_free، ولا امتحان BEM موثق منشور.
+- العامل ACTIVE version 1 فقط؛ لم تضبط أسراره ولم تُفعّل جدولة GitHub Actions ولم يُشغّل مع Mock Provider.
+- CI run 51536199704 (#1076) على 8235c868: success في validate وPostgreSQL 16 و17. Preview dpl_2q9F1z9zhEXq215mZUTX4jgdhBe8 READY ومطابق للرأس. تعذر فحصه تفاعلياً بواسطة المتصفح في هذه الجلسة.
+- PR #6 مفتوح Draft. Production domain ما زال على النشر السابق. لا دمج ولا ترقية إنتاج.
+- لا يوجد dump/restore مختبر؛ لم أوقف تنفيذ الترحيلات لهذا السبب بناءً على تفويض 7.1.
