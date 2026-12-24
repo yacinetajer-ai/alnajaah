@@ -136,56 +136,27 @@
 - إلى حين استعادة ملفات SQL أو إعداد baseline موثوق واختباره على بيئة منفصلة، يظل `db push` وreset وتعديل تاريخ الترحيلات محظوراً.
 
 
-## قائمة الترحيلات الـ27 التي لم تُستعد من GitHub
-جرى الاستعلام عن تاريخ commits لكل مسار بالاسم الكامل في المستودع، وكانت النتيجة صفر commits لكل ملف. كما لم يظهر أي ملف مطابق في شجرة أي فرع من الفروع الثمانية التي فُحصت.
+## استعادة الترحيلات التاريخية ومصالحة timestamps — 2026-12-24
 
-| الإصدار | اسم الترحيل |
-|---|---|
-| 20261206142903 | foundation_multitenant_platform |
-| 20261206142944 | owner_bootstrap_and_tenant_boundaries |
-| 20261206143004 | admin_profile_management_rpc |
-| 20261206143327 | security_function_privileges_and_indexes |
-| 20261206144602 | protect_root_super_admin_identity |
-| 20261206144721 | restrict_learning_asset_uploads |
-| 20261206145303 | class_groups_realtime_messaging |
-| 20261206145328 | harden_profile_self_service_permissions |
-| 20261206145530 | allow_scoped_admin_moderation_of_class_chats |
-| 20261206150001 | username_only_authentication_and_superadmin_bootstrap |
-| 20261206150026 | username_auth_rate_limiting |
-| 20261206150441 | profile_self_and_scoped_admin_read_access |
-| 20261206150636 | lock_down_profile_table_privileges |
-| 20261206150707 | revoke_anonymous_security_definer_execution |
-| 20261206150711 | grant_authenticated_role_helpers |
-| 20261207181824 | curriculum_terms_and_superadmin_lesson_deletion |
-| 20261207182328 | cascade_lesson_dependents_on_superadmin_delete |
-| 20261210203419 | ai_personal_keys_and_permissions |
-| 20261211190007 | enable_pg_net_for_secure_provider_validation |
-| 20261211190130 | add_admin_usage_metrics_and_ai_events |
-| 20261213205229 | ai_conversation_history |
-| 20261214103945 | secure_ai_history_admin_read_and_voice_notes |
-| 20261214104406 | align_admin_ai_metrics_and_restrict_metrics_rpc |
-| 20261214104834 | replace_generic_lesson_examples_with_subject_specific_tasks |
-| 20261214104850 | replace_generic_lesson_exercises_with_applied_practice |
-| 20261214104854 | disable_openrouter_provider_without_available_credits |
-| 20261217115852 | add_admin_managed_contact_channels |
+### استعادة 27 ملفاً تاريخياً
 
-**القرار:** لم يُنشأ أي SQL تخميني لهذه الإصدارات. المصدر المطلوب للاستعادة هو نسخة احتياطية أصلية، سجل CI/نشر قديم يحوي ملفات SQL، أو تصدير schema موثوق مع بيانات migration metadata؛ ولا يكفي استخراج تعريفات الجداول الحالية لإعادة إنشاء ترتيب الترحيلات التاريخي.
+كان الفرع يحتوي على 33 ملف migration مقابل 60 سجلاً في قاعدة الإنتاج. تبين أن `supabase_migrations.schema_migrations` يحتفظ بنصوص SQL في عمود `statements`. استُعيدت منه نصوص الترحيلات الـ27 التي لم تكن في Git، وأُضيفت كملفات حقيقية إلى الفرع في commit `02e232bb8f8ffbbfb5a771d3bcc7ed4ecc8dc39c`.
 
+- أصبح عدد ملفات migrations المحلية 60، مقابل 60 سجلاً بعيداً.
+- استُعيدت 26 migration كما هي من `statements`.
+- migration `20261206142944_owner_bootstrap_and_tenant_boundaries.sql` احتوى بريداً شخصياً ضمن seed لقائمة مالك المنصة. حُذف العنوان من الملف وأصبح الإدخال اختيارياً عبر `current_setting('app.bootstrap_owner_email', true)`. لم تُغيّر بيانات الإنتاج أو صف القائمة الموجود.
+- لم تُنشأ ملفات فارغة أو SQL تخميني، ولم تُنفّذ أي DDL أثناء الاستعادة.
 
-## إعادة فحص مصادر الاستعادة — 2026-12-19
+### اختلافات timestamps المتبقية
 
-- أُعيد فحص الفروع الثمانية الحالية، وPull Requests #1–#6 وسجل commits لمسار supabase/migrations؛ لم يظهر ملف SQL مطابق لأي من الإصدارات السبعة والعشرين المفقودة.
-- لم يُعثر على tags عبر واجهة Git refs المتاحة (أعادت 404 عند طلب git/refs/tags؛ لا أتعامل مع ذلك كدليل على غياب tags من كل واجهة GitHub).
-- فُحصت حزم المصدر المحفوظة كـGitHub Actions artifacts. الحزمة الأحدث من التشغيل 50494647316 (commit 94ccf2922a0a3d9fedbf1fc614bf221b089ed95e) تحتوي 24 ملف ترحيل محلياً فقط. كما فُحصت حزمة مبكرة من 2026-12-07 (artifact 16086389388) واحتوت ملفي SQL فقط. لم تظهر ملفات الإصدارات السبعة والعشرين في هاتين الحزمتين.
-- نتيجة إعادة الفحص: لا يوجد SQL أصلي مستعاد يمكن نسبته بأمان إلى الترحيلات السبعة والعشرين. لا تُنشأ ملفات تاريخية بأسمائها أو أرقامها اعتماداً على أسماء السجل فقط.
-- جرد المخطط الحي الحالي محفوظ في docs/database/schema-inventory-2026-12-19.md؛ وهو جرد وصفي وليس baseline لإعادة البناء.
+بعد استعادة الملفات، المقارنة الفعلية بين 60 ملفاً محلياً و60 سجلاً بعيداً أظهرت 47 إصداراً متطابقاً و13 إصداراً محلياً لا يقابلها timestamp بعيد، و13 إصداراً بعيداً لا يقابلها timestamp محلياً:
 
-## 2026-12-24 — 7.2 migration version reconciliation evidence
-
-The live Supabase migration registry contains the same nine migration names as the branch, but the registry versions were generated at application time rather than taken from the checked-in filenames. This is a migration-history key mismatch. No SQL was executed to alter the registry directly.
-
-| Checked-in migration version | Name | Current remote registry version |
+| الإصدار المحلي في Git | اسم الملف | الإصدار المسجل في Supabase |
 |---|---|---|
+| 20261207171000 | fix_public_read_helpers_and_limit_curriculum_to_nine_subjects | 20261207170848 |
+| 20261207174200 | add_structured_lesson_details_and_video_links | 20261207174407 |
+| 20261210204000 | ai_personal_provider_account_id | 20261210203820 |
+| 20261211161000 | add_nvidia_nim_provider | 20261211160246 |
 | 20261219153000 | add_resumable_learning_assessments | 20261224072652 |
 | 20261219202000 | student_owned_class_groups | 20261224072654 |
 | 20261219215000 | practice_question_generation_governance | 20261224072656 |
@@ -196,18 +167,21 @@ The live Supabase migration registry contains the same nine migration names as t
 | 20261221090000 | practice_inventory_review_lifecycle | 20261224072707 |
 | 20261224082500 | fix_practice_session_answer_initial_version | 20261224072848 |
 
-### Safe CLI reconciliation procedure
+تمت مقارنة نصوص SQL المخزنة في قاعدة الإنتاج مع الملفات المحلية لكل الحالات الـ13: 9 migrations الأخيرة متطابقة حرفياً؛ من الأربع الأقدم، اثنتان متطابقتان حرفياً واثنتان تختلفان في التعليقات وتنسيق الأسطر فقط، وتطابقان بعد تطبيع التعليقات والمسافات. لم يظهر اختلاف في SQL التنفيذي.
 
-The nine matching names and live schema inventory were inspected. The migration bodies are exercised by the isolated PostgreSQL 16/17 CI workflow. The appropriate Supabase CLI operation is migration repair (history-only; it does not execute migration SQL), not db push.
+### المصالحة الرسمية باستخدام Supabase CLI v3
 
-Do not run until the live schema preflight is repeated and the mapping above is still exact:
+أُضيف workflow مقيّد إلى `.github/workflows/reconcile-supabase-migration-history.yml`. يجري preflight ويشترط أن تكون الاختلافات الـ13 مطابقة تماماً للقائمتين أعلاه، ثم يستخدم `supabase migration repair` لتحديث التاريخ فقط. لا ينفّذ SQL أو `db push`.
 
-1. Run `supabase migration list --remote` and save its output.
-2. Mark the nine operational surrogate versions as reverted with the Supabase CLI v3 command:
-   `supabase migration repair 20261224072652 20261224072654 20261224072656 20261224072659 20261224072701 20261224072703 20261224072705 20261224072707 20261224072848 --status reverted --remote`.
-3. Mark the nine checked-in versions as applied:
-   `supabase migration repair 20261219153000 20261219202000 20261219215000 20261219221000 20261219223000 20261220190000 20261220230000 20261221090000 20261224082500 --status applied --remote`.
-4. Run `supabase migration list --remote` again and confirm every local version matches one remote version, with no missing or extra rows.
-5. Re-run read-only schema checks and CI migration tests. Do not run `db push` as part of this procedure.
+أول تشغيل workflow فشل قبل مرحلة المصالحة لأن `supabase/setup-cli@v1` لم يستطع حل أحدث إصدار بسبب GitHub API rate limit. كما أظهرت سجلات التشغيل أن متغيري البيئة `SUPABASE_ACCESS_TOKEN` و`SUPABASE_DB_PASSWORD` لم يكونا مضبوطين. عُدّل workflow إلى `supabase/setup-cli@v3` مع CLI `3.0.0`، وأُضيف فحص الأسرار قبل تثبيت CLI. لم تُنفّذ أي عملية repair حتى الآن.
 
-This procedure was documented but not executed in this run because the connected Supabase tools expose SQL/migration application, not the authenticated Supabase CLI repair command; no Supabase CLI/db-password credentials are available in this execution surface. The production history table was intentionally left untouched rather than edited directly or repaired speculatively.
+عند توفر هذين السرّين الموجودين مسبقاً في GitHub Actions، يجب أن ينفذ workflow:
+
+1. `supabase migration list --remote` والتحقق من 47 إصداراً متطابقاً و13 mismatch محددة فقط.
+2. `supabase migration repair 20261207170848 20261207174407 20261210203820 20261211160246 20261224072652 20261224072654 20261224072656 20261224072659 20261224072701 20261224072703 20261224072705 20261224072707 20261224072848 --status reverted --remote --yes`.
+3. `supabase migration repair 20261207171000 20261207174200 20261210204000 20261211161000 20261219153000 20261219202000 20261219215000 20261219221000 20261219223000 20261220190000 20261220230000 20261221090000 20261224082500 --status applied --remote --yes`.
+4. إعادة `supabase migration list --remote` والتحقق من تطابق الإصدارات الـ60 كلها.
+
+وفق توثيق Supabase CLI v3، `migration repair` يحدّث سجل الترحيلات فقط: `reverted` يحذف صفاً من سجل التاريخ و`applied` يضيف صفاً؛ ولا يعيد تنفيذ SQL. لا يُسمح بتنفيذ repair إذا اختلف preflight عن القائمة المتوقعة، ولا يُنفّذ `db push` ضمن هذا الإجراء.
+
+**الحالة الحالية:** الملفات التاريخية مستعادة، ومحتوى الترحيلات الـ13 التي لها اختلاف timestamps متحقق، لكن سجل الإنتاج لم يُصلح بعد. سبب التعطيل الوحيد لخطوة CLI هو عدم توفر `SUPABASE_ACCESS_TOKEN` و`SUPABASE_DB_PASSWORD` ضمن GitHub Actions. لم يُعدّل سجل الإنتاج مباشرة ولم تُنفّذ أي عملية reset أو db push.
