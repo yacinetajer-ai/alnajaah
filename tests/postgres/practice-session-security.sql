@@ -104,6 +104,18 @@ begin
   if v_a::text like '%correct_answer%' then raise exception 'FAIL_answer_key_leaked_in_session_payload'; end if;
   select array_agg((q->>'id')::uuid) into v_question_ids
   from jsonb_array_elements(v_a->'questions') q;
+  -- A first write with a fabricated non-zero version must fail and leave no row.
+  begin
+    perform public.save_practice_session_answer(v_session_a,v_question_ids[1],'"X"'::jsonb,99);
+    raise exception 'FAIL_nonzero_initial_answer_version_accepted';
+  exception when others then
+    if sqlerrm='FAIL_nonzero_initial_answer_version_accepted' then raise; end if;
+    if sqlerrm not like '%answer_version_conflict%' then raise; end if;
+  end;
+  if exists(select 1 from public.practice_session_answers
+      where session_id=v_session_a and question_id=v_question_ids[1]) then
+    raise exception 'FAIL_invalid_initial_version_created_answer';
+  end if;
   v_save:=public.save_practice_session_answer(v_session_a,v_question_ids[1],'"A"'::jsonb,0);
   if (v_save->>'answer_version')::integer<>1 then raise exception 'FAIL_session_answer_not_saved'; end if;
   begin
