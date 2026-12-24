@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const migration = await readFile(new URL('../supabase/migrations/20261220190000_secure_practice_sessions_inventory_families.sql', import.meta.url), 'utf8');
+const answerVersionFix = await readFile(new URL('../supabase/migrations/20261224082500_fix_practice_session_answer_initial_version.sql', import.meta.url), 'utf8');
 const basePracticeMigration = await readFile(new URL('../supabase/migrations/20261218084046_add_adaptive_practice_and_spaced_review.sql', import.meta.url), 'utf8');
 const practiceLab = await readFile(new URL('../src/practice-lab.js', import.meta.url), 'utf8');
 const learningPaths = await readFile(new URL('../src/learning-paths.js', import.meta.url), 'utf8');
@@ -85,4 +86,11 @@ test('PostgreSQL security test is wired into GitHub Actions with an isolated dat
   assert.match(workflow, /tests\/postgres\/practice-session-fixture\.sql/);
   assert.match(workflow, /20261220190000_secure_practice_sessions_inventory_families\.sql/);
   assert.match(workflow, /tests\/postgres\/practice-session-security\.sql/);
+});
+
+
+test('initial practice-session answer writes require expected version zero', () => {
+  assert.match(answerVersionFix, /coalesce\(p_expected_version,0\)<>0 and not exists/);
+  assert.match(answerVersionFix, /raise exception 'answer_version_conflict' using errcode='40001'/);
+  assert.match(answerVersionFix, /where public\.practice_session_answers\.answer_version=p_expected_version/);
 });
