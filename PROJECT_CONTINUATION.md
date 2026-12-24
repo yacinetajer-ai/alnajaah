@@ -569,3 +569,16 @@
 - Preview dpl_2q9F1z9zhEXq215mZUTX4jgdhBe8 READY ومطابق للرأس. تعذر فتح Preview عبر قارئ الويب، لذلك لا أدعي اختباراً تفاعلياً كاملاً على المتصفح.
 - Production alias لم يُرقَّ، وPR #6 ما زال Draft ومفتوحاً. لا دمج ولا ترقية Production في هذه الجولة.
 - لم يُنشأ dump أو restore مختبر؛ لم أوقف تنفيذ الترحيلات لهذا السبب بناءً على تفويض 7.1، لكن لم أدّع وجود نسخة احتياطية.
+
+## 2026-12-24 — تنفيذ الإصدار 7.2
+
+- الفرع: `feature/success-5-execution-baseline`؛ رأس المصدر قبل تحديث هذه الوثائق `bdf6926f6d1f0903800a0b3185d65e9ad3430d7e`.
+- استُعيدت 27 migration تاريخية من عمود `supabase_migrations.schema_migrations.statements`، وأصبح عدد ملفات migrations المحلية 60 مقابل 60 سجلاً بعيداً. رُدّ بريد seed شخصي واحد إلى إعداد اختياري `app.bootstrap_owner_email` بدلاً من تخزينه في Git.
+- ما زال هناك 13 اختلاف timestamp: 47 إصداراً متطابقاً، و13 محلياً/13 بعيداً غير متطابقين. تمت مقارنة SQL: 9 مطابقات حرفية، ومن الأربع الأقدم اثنتان حرفيتان واثنتان متكافئتان بعد تجاهل التعليقات والمسافات. لم يُعدّل سجل الإنتاج.
+- أُضيف workflow لمصالحة التاريخ فقط. التشغيل الأول فشل في تنزيل أحدث CLI بسبب GitHub API rate limit؛ التشغيل الثاني أثبت أن `SUPABASE_ACCESS_TOKEN` و`SUPABASE_DB_PASSWORD` غير موجودين في GitHub Actions. لا توجد عملية repair أو db push منفذة.
+- CI run #1122 (`51599306836`) على `bdf6926`: نجاح validate وPostgreSQL 16 و17، بما يشمل npm audit وDeno check وMock Provider وPlaywright وbuild واختبارات التزامن.
+- أُعيد نشر `practice-inventory-worker` إلى Supabase version 2 ACTIVE مع `provider-client.js` المحقون للاختبار. لم يُشغّل العامل؛ السر والجدولة غير متحققين، ولا توجد مهام أو سجلات تشغيل.
+- تحقق RLS الحي: لا توجد جداول عامة بلا RLS؛ الطالب يرى 0 سؤالاً مباشرة، والأستاذ والمسؤول الأعلى يريان الأسئلة المنشورة التسعة وفق النطاق، ولا يملك أي منهما SELECT على مفاتيح الإجابة. سياسات anon العامة لا تمنح قراءة بنك الأسئلة.
+- لقطة الإنتاج: 9 مواد نشطة من 13، 99 درساً/84 منشوراً، 0 درس موثق بمنهاج رسمي وترتيب، 9 أسئلة منشورة، 84 صف مخزون، 0 مزود مؤهل مجاناً، 0 مهام توليد، و0 امتحانات رسمية موثقة منشورة.
+- Preview `dpl_4jHC6jfciqggLPrapNkPA6ukiAY2` READY من commit `bdf6926`. مسارات `/`, `/assistant`, `/classroom`, `/exams`, `/learning`, `/practice` أعادت HTTP 200 وRTL. ملف PDF worker bundle/module أعاد 200؛ لا توجد ملفات PDF امتحان موثوقة لاختبار العارض بها.
+- Production ما زال على `dpl_ALtzSkKfPvME4Dk816L5jYiQVWPB` / commit `b3ae17d9...`. PR #6 يبقى Draft وغير مدمج.

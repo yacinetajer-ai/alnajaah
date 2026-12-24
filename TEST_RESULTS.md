@@ -41,3 +41,21 @@
 - امتيازات RPC تحققت: لا anon على وظائف الجلسات/العامل؛ جلسات الطالب authenticated؛ enqueue/claim/complete/quota لـservice_role.
 
 حدود الاختبار: لم يُختبر ضغط متزامن متعدد الاتصالات على الإنتاج، ولم تُجر اختبارات RLS لكل الأدوار في جلسة تفاعلية، ولم يُشغّل العامل أو أي مزود AI، ولم يُفتح Preview تفاعلياً عبر قارئ الويب. لم تُستهلك حصص مزودين.
+
+## 2026-12-24 — نتائج اختبارات الإصدار 7.2
+
+| الاختبار | النتيجة | الدليل |
+|---|---|---|
+| PostgreSQL 16 | ناجح | CI #1122 job `PostgreSQL 16 security` |
+| PostgreSQL 17 | ناجح | CI #1122 job `PostgreSQL 17 security` |
+| TypeScript/Deno worker | ناجح | CI #1122 `deno check` |
+| npm audit / build | ناجح | CI #1122 validate |
+| Mock Provider | ناجح | CI #1122 smoke tests؛ نجاح JSON المتداخل، malformed/empty، HTTP 429/500/503، transport failure، timeout، Gemini envelope |
+| حفظ أول إجابة بإصدار مزيف | ناجح | PostgreSQL security regression test |
+| تسليم جلسة متزامن | ناجح | PostgreSQL concurrency test؛ نتيجتان تعيدان attempt واحداً |
+| Idempotency وlease fencing | ناجح | PostgreSQL lifecycle test؛ stale token لا يكتب ولا يكمل المهمة |
+| RLS إنتاجي | ناجح للمسارات المفحوصة | الطالب 0 سؤال؛ الأستاذ/المسؤول 9؛ answer_keys غير قابل للقراءة |
+| Preview routes | ناجح لرد HTTP shell | ستة مسارات HTTP 200 وRTL |
+| PDF worker asset | ناجح كتحميل asset | worker chunk و`.mjs` HTTP 200 |
+
+لم يُختبر تسجيل دخول حقيقي على Preview لعدم وجود حساب اختبار مصرح به، ولم يُختبر عرض PDF فعلي لعدم وجود ملف امتحان موثوق، ولم يُشغّل العامل أو أي مزود AI خارجي. اختبارات التزامن لا تغطي بعد اختبار ضغط شامل لجميع عمليات المخزون.
