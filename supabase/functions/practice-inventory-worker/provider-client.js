@@ -16,7 +16,7 @@ export async function callProvider(provider, key, messages, options = {}) {
     google_gemini: "https://generativelanguage.googleapis.com",
     anthropic: "https://api.anthropic.com",
     cloudflare_workers_ai: "https://api.cloudflare.com/client/v4"
-  } as Record<string,string>)[type] || "").replace(/\/+$/, "");
+  })[type] || "").replace(/\/+$/, "");
   let url = "", headers: Record<string,string> = { "content-type": "application/json" }, body: any;
   if (type === "openai_compatible" || type === "nvidia") {
     url = base + "/chat/completions";
