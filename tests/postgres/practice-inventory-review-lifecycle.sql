@@ -52,7 +52,7 @@ select public.record_practice_inventory_job_question(
 -- Duplicate persistence with the same idempotency key returns the original
 -- question. Once the lease token changes, the stale worker cannot write or
 -- complete the job even if it still holds the old token.
-do $
+do $fence$
 declare v_question uuid; v_repeat jsonb;
 begin
   select question_id into v_question from public.practice_inventory_job_questions
@@ -87,9 +87,9 @@ begin
     raise exception 'FAIL_stale_worker_completed_after_lease_rotation';
   exception when sqlstate '40001' then null;
   end;
-end $;
+end $fence$;
 
-do $
+do $review$
 declare v_status text;
 begin
   v_status:=public.complete_practice_inventory_job(
@@ -100,7 +100,7 @@ begin
   if (select accepted_count from public.practice_inventory_jobs where id='60000000-0000-4000-8000-000000000001')<>0 then
     raise exception 'drafts_must_not_count_as_approved_stock';
   end if;
-end $$;
+end $review$;
 
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
