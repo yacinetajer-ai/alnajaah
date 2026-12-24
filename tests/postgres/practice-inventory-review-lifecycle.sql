@@ -49,12 +49,52 @@ select public.record_practice_inventory_job_question(
  'mock-provider','mock-model'
 );
 
-do $$
+-- Duplicate persistence with the same idempotency key returns the original
+-- question. Once the lease token changes, the stale worker cannot write or
+-- complete the job even if it still holds the old token.
+do $
+declare v_question uuid; v_repeat jsonb;
+begin
+  select question_id into v_question from public.practice_inventory_job_questions
+  where job_id='60000000-0000-4000-8000-000000000001';
+  v_repeat:=public.record_practice_inventory_job_question(
+    '60000000-0000-4000-8000-000000000001',
+    '70000000-0000-4000-8000-000000000001',
+    'job-6-5-question-0001',
+    '{}'::jsonb,'{}'::jsonb,'mock-provider','mock-model'
+  );
+  if coalesce((v_repeat->>'inserted')::boolean,true) or v_repeat->>'question_id'<>v_question::text then
+    raise exception 'FAIL_inventory_idempotency_did_not_return_original_question';
+  end if;
+  update public.practice_inventory_jobs
+  set lease_token='70000000-0000-4000-8000-000000000099',
+      lease_expires_at=clock_timestamp()+interval '10 minutes'
+  where id='60000000-0000-4000-8000-000000000001';
+  begin
+    perform public.record_practice_inventory_job_question(
+      '60000000-0000-4000-8000-000000000001',
+      '70000000-0000-4000-8000-000000000001',
+      'job-6-5-stale-worker-0001','{}'::jsonb,'{}'::jsonb,'mock-provider','mock-model'
+    );
+    raise exception 'FAIL_stale_worker_wrote_after_lease_rotation';
+  exception when sqlstate '40001' then null;
+  end;
+  begin
+    perform public.complete_practice_inventory_job(
+      '60000000-0000-4000-8000-000000000001',
+      '70000000-0000-4000-8000-000000000001',0,null
+    );
+    raise exception 'FAIL_stale_worker_completed_after_lease_rotation';
+  exception when sqlstate '40001' then null;
+  end;
+end $;
+
+do $
 declare v_status text;
 begin
   v_status:=public.complete_practice_inventory_job(
     '60000000-0000-4000-8000-000000000001',
-    '70000000-0000-4000-8000-000000000001',0,null
+    '70000000-0000-4000-8000-000000000099',0,null
   );
   if v_status<>'awaiting_review' then raise exception 'drafts_must_wait_for_review_not_requeue: %',v_status; end if;
   if (select accepted_count from public.practice_inventory_jobs where id='60000000-0000-4000-8000-000000000001')<>0 then
