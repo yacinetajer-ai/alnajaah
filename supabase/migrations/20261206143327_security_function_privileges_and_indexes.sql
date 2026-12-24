@@ -1,0 +1,22 @@
+revoke all on function public.bootstrap_profile() from public, anon, authenticated;
+revoke all on function public.can_manage_institution(uuid) from public, anon, authenticated;
+revoke all on function public.current_profile_role() from public, anon, authenticated;
+revoke all on function public.current_institution_id() from public, anon, authenticated;
+revoke all on function public.is_super_admin() from public, anon, authenticated;
+grant execute on function public.current_profile_role() to anon, authenticated;
+grant execute on function public.current_institution_id() to anon, authenticated;
+grant execute on function public.is_super_admin() to anon, authenticated;
+
+create index if not exists idx_profiles_institution_id on public.profiles(institution_id);
+create index if not exists idx_lessons_subject_id on public.lessons(subject_id);
+create index if not exists idx_lessons_institution_id on public.lessons(institution_id);
+create index if not exists idx_lessons_created_by on public.lessons(created_by);
+create index if not exists idx_exam_papers_subject_id on public.exam_papers(subject_id);
+create index if not exists idx_exam_papers_institution_id on public.exam_papers(institution_id);
+create index if not exists idx_announcements_institution_id on public.announcements(institution_id);
+create index if not exists idx_audit_logs_actor_id on public.audit_logs(actor_id);
+create index if not exists idx_enrollments_institution_id on public.enrollments(institution_id);
+create index if not exists idx_favorites_student_id on public.favorites(student_id);
+create index if not exists idx_favorites_lesson_id on public.favorites(lesson_id);
+create index if not exists idx_favorites_exam_paper_id on public.favorites(exam_paper_id);
+create index if not exists idx_lesson_progress_lesson_id on public.lesson_progress(lesson_id);

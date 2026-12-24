@@ -1,0 +1,9 @@
+revoke execute on function public.can_manage_class_group(uuid) from anon,public;
+revoke execute on function public.current_institution_id() from anon,public;
+revoke execute on function public.current_profile_role() from anon,public;
+revoke execute on function public.is_class_group_member(uuid) from anon,public;
+revoke execute on function public.is_super_admin() from anon,public;
+revoke execute on function public.notify_class_group_message() from anon,authenticated,public;
+revoke execute on function public.institution_admin_assign_profile(uuid,text,boolean) from anon,public;
+revoke execute on function public.admin_set_profile(uuid,text,uuid,boolean) from anon,public;
+revoke execute on function public.join_class_group(text) from anon,public;
