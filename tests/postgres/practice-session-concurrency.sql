@@ -57,6 +57,15 @@ insert into public.practice_answer_keys(question_id,correct_answer,explanation) 
 ('30000000-0000-0000-0000-000000000011','"A"'::jsonb,'إجابة اختبار التسليم الثاني')
 on conflict(question_id) do nothing;
 
+-- Commit the normal-practice session before the dblink connections try to
+-- submit it; dblink connections cannot see an uncommitted outer transaction.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000009',false);
+create temporary table concurrent_submit_fixture(payload jsonb) on commit preserve rows;
+insert into concurrent_submit_fixture(payload) values (public.start_practice_session(
+  '10000000-0000-0000-0000-000000000001',
+  '20000000-0000-0000-0000-000000000004','practice',null,2
+));
+
 create or replace function public.test_concurrent_start(p_uid uuid,p_lesson_id uuid,p_count integer)
 returns jsonb
 language plpgsql
@@ -138,11 +147,7 @@ begin
 
   -- Two simultaneous submits for one normal-practice session must resolve to
   -- the same completed attempt, never create duplicate attempts or answers.
-  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000009',false);
-  v_submit_payload:=public.start_practice_session(
-    '10000000-0000-0000-0000-000000000001',
-    '20000000-0000-0000-0000-000000000004','practice',null,2
-  );
+  select payload into v_submit_payload from concurrent_submit_fixture;
   v_submit_session:=(v_submit_payload->>'session_id')::uuid;
   select jsonb_agg(jsonb_build_object('question_id',q->>'id','response','"A"'::jsonb) order by ord)
   into v_submit_answers
