@@ -22,3 +22,9 @@
 - Repository secrets: SUPABASE_TEST_URL وSUPABASE_TEST_SERVICE_ROLE_KEY لقاعدة اختبار معزولة فقط. لا تستخدم بيانات اعتماد الإنتاج.
 
 وجود workflows أو نشر Edge Function لا يثبت ضبط المتغيرات أو الأسرار؛ حالتها غير متحققة في هذه الجولة.
+
+## تحديث 7.1 — 2026-12-24
+- تم التحقق مجدداً من أن قائمة Vercel envs فارغة (envs=[] وhiddenProductionEnvCount=0).
+- Edge Function practice-inventory-worker موجودة ACTIVE version 1، لكن وجودها لا يعني تشغيلها.
+- لا توجد أدلة من الأدوات على ضبط PRACTICE_WORKER_SECRET أو SUPABASE_SERVICE_ROLE_KEY أو GitHub worker secrets/variables. لا تشغّل العامل قبل ضبطها محلياً في لوحات الإدارة، دون كشف القيم.
+- 0 مزودين مؤهلين حالياً للاستخدام المجاني، لذلك يجب أن يبقى التوليد متوقفاً fail-closed.
