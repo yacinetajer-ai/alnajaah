@@ -45,7 +45,7 @@ const mismatchedLocalVersions = [
 test('migration source contains all 60 unique timestamped files', () => {
   assert.equal(files.length, 60, 'expected 60 migration files recovered from the live migration registry');
   const versions = files.map((name) => name.slice(0, 14));
-  assert.ok(files.every((name) => /^\\d{14}_[a-z0-9_]+\\.sql$/.test(name)), 'all migration files use timestamp_name.sql');
+  assert.ok(files.every((name) => /^[0-9]{14}_[a-z0-9_]+[.]sql$/.test(name)), 'all migration files use timestamp_name.sql');
   assert.equal(new Set(versions).size, 60, 'migration timestamps must be unique');
   assert.deepEqual(files, [...files].sort(), 'migration files must be deterministically ordered');
   for (const name of files) assert.ok(statSync(join(migrationDir, name)).size > 0, `${name} must not be empty`);
@@ -62,6 +62,6 @@ test('all 13 verified local timestamp-mismatch files remain present', () => {
 
 test('owner bootstrap migration does not hard-code a personal email', () => {
   const owner = readFileSync(join(migrationDir, '20261206142944_owner_bootstrap_and_tenant_boundaries.sql'), 'utf8');
-  assert.match(owner, /current_setting\\('app\\.bootstrap_owner_email', true\\)/);
-  assert.doesNotMatch(owner, /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i);
+  assert.match(owner, /current_setting[(]'app[.]bootstrap_owner_email', true[)]/);
+  assert.doesNotMatch(owner, /[A-Z0-9._%+-]+@[A-Z0-9.-]+[.][A-Z]{2,}/i);
 });
