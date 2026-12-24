@@ -16,10 +16,16 @@ jobs:
       SUPABASE_PROJECT_REF: znmlvcgtjnafnzditbhn
     steps:
       - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
+      - name: Require existing credentials before installing the CLI
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
+            echo 'Required existing GitHub secrets SUPABASE_ACCESS_TOKEN / SUPABASE_DB_PASSWORD are not configured.' >&2
+            exit 2
+          fi
+      - uses: supabase/setup-cli@v3
         with:
-          version: latest
-      - name: Require existing credentials and link the existing project
+          version: 3.0.0
+      - name: Link the existing project
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
             echo 'Required existing GitHub secrets SUPABASE_ACCESS_TOKEN / SUPABASE_DB_PASSWORD are not configured.' >&2
