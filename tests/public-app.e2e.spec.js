@@ -23,13 +23,14 @@ const lessons = Array.from({ length: 79 }, (_, index) => ({
   created_at: new Date(2026, 0, index + 1).toISOString()
 }));
 
-async function mockPublicSupabase(page) {
+async function mockPublicSupabase(page, overrides = {}) {
   await page.route('**/rest/v1/**', async route => {
     const path = new URL(route.request().url()).pathname;
     let body = [];
-    if (path.endsWith('/subjects')) body = subjects;
-    else if (path.endsWith('/lessons')) body = lessons;
-    else if (path.endsWith('/exam_papers') || path.endsWith('/announcements')) body = [];
+    if (path.endsWith('/subjects')) body = overrides.subjects || subjects;
+    else if (path.endsWith('/lessons')) body = overrides.lessons || lessons;
+    else if (path.endsWith('/exam_papers')) body = overrides.exam_papers || [];
+    else if (path.endsWith('/announcements')) body = overrides.announcements || [];
     else body = [];
     await route.fulfill({
       status: 200,
@@ -40,8 +41,8 @@ async function mockPublicSupabase(page) {
   });
 }
 
-async function loginAiTestStudent(page, userId, role = 'student') {
-  await mockPublicSupabase(page);
+async function loginAiTestStudent(page, userId, role = 'student', mockOverrides = {}) {
+  await mockPublicSupabase(page, mockOverrides);
   const user = { id: userId, aud: 'authenticated', role: 'authenticated', email: 'student@example.test', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: { username: 'student-test' }, created_at: new Date().toISOString() };
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -105,6 +106,155 @@ async function loginAiTestStudent(page, userId, role = 'student') {
   await page.goto('/assistant');
 }
 
+
+async function installStudentGroupMocks(page, userId, state) {
+  const institutionId = 'institution-4am-test';
+  await page.route('**/rest/v1/profiles**', async route => {
+    const accept = route.request().headers()['accept'] || '';
+    const row = {
+      id: userId, username: 'student-' + userId.slice(0, 4),
+      full_name: 'تلميذ اختبار', role: 'student', is_active: true,
+      institution_id: institutionId, can_use_personal_ai_key: false
+    };
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify(accept.includes('application/vnd.pgrst.object+json') ? row : [row])
+    });
+  });
+  await page.route('**/rest/v1/class_group_members**', async route => {
+    const url = new URL(route.request().url());
+    const filter = url.searchParams.get('user_id')?.replace('eq.', '');
+    const rows = state.members.filter(member => !filter || member.user_id === filter);
+    const accept = route.request().headers()['accept'] || '';
+    const row = rows[0] || null;
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify(accept.includes('application/vnd.pgrst.object+json') ? (row || {}) : rows)
+    });
+  });
+  await page.route('**/rest/v1/class_groups**', async route => {
+    const accept = route.request().headers()['accept'] || '';
+    const rows = state.group && state.group.is_active ? [state.group] : [];
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify(accept.includes('application/vnd.pgrst.object+json') ? (rows[0] || {}) : rows)
+    });
+  });
+  await page.route('**/rest/v1/class_messages**', async route => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      const body = request.postDataJSON();
+      const row = { ...body, id: 'message-' + (state.messages.length + 1), created_at: new Date().toISOString(), edited_at: null, deleted_at: null };
+      state.messages.push(row);
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(row) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state.messages) });
+  });
+  await page.route('**/rest/v1/rpc/**', async route => {
+    const url = new URL(route.request().url());
+    const fn = url.pathname.split('/').pop();
+    const payload = route.request().postDataJSON() || {};
+    const groupId = state.group?.id || 'group-test-1';
+    if (fn === 'list_public_class_groups') return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    if (fn === 'create_student_class_group') {
+      state.createPayload = payload;
+      state.group = {
+        id: groupId, name: payload.p_name, description: payload.p_description,
+        group_type: payload.p_group_type, visibility: payload.p_visibility,
+        join_policy: payload.p_join_policy, subject_id: payload.p_subject_id,
+        academic_year: payload.p_academic_year, grade: '4 متوسط',
+        institution_id: 'institution-4am-test', owner_id: userId, teacher_id: null,
+        is_active: true, created_at: new Date().toISOString()
+      };
+      state.members = [{ group_id: groupId, user_id: userId, member_role: 'student', group_role: 'owner', joined_at: new Date().toISOString() }];
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(groupId) });
+    }
+    if (fn === 'create_class_group_invite') {
+      state.inviteCode = 'BEM61-INVITE';
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state.inviteCode) });
+    }
+    if (fn === 'list_class_group_members') {
+      const rows = state.members.map(member => ({
+        user_id: member.user_id,
+        full_name: member.user_id === state.ownerId ? 'منشئ القسم' : 'تلميذ منضم',
+        username: 'student-test',
+        profile_role: 'student',
+        group_role: member.group_role,
+        joined_at: member.joined_at
+      }));
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) });
+    }
+    if (fn === 'list_class_group_join_requests' || fn === 'list_class_group_invites') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    }
+    if (fn === 'join_class_group') {
+      if (!state.inviteCode || payload.p_invite_code !== state.inviteCode) {
+        return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'invalid_or_expired_invitation' }) });
+      }
+      if (!state.members.some(member => member.user_id === userId)) {
+        state.members.push({ group_id: groupId, user_id: userId, member_role: 'student', group_role: 'member', joined_at: new Date().toISOString() });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(groupId) });
+    }
+    if (fn === 'leave_class_group' || fn === 'deactivate_class_group' || fn === 'revoke_class_group_invite') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: 'true' });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
+}
+
+
+test('a student can create a private BEM group and a second student can join by invite code', async ({ browser }) => {
+  const state = { group: null, members: [], messages: [], inviteCode: null, createPayload: null, ownerId: '51000000-0000-4000-8000-000000000001' };
+  const firstContext = await browser.newContext();
+  await firstContext.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { window.__copiedInvite = text; } } });
+  });
+  const firstPage = await firstContext.newPage();
+  await loginAiTestStudent(firstPage, state.ownerId);
+  await installStudentGroupMocks(firstPage, state.ownerId, state);
+  await firstPage.reload();
+  await firstPage.goto('/classroom');
+  await expect(firstPage.locator('#chatApp')).toBeVisible();
+  await expect(firstPage.locator('#teacherTools')).toBeVisible();
+  await firstPage.locator('#groupName').fill('رفقاء البيام 2027');
+  await firstPage.locator('#groupDescription').fill('مجموعة مراجعة وتعاون بين تلاميذ الرابعة متوسط.');
+  await firstPage.locator('#groupType').selectOption('bem_prep');
+  await firstPage.locator('#groupVisibility').selectOption('private');
+  await firstPage.locator('#groupJoinPolicy').selectOption('invite_only');
+  await firstPage.locator('#groupAcademicYear').fill('2026-2027');
+  await firstPage.locator('#createGroup button[type="submit"]').click();
+  await expect(firstPage.locator('#activeGroupName')).toHaveText('رفقاء البيام 2027');
+  expect(state.createPayload).toMatchObject({
+    p_name: 'رفقاء البيام 2027',
+    p_group_type: 'bem_prep',
+    p_visibility: 'private',
+    p_join_policy: 'invite_only'
+  });
+  await expect(firstPage.locator('#deleteGroup')).toBeVisible();
+  await expect(firstPage.locator('#copyInvite')).toBeVisible();
+  await firstPage.locator('#copyInvite').click();
+  await expect.poll(() => state.inviteCode).toBe('BEM61-INVITE');
+
+  const secondContext = await browser.newContext();
+  const secondId = '51000000-0000-4000-8000-000000000002';
+  const secondPage = await secondContext.newPage();
+  await loginAiTestStudent(secondPage, secondId);
+  await installStudentGroupMocks(secondPage, secondId, state);
+  await secondPage.reload();
+  await secondPage.goto('/classroom');
+  await expect(secondPage.locator('#chatApp')).toBeVisible();
+  await expect(secondPage.locator('#teacherTools')).toBeVisible();
+  await secondPage.locator('#joinGroup input[name="code"]').fill('BEM61-INVITE');
+  await secondPage.locator('#joinGroup button[type="submit"]').click();
+  await expect(secondPage.locator('#activeGroupName')).toHaveText('رفقاء البيام 2027');
+  await expect(secondPage.locator('#groupMemberCount')).toContainText('2');
+  await expect(secondPage.locator('#deleteGroup')).toBeHidden();
+  await expect(secondPage.locator('#copyInvite')).toBeHidden();
+  expect(state.members.map(member => member.user_id)).toContain(secondId);
+  await firstContext.close();
+  await secondContext.close();
+});
 test('homepage exposes unified navigation and destination pages load on demand', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
@@ -130,10 +280,71 @@ test('homepage exposes unified navigation and destination pages load on demand',
 });
 
 
-test('learning path opens the selected subject and renders the published lesson as a guided stage', async ({ page }) => {
+test('learning path assessment saves a submitted answer and unlocks stage completion only after passing', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
-  await mockPublicSupabase(page);
+  await loginAiTestStudent(page, '77777777-7777-4777-8777-777777777777');
+  const question = {
+    id: 'question-1', subject_id: 'subject-1', lesson_id: 'lesson-1',
+    skill_code: 'AR_TEST_SKILL', skill_label: 'تمييز المؤشرات',
+    difficulty: 1, question_type: 'multiple_choice',
+    prompt: 'أي خيار يمثل إجابة صحيحة للاختبار التجريبي؟',
+    options: [{ label: 'الإجابة الصحيحة', value: 'B' }, { label: 'إجابة أخرى', value: 'A' }],
+    max_points: 1
+  };
+  let savedAttempts = [];
+  let savedAnswers = [];
+  let draftAnswers = [];
+  let saveCalls = 0;
+  await page.route('**/rest/v1/practice_questions**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([question]) }));
+  await page.route('**/rest/v1/practice_attempts**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(savedAttempts) }));
+  await page.route('**/rest/v1/practice_attempt_answers**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draftAnswers.length ? draftAnswers : savedAnswers) }));
+  const sessionQuestions = () => [{
+    ...question,
+    response: draftAnswers[0]?.response ?? null,
+    answer_version: draftAnswers[0]?.answer_version ?? 0,
+    saved_at: draftAnswers[0]?.saved_at ?? null
+  }];
+  await page.route('**/rest/v1/rpc/start_learning_stage_session', async route => {
+    if (!savedAttempts.some(item => item.status === 'in_progress')) {
+      savedAttempts = [{ id: 'attempt-draft-1', student_id: '77777777-7777-4777-8777-777777777777', status: 'in_progress', score: null, correct_count: 0, objective_questions: 0, pending_review_count: 0, context: { kind: 'learning_stage', lesson_id: 'lesson-1' }, started_at: new Date().toISOString() }];
+      draftAnswers = [{ attempt_id: 'attempt-draft-1', question_id: 'question-1', response: null, answer_version: 0, saved_at: null }];
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      session_id: 'session-1', attempt_id: 'attempt-draft-1', mode: 'practice',
+      lesson_id: 'lesson-1', question_count: 1, expires_at: new Date(Date.now()+3600000).toISOString(),
+      questions: sessionQuestions()
+    }) });
+  });
+  await page.route('**/rest/v1/rpc/get_learning_stage_session', async route => {
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      session_id: 'session-1', attempt_id: 'attempt-draft-1', status: 'in_progress',
+      questions: sessionQuestions()
+    }) });
+  });
+  await page.route('**/rest/v1/rpc/save_learning_stage_answer', async route => {
+    const payload = route.request().postDataJSON();
+    const answer = draftAnswers.find(item => item.question_id === payload.p_question_id && item.attempt_id === payload.p_attempt_id);
+    if (!answer || answer.answer_version !== payload.p_expected_version) return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: '40001', message: 'answer_version_conflict' }) });
+    answer.response = payload.p_response;
+    answer.answer_version += 1;
+    answer.saved_at = new Date().toISOString();
+    saveCalls += 1;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ attempt_id: payload.p_attempt_id, question_id: payload.p_question_id, answer_version: answer.answer_version, saved_at: answer.saved_at }) });
+  });
+  await page.route('**/rest/v1/rpc/finalize_learning_stage_attempt', async route => {
+    savedAttempts = [{ ...savedAttempts[0], status: 'submitted', score: 100, correct_count: 1, objective_questions: 1, pending_review_count: 0, submitted_at: new Date().toISOString() }];
+    savedAnswers = [{ attempt_id: 'attempt-draft-1', question_id: 'question-1', response: 'B', is_correct: true, feedback: 'إجابة صحيحة.', points: 1 }];
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ attempt_id: 'attempt-draft-1', total_questions: 1, objective_questions: 1, score: 100, status: 'submitted', correct_count: 1, pending_review_count: 0, answers: [{ question_id: 'question-1', response: 'B', is_correct: true, feedback: 'إجابة صحيحة.', points: 1, correct_answer: 'B', explanation: 'تفسير الاختيار.' }] }) });
+  });
+  await page.route('**/rest/v1/rpc/complete_learning_stage_lesson', async route => {
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ lesson_id: 'lesson-1', completed: true })
+    });
+  });
+
   await page.goto('/');
   await expect(page.locator('#mainNav a[href="/learn"]')).toBeVisible();
   await page.locator('.home-subject-card [data-learning-open-subject]').first().click();
@@ -144,7 +355,19 @@ test('learning path opens the selected subject and renders the published lesson 
   await page.locator('[data-learning-open-stage="lesson-1"]').click();
   await expect(page.locator('.learning-stage-view h2')).toContainText('التوكيد');
   await expect(page.locator('.learning-rich-text')).toContainText('التوكيد اللفظي');
+  await expect(page.locator('[data-learning-submit-assessment="lesson-1"]')).toBeVisible();
+  await expect(page.locator('[data-learning-complete="lesson-1"]')).toHaveCount(0);
+  await page.locator('[data-learning-answer="question-1"]').first().check();
+  await expect.poll(() => saveCalls).toBeGreaterThan(0);
+  await expect(page.locator('#learningAutosaveStatus')).toContainText('حُفظت إجاباتك تلقائياً');
+  await page.reload();
+  await expect(page.locator('[data-learning-answer="question-1"]').first()).toBeChecked();
+  await expect(page.locator('#learningAutosaveStatus')).toContainText('تُستعاد الأسئلة وإجاباتك المحفوظة');
+  await page.locator('[data-learning-submit-assessment="lesson-1"]').click();
+  await expect(page.locator('.learning-stage-assessment')).toContainText('100.0%');
   await expect(page.locator('[data-learning-complete="lesson-1"]')).toBeVisible();
+  await page.locator('[data-learning-complete="lesson-1"]').click();
+  await expect(page.locator('.learning-stage-view')).toContainText('أنجزت هذه المرحلة');
   await expect(page.locator('.learning-stage-view')).toContainText('أمثلة توضيحية');
   await page.locator('[data-learning-back="subject"]').click();
   await expect(page.locator('.learning-path-header h2')).toHaveText('اللغة العربية');
@@ -233,21 +456,19 @@ test('BEM archive exposes only platform-hosted PDF files, never external platfor
 });
 
 test('BEM PDF cards open the embedded viewer and offer optional downloads only for platform files', async ({ page }) => {
-  await mockPublicSupabase(page);
-  await page.route('**/rest/v1/exam_papers**', route => route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify([{
-      id: 'bem-2025-math',
-      title: 'امتحان الرياضيات 2025',
-      subject_id: subjects[1].id,
-      year: 2025,
-      exam_type: 'BEM',
-      image_paths: ['papers/bem/2025/math.pdf', 'https://external.example/paper.pdf'],
-      solution_paths: ['solutions/bem/2025/math.pdf'],
-      is_published: true
-    }])
-  }));
+  await mockPublicSupabase(page, { exam_papers: [{
+    id: 'bem-2025-math',
+    title: 'امتحان الرياضيات 2025',
+    subject_id: subjects[1].id,
+    year: 2025,
+    exam_type: 'BEM',
+    image_paths: ['papers/bem/2025/math.pdf', 'https://external.example/paper.pdf'],
+    solution_paths: ['solutions/bem/2025/math.pdf'],
+    is_published: true,
+    is_official: true,
+    verification_status: 'verified',
+    duration_minutes: 120
+  }] });
   await page.route('**/files/exams/**', route => route.fulfill({status:404,contentType:'text/plain',body:'PDF unavailable'}));
   await page.goto('/exams');
   await expect(page.locator('#examList')).toContainText('امتحان الرياضيات 2025');
@@ -261,6 +482,84 @@ test('BEM PDF cards open the embedded viewer and offer optional downloads only f
   await expect(page).toHaveURL(/\/exams$/);
 });
 
+test('verified BEM exam session saves, resumes and submits a digital answer sheet', async ({ page }) => {
+  const exam = {
+    id: 'bem-verified-2025-math',
+    title: 'امتحان الرياضيات 2025',
+    subject_id: subjects[1].id,
+    year: 2025,
+    exam_type: 'BEM',
+    image_paths: ['papers/bem/2025/math.pdf'],
+    solution_paths: [],
+    is_published: true,
+    is_official: true,
+    verification_status: 'verified',
+    duration_minutes: null,
+    institution_id: null
+  };
+  await loginAiTestStudent(page, '51000000-0000-4000-8000-000000000901', 'student', { exam_papers: [exam] });
+  const saved = [];
+  let starts = 0;
+  let submitted = false;
+  await page.route('**/rest/v1/rpc/start_bem_exam_session', route => {
+    starts += 1;
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({
+        session_id: 'bem-session-test-1', status: 'in_progress',
+        duration_seconds: null, started_at: new Date().toISOString(),
+        due_at: null, last_saved_at: new Date().toISOString(), resumed: starts > 1
+      })
+    });
+  });
+  await page.route('**/rest/v1/bem_exam_session_answers**', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify(saved)
+  }));
+  await page.route('**/rest/v1/rpc/save_bem_exam_session_answer', async route => {
+    const payload = route.request().postDataJSON();
+    let item = saved.find(x => x.question_ref === payload.p_question_ref);
+    if (!item) {
+      item = { question_ref: payload.p_question_ref, response: payload.p_response, answer_version: 0, saved_at: new Date().toISOString() };
+      saved.push(item);
+    } else if (item.answer_version !== payload.p_expected_version) {
+      return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'answer_version_conflict' }) });
+    } else {
+      item.response = payload.p_response;
+      item.answer_version += 1;
+      item.saved_at = new Date().toISOString();
+    }
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ session_id: payload.p_session_id, question_ref: item.question_ref, answer_version: item.answer_version, saved_at: item.saved_at })
+    });
+  });
+  await page.route('**/rest/v1/rpc/submit_bem_exam_session', async route => {
+    submitted = true;
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ session_id: 'bem-session-test-1', status: 'submitted', submitted_at: new Date().toISOString(), answers: saved.map(x => ({ question_ref: x.question_ref, response: x.response })), idempotent: false })
+    });
+  });
+  await page.goto('/exams');
+  await expect(page.locator('#examList')).toContainText('امتحان الرياضيات 2025');
+  await expect(page.locator('#examList [data-start-bem-session="bem-verified-2025-math"]')).toHaveCount(1);
+  await page.locator('#examList [data-start-bem-session="bem-verified-2025-math"]').click();
+  await expect(page.locator('#bemSimulatorModal')).toBeVisible();
+  await expect(page.locator('#bemSimulatorTimer')).toContainText('المدة غير محددة');
+  await page.locator('#bemSimulatorAnswers input[data-bem-question-ref]').first().fill('التمرين 1 - السؤال 1');
+  await page.locator('#bemSimulatorAnswers textarea[data-bem-response]').first().fill('الإجابة التجريبية للحفظ والاستعادة');
+  await expect.poll(() => saved.length).toBe(1);
+  await expect(page.locator('#bemSimulatorSaveStatus')).toContainText('تم حفظ الإجابة تلقائياً');
+  await page.locator('#bemSimulatorClose').click();
+  await page.locator('#examList [data-start-bem-session="bem-verified-2025-math"]').click();
+  await expect(page.locator('#bemSimulatorModal')).toBeVisible();
+  await expect(page.locator('#bemSimulatorAnswers textarea[data-bem-response]').first()).toHaveValue('الإجابة التجريبية للحفظ والاستعادة');
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#bemSimulatorSubmit').click();
+  await expect.poll(() => submitted).toBe(true);
+  await expect(page.locator('#bemSimulatorSessionState')).toContainText('تم تسليم المحاولة');
+  await expect(page.locator('#bemSimulatorAnswers textarea[data-bem-response]').first()).toBeDisabled();
+});
 test('assistant plus menu opens searchable lesson picker and keeps attachment inputs hidden by default', async ({ page }) => {
   await mockPublicSupabase(page);
   await page.goto('/assistant');

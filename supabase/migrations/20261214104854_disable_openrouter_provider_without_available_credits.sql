@@ -1,0 +1,1 @@
+update public.ai_provider_configs set is_enabled=false,last_status='failed',last_error='موقوف مؤقتًا: رصيد OpenRouter الحالي لا يكفي لهذا النموذج. أعد تفعيله بعد شحن الرصيد واختبار الاتصال.',last_tested_at=now(),updated_at=now() where id='d54b62e6-f351-4ad0-9417-ee94ebc1d5fe';

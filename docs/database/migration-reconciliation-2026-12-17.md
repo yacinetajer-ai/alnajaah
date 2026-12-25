@@ -134,3 +134,54 @@
 - فُحص تاريخ GitHub للمسار `supabase/migrations` عبر سجل commits؛ لم تُستعد منه ملفات SQL تطابق الإصدارات الـ27 المفقودة. بقيت 4 ملفات محلية بأسماء موجودة في Supabase لكن بإصدارات مختلفة.
 - لم تُنشأ قاعدة فرعية للاختبار؛ عرض Supabase تكلفة فرع قدرها **0.01344 دولار لكل ساعة**. يلزم أخذ موافقة صريحة على هذه التكلفة قبل إنشاء الفرع. لم تُفرض أي تكلفة ولم يتغير المشروع.
 - إلى حين استعادة ملفات SQL أو إعداد baseline موثوق واختباره على بيئة منفصلة، يظل `db push` وreset وتعديل تاريخ الترحيلات محظوراً.
+
+
+## استعادة الترحيلات التاريخية ومصالحة timestamps — 2026-12-24
+
+### استعادة 27 ملفاً تاريخياً
+
+كان الفرع يحتوي على 33 ملف migration مقابل 60 سجلاً في قاعدة الإنتاج. تبين أن `supabase_migrations.schema_migrations` يحتفظ بنصوص SQL في عمود `statements`. استُعيدت منه نصوص الترحيلات الـ27 التي لم تكن في Git، وأُضيفت كملفات حقيقية إلى الفرع في commit `02e232bb8f8ffbbfb5a771d3bcc7ed4ecc8dc39c`.
+
+- أصبح عدد ملفات migrations المحلية 60، مقابل 60 سجلاً بعيداً.
+- استُعيدت 26 migration كما هي من `statements`.
+- migration `20261206142944_owner_bootstrap_and_tenant_boundaries.sql` احتوى بريداً شخصياً ضمن seed لقائمة مالك المنصة. حُذف العنوان من الملف وأصبح الإدخال اختيارياً عبر `current_setting('app.bootstrap_owner_email', true)`. لم تُغيّر بيانات الإنتاج أو صف القائمة الموجود.
+- لم تُنشأ ملفات فارغة أو SQL تخميني، ولم تُنفّذ أي DDL أثناء الاستعادة.
+
+### اختلافات timestamps المتبقية
+
+بعد استعادة الملفات، المقارنة الفعلية بين 60 ملفاً محلياً و60 سجلاً بعيداً أظهرت 47 إصداراً متطابقاً و13 إصداراً محلياً لا يقابلها timestamp بعيد، و13 إصداراً بعيداً لا يقابلها timestamp محلياً:
+
+| الإصدار المحلي في Git | اسم الملف | الإصدار المسجل في Supabase |
+|---|---|---|
+| 20261207171000 | fix_public_read_helpers_and_limit_curriculum_to_nine_subjects | 20261207170848 |
+| 20261207174200 | add_structured_lesson_details_and_video_links | 20261207174407 |
+| 20261210204000 | ai_personal_provider_account_id | 20261210203820 |
+| 20261211161000 | add_nvidia_nim_provider | 20261211160246 |
+| 20261219153000 | add_resumable_learning_assessments | 20261224072652 |
+| 20261219202000 | student_owned_class_groups | 20261224072654 |
+| 20261219215000 | practice_question_generation_governance | 20261224072656 |
+| 20261219221000 | practice_question_review_editor | 20261224072659 |
+| 20261219223000 | resumable_bem_exam_sessions | 20261224072701 |
+| 20261220190000 | secure_practice_sessions_inventory_families | 20261224072703 |
+| 20261220230000 | ai_provider_free_qualification | 20261224072705 |
+| 20261221090000 | practice_inventory_review_lifecycle | 20261224072707 |
+| 20261224082500 | fix_practice_session_answer_initial_version | 20261224072848 |
+
+تمت مقارنة نصوص SQL المخزنة في قاعدة الإنتاج مع الملفات المحلية لكل الحالات الـ13: 9 migrations الأخيرة متطابقة حرفياً؛ من الأربع الأقدم، اثنتان متطابقتان حرفياً واثنتان تختلفان في التعليقات وتنسيق الأسطر فقط، وتطابقان بعد تطبيع التعليقات والمسافات. لم يظهر اختلاف في SQL التنفيذي.
+
+### المصالحة الرسمية باستخدام Supabase CLI v3
+
+أُضيف workflow مقيّد إلى `.github/workflows/reconcile-supabase-migration-history.yml`. يجري preflight ويشترط أن تكون الاختلافات الـ13 مطابقة تماماً للقائمتين أعلاه، ثم يستخدم `supabase migration repair` لتحديث التاريخ فقط. لا ينفّذ SQL أو `db push`.
+
+أول تشغيل workflow فشل قبل مرحلة المصالحة لأن `supabase/setup-cli@v1` لم يستطع حل أحدث إصدار بسبب GitHub API rate limit. كما أظهرت سجلات التشغيل أن متغيري البيئة `SUPABASE_ACCESS_TOKEN` و`SUPABASE_DB_PASSWORD` لم يكونا مضبوطين. عُدّل workflow إلى `supabase/setup-cli@v3` مع CLI `3.0.0`، وأُضيف فحص الأسرار قبل تثبيت CLI. لم تُنفّذ أي عملية repair حتى الآن.
+
+عند توفر هذين السرّين الموجودين مسبقاً في GitHub Actions، يجب أن ينفذ workflow:
+
+1. `supabase migration list --remote` والتحقق من 47 إصداراً متطابقاً و13 mismatch محددة فقط.
+2. `supabase migration repair 20261207170848 20261207174407 20261210203820 20261211160246 20261224072652 20261224072654 20261224072656 20261224072659 20261224072701 20261224072703 20261224072705 20261224072707 20261224072848 --status reverted --remote --yes`.
+3. `supabase migration repair 20261207171000 20261207174200 20261210204000 20261211161000 20261219153000 20261219202000 20261219215000 20261219221000 20261219223000 20261220190000 20261220230000 20261221090000 20261224082500 --status applied --remote --yes`.
+4. إعادة `supabase migration list --remote` والتحقق من تطابق الإصدارات الـ60 كلها.
+
+وفق توثيق Supabase CLI v3، `migration repair` يحدّث سجل الترحيلات فقط: `reverted` يحذف صفاً من سجل التاريخ و`applied` يضيف صفاً؛ ولا يعيد تنفيذ SQL. لا يُسمح بتنفيذ repair إذا اختلف preflight عن القائمة المتوقعة، ولا يُنفّذ `db push` ضمن هذا الإجراء.
+
+**الحالة الحالية:** الملفات التاريخية مستعادة، ومحتوى الترحيلات الـ13 التي لها اختلاف timestamps متحقق، لكن سجل الإنتاج لم يُصلح بعد. سبب التعطيل الوحيد لخطوة CLI هو عدم توفر `SUPABASE_ACCESS_TOKEN` و`SUPABASE_DB_PASSWORD` ضمن GitHub Actions. لم يُعدّل سجل الإنتاج مباشرة ولم تُنفّذ أي عملية reset أو db push.

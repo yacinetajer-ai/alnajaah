@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!,secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const db=createClient(url,secret),auth=createClient(url,anon);
 const allowedOrigins=new Set(["https://alnajaah.vercel.app","https://alnajaah-git.vercel.app"]);
-const corsHeaders=(req:Request)=>{const origin=req.headers.get("origin")||"";return {"Access-Control-Allow-Origin":allowedOrigins.has(origin)?origin:"https://alnajaah.vercel.app","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json; charset=utf-8"};};
+const corsHeaders=(req:Request)=>{const origin=req.headers.get("origin")||"";const isAlnajaahVercelOrigin=/^https:\/\/alnajaah(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin);return {"Access-Control-Allow-Origin":(allowedOrigins.has(origin)||isAlnajaahVercelOrigin)?origin:"https://alnajaah-git.vercel.app","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json; charset=utf-8","Vary":"Origin"};};
 const out=(status:number,x:unknown,headers:Record<string,string>)=>new Response(JSON.stringify(x),{status,headers});
 async function hash(x:string){const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(x));return [...new Uint8Array(d)].map(v=>v.toString(16).padStart(2,"0")).join("")}
 Deno.serve(async(req)=>{

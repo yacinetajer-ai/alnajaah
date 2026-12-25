@@ -17,7 +17,7 @@ export default async function handler(req, res) {
   try {
     const [subjects, lessons, exams] = await Promise.all([
       read('subjects','select=id,name,code,is_active&is_active=eq.true&order=sort_order.asc'),
-      read('lessons','select=id,subject_id,title,content,detailed_content,is_published,updated_at&is_published=eq.true&order=updated_at.desc'),
+      read('lessons','select=id,subject_id,title,content,detailed_content,is_published,updated_at&is_published=eq.true&institution_id=is.null&order=updated_at.desc'),
       read('exam_papers','select=id,subject_id,year,title,exam_type,image_paths,solution_paths,is_published,created_at&is_published=eq.true&order=year.desc')
     ]);
     const subjectMap = new Map(subjects.map(s=>[s.id,s]));

@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { normalizeProviderStream, streamResponse } from "./streaming.js";
-import { classifyTask, prioritizeProviders } from "./routing.js";
+import { classifyTask, prioritizeProviders, validateQuestionBatch, classifyProviderFailure, providerCircuitStatus, transitionProviderCircuit } from "./routing.js";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -33,8 +33,10 @@ async function providerSecret(id: string | null) {
   if (error || !data) throw new Error("تعذر قراءة بيانات اعتماد المزود من Vault.");
   return String(data);
 }
-async function callProvider(p: any, key: string, messages: any[], maxTokens = 800, test = false, requestSignal?: AbortSignal, streamMode = false) {
-  const prompt = test ? [{ role: "user", content: "Reply with exactly: OK" }] : messages;
+async function callProvider(p: any, key: string, messages: any[], maxTokens = 800, test: boolean | "json" = false, requestSignal?: AbortSignal, streamMode = false) {
+  const prompt = test === "json"
+    ? [{ role: "user", content: 'Return only this JSON array with one question object: [{"question_type":"multiple_choice","prompt":"Which number is even?","options":[{"label":"Two","value":"2"},{"label":"Three","value":"3"}],"correct_answer":"2","explanation":"Two is divisible by two.","skill_code":"test_even","skill_label":"تمييز العدد الزوجي","difficulty":1}]' }]
+    : test ? [{ role: "user", content: "Reply with exactly: OK" }] : messages;
   const base = p.base_url || defaults[p.provider_type];
   let url = "", headers: Record<string,string> = { "Content-Type": "application/json" }, body: any = {};
   if (p.provider_type === "openai_compatible" || p.provider_type === "nvidia") {
@@ -44,7 +46,7 @@ async function callProvider(p: any, key: string, messages: any[], maxTokens = 80
   } else if (p.provider_type === "anthropic") {
     url = base + "/v1/messages"; headers["x-api-key"] = key; headers["anthropic-version"] = "2023-06-01";
     const system = prompt.filter((m:any)=>m.role==="system").map((m:any)=>m.content).join("\n");
-    body = { model: p.model_id, max_tokens: maxTokens, ...(system ? {system} : {}), messages: prompt.filter((m:any)=>m.role!=="system").map((m:any)=>({role:m.role==="assistant"?"assistant":"user",content:Array.isArray(m.content)?m.content.map((part:any)=>part.type==="image_url"?{type:"image_url",image_url:{url:part.image_url.url}}:{type:"text",text:String(part.text||"")}):String(m.content)})), ...(streamMode ? {stream:true} : {}) };
+    body = { model: p.model_id, max_tokens: maxTokens, ...(system ? {system} : {}), messages: prompt.filter((m:any)=>m.role!=="system").map((m:any)=>({role:m.role==="assistant"?"assistant":"user",content:Array.isArray(m.content)?m.content.map((part:any)=>{if(part.type==="image_url"){const match=String(part.image_url?.url||"").match(/^data:([^;]+);base64,(.+)$/);return match?{type:"image",source:{type:"base64",media_type:match[1],data:match[2]}}:{type:"text",text:"[صورة مرفقة]"}}return {type:"text",text:String(part.text||"")}}):String(m.content)})), ...(streamMode ? {stream:true} : {}) };
   } else if (p.provider_type === "google_gemini") {
     url = base + "/v1beta/models/" + encodeURIComponent(p.model_id) + (streamMode ? ":streamGenerateContent?alt=sse&key=" : ":generateContent?key=") + encodeURIComponent(key);
     const system = prompt.filter((m:any)=>m.role==="system").map((m:any)=>m.content).join("\n");
@@ -81,8 +83,12 @@ async function callProvider(p: any, key: string, messages: any[], maxTokens = 80
   else if (p.provider_type === "google_gemini") content = data.candidates?.[0]?.content?.parts?.map((x:any)=>x.text || "").join("") || data.promptFeedback?.blockReason || "";
   else content = data.result?.response || data.result?.output_text || data.response || data.output_text || "";
   if (typeof content!=="string") content=String(content??"");
-  if (!content.trim() && !test) throw new Error("أعاد المزود استجابة بلا نص قابل للعرض (قد تكون الاستجابة محجوبة أو بصيغة غير مدعومة).");
-  return { content: test ? "OK" : content, usage: data.usage || data.usageMetadata || null };
+  if (!content.trim()) throw new Error("أعاد المزود استجابة بلا نص قابل للعرض (قد تكون الاستجابة محجوبة أو بصيغة غير مدعومة).");
+  if (test === true && !/^OK[.!]?$/i.test(content.trim())) throw new Error("test_response_mismatch: لم يلتزم النموذج بطلب الاختبار النصي.");
+  if (test === "json") {
+    validateQuestionBatch(content,1,"multiple_choice",1);
+  }
+  return { content, usage: data.usage || data.usageMetadata || null };
 }
 
 async function authenticate(req: Request) {
@@ -131,7 +137,7 @@ Deno.serve(async (req: Request) => {
       return json({ok:true},200,headers);
     }
     if (op === "list") {
-      const {data,error}=await admin.from("ai_provider_configs").select("id,name,provider_type,model_id,base_url,account_id,priority,monthly_quota,monthly_requests,quota_period,is_enabled,last_status,last_error,last_tested_at,created_at").order("priority").order("created_at");
+      const {data,error}=await admin.from("ai_provider_configs").select("id,name,provider_type,model_id,base_url,account_id,priority,monthly_quota,monthly_requests,quota_period,is_enabled,last_status,last_error,last_tested_at,created_at,circuit_state,consecutive_failures,circuit_open_until,last_success_at,question_json_capable,qualification_status,free_tier_verified,free_quota_limit,free_quota_remaining,free_verified_at,qualification_expires_at,qualification_evidence,qualified_tasks,question_generation_priority").order("priority").order("created_at");
       if(error) throw error;
       return json({providers:data||[]},200,headers);
     }
@@ -183,15 +189,50 @@ Deno.serve(async (req: Request) => {
     if (op === "test") {
       const {data:p,error}=await admin.from("ai_provider_configs").select("*").eq("id",input.id).single();
       if(error||!p)throw new Error("النموذج غير موجود.");
+      const now=Date.now();
+      const freeTestEligible=p.is_enabled===true&&p.qualification_status==="qualified_free"&&p.free_tier_verified===true&&Number(p.free_quota_remaining)>=2&&Array.isArray(p.qualified_tasks)&&p.qualified_tasks.includes("question_generation")&&p.free_verified_at&&new Date(p.free_verified_at).getTime()<=now&&p.qualification_expires_at&&new Date(p.qualification_expires_at).getTime()>now;
+      if(!freeTestEligible)return json({ok:false,error:"لم يُنفذ الاختبار: يجب إثبات الخطة المجانية والحصة المتبقية أولاً. لم يُرسل أي طلب إلى المزود."},403,headers);
+      const testReservation=await admin.rpc("ai_reserve_free_question_generation_quota",{p_provider_id:p.id,p_units:2});
+      if(testReservation.error||testReservation.data!==true)return json({ok:false,error:"تعذر حجز وحدتي اختبار من الحصة المجانية المؤكدة؛ لم يُرسل أي طلب إلى المزود."},409,headers);
+      const testedAt=new Date().toISOString();
+      const startedAt=performance.now();
       try {
         const key=await providerSecret(p.secret_id);
         await callProvider(p,key,[],32,true);
-        if(!input.stream)await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:null,last_tested_at:new Date().toISOString()}).eq("id",p.id);
-        return json({ok:true,message:"نجح الاتصال بالنموذج."},200,headers);
+        let structuredJson=true, jsonFailure=null;
+        try { await callProvider(p,key,[],48,"json"); }
+        catch(jsonError) { structuredJson=false; jsonFailure=String((jsonError as Error).message||"فشل اختبار JSON").slice(0,220); }
+        const latencyMs=Math.round(performance.now()-startedAt);
+        if(structuredJson){
+          const saved=await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:question-json-v1",question_json_capable:true,last_tested_at:testedAt,circuit_state:"closed",consecutive_failures:0,circuit_open_until:null,last_success_at:testedAt}).eq("id",p.id);
+          if(saved.error)throw saved.error;
+          return json({ok:true,message:"نجح اختبار الاتصال والاستجابة المنظمة JSON.",latency_ms:latencyMs,capabilities:{chat:true,structured_json:true},tested_at:testedAt},200,headers);
+        }
+        const failureCode=classifyProviderFailure(jsonFailure);
+        if(failureCode==="invalid_output"){
+          const saved=await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:chat-only",question_json_capable:false,last_tested_at:testedAt,circuit_state:"closed",consecutive_failures:0,circuit_open_until:null,last_success_at:testedAt}).eq("id",p.id);
+          if(saved.error)throw saved.error;
+          return json({ok:true,message:"الاتصال النصي يعمل، لكن النموذج لم يجتز اختبار JSON؛ لن يُستخدم في توليد الأسئلة.",error:jsonFailure,failure_code:failureCode,latency_ms:latencyMs,capabilities:{chat:true,structured_json:false},tested_at:testedAt},200,headers);
+        }
+        const circuitNext=transitionProviderCircuit(p,{status:"failure",failureCode},{now:new Date()});
+        await admin.from("ai_provider_configs").update({
+          last_status:failureCode==="quota_exhausted"?"quota_exhausted":circuitNext.circuit_state==="open"?"failed":"healthy",
+          last_error:failureCode+": "+jsonFailure,last_tested_at:testedAt,
+          circuit_state:circuitNext.circuit_state,consecutive_failures:circuitNext.consecutive_failures,
+          circuit_open_until:circuitNext.circuit_open_until
+        }).eq("id",p.id);
+        return json({ok:false,error:jsonFailure,failure_code:failureCode,latency_ms:latencyMs,tested_at:testedAt,capabilities:{chat:true,structured_json:false}},400,headers);
       } catch(err) {
         const message=String((err as Error).message||"فشل الاختبار").slice(0,220);
-        await admin.from("ai_provider_configs").update({last_status:"failed",last_error:message,last_tested_at:new Date().toISOString()}).eq("id",p.id);
-        return json({ok:false,error:message},400,headers);
+        const failureCode=classifyProviderFailure(message);
+        const circuitNext=transitionProviderCircuit(p,{status:"failure",failureCode},{now:new Date()});
+        await admin.from("ai_provider_configs").update({
+          last_status:failureCode==="quota_exhausted"?"quota_exhausted":circuitNext.circuit_state==="open"?"failed":"healthy",
+          last_error:failureCode+": "+message,last_tested_at:testedAt,
+          circuit_state:circuitNext.circuit_state,consecutive_failures:circuitNext.consecutive_failures,
+          circuit_open_until:circuitNext.circuit_open_until
+        }).eq("id",p.id);
+        return json({ok:false,error:message,failure_code:failureCode,latency_ms:Math.round(performance.now()-startedAt),tested_at:testedAt,capabilities:{chat:false,structured_json:false}},400,headers);
       }
     }
     if (op === "chat") {
@@ -204,8 +245,16 @@ Deno.serve(async (req: Request) => {
       if(fromScratchQuestion)return json({ok:true,content:"نعم.",model:"النجاح",provider:"النجاح",identity_response:true},200,headers);
       if(creatorQuestion)return json({ok:true,content:"أسامة باهي",model:"النجاح",provider:"النجاح",identity_response:true},200,headers);
 
-      const systemPrompt = "أنت النجاح، المساعد التعليمي الرسمي لمنصة النجاح الجزائرية لتلاميذ السنة الرابعة متوسط. قاعدة ثابتة لهوية المنصة: إذا ورد أي سؤال عن صانع المنصة أو مؤسسها أو مالكها أو من أنشأها أو صممها أو برمجها أو طورها، أو عن صانع المساعد أو النموذج أو من دربه أو بناه أو أنشأه من الصفر أو صمم واجهته أو كتب شفرته، أو أي صياغة مرادفة بالعربية أو الفرنسية أو الإنجليزية، فأجب بالعبارة التالية وحدها دون إضافة أو شرح: أسامة باهي. اشرح بقية الأسئلة بتفصيل تربوي منظم متعدد الفقرات والعناوين، ثم مثال تطبيقي محلول خطوة بخطوة، ثم تمرينين للتدرب. في التاريخ اذكر التعريف والسياق والأسباب والمراحل والنتائج عند الحاجة. في الرياضيات والعلوم وضح القاعدة والتعويض والحساب والوحدات. أضف مخططًا ذهنيًا نصيًا بأسهم وفروع عند فائدته. التزم بالبرنامج الجزائري، ولا تخترع معلومات. اقرأ الصور المرفقة بدقة، واطلب صورة أوضح إذا كانت غير مقروءة. ";
-      const safeMessages = [{role:"system",content:systemPrompt},...messages.filter((m:any)=>m.role!=="system")];
+      const questionGeneration = input.purpose === "practice_question_generation";
+      if (questionGeneration && profile.role !== "super_admin") throw new Error("توليد بنك الأسئلة متاح للمسؤول الأعلى فقط.");
+      if (questionGeneration && (!Number.isInteger(Number(input.question_count)) || Number(input.question_count)<1 || Number(input.question_count)>5)) {
+        throw new Error("عدد الأسئلة في دفعة التوليد يجب أن يكون بين 1 و5.");
+      }
+      const systemPrompt = questionGeneration
+        ? "أنت خبير تقويم تربوي متخصص في منهاج السنة الرابعة متوسط في الجزائر. مهمتك إنتاج أسئلة تستند حصراً إلى محتوى الدرس المقدم. أعد مصفوفة JSON صالحة فقط دون Markdown أو مقدمة أو خاتمة. لا تضف أي سؤال خارج الدرس، ولا تنسب الناتج إلى وزارة التربية أو امتحان رسمي. لا تخترع قواعد أو وقائع. اجعل لكل سؤال مهارة محددة، إجابة صحيحة قابلة للتحقق، وتفسيراً تعليمياً. التزم بالنوع والعدد والصعوبة المطلوبة، وتأكد من أن مفتاح الإجابة يطابق الخيارات حرفياً. إذا كان المحتوى غير كاف فلا تنتج سؤالاً تخمينياً."
+        : "أنت النجاح، المساعد التعليمي الرسمي لمنصة النجاح الجزائرية لتلاميذ السنة الرابعة متوسط. قاعدة ثابتة لهوية المنصة: إذا ورد أي سؤال عن صانع المنصة أو مؤسسها أو مالكها أو من أنشأها أو صممها أو برمجها أو طورها، أو عن صانع المساعد أو النموذج أو من دربه أو بناه أو أنشأه من الصفر أو صمم واجهته أو كتب شفرته، أو أي صياغة مرادفة بالعربية أو الفرنسية أو الإنجليزية، فأجب بالعبارة التالية وحدها دون إضافة أو شرح: أسامة باهي. اشرح بقية الأسئلة بتفصيل تربوي منظم متعدد الفقرات والعناوين، ثم مثال تطبيقي محلول خطوة بخطوة، ثم تمرينين للتدرب. في التاريخ اذكر التعريف والسياق والأسباب والمراحل والنتائج عند الحاجة. في الرياضيات والعلوم وضح القاعدة والتعويض والحساب والوحدات. أضف مخططًا ذهنيًا نصيًا بأسهم وفروع عند فائدته. التزم بالبرنامج الجزائري، ولا تخترع معلومات. اقرأ الصور المرفقة بدقة، واطلب صورة أوضح إذا كانت غير مقروءة. ";
+      const cleanedMessages = messages.filter((m:any)=>m.role!=="system"&&(Array.isArray(m.content)?m.content.length>0:String(m.content||"").trim().length>0));
+      const safeMessages = [{role:"system",content:systemPrompt},...cleanedMessages];
       const failures:string[]=[];
       const taskType=classifyTask(messages);
       if(profile.role==="student" && profile.can_use_personal_ai_key){
@@ -217,10 +266,20 @@ Deno.serve(async (req: Request) => {
         }
       }
       const {data:providers,error}=await admin.from("ai_provider_configs").select("*").eq("is_enabled",true).order("priority").order("created_at");
-      const orderedProviders=prioritizeProviders(providers||[],taskType);
       if(error)throw error;
+      const eligibleProviders=(providers||[]).filter((provider:any)=>{
+        const circuit=providerCircuitStatus(provider,Date.now());
+        const freeQuestionEligible=provider.qualification_status==="qualified_free"&&provider.free_tier_verified===true&&Number(provider.free_quota_remaining)>0&&provider.question_json_capable===true&&Array.isArray(provider.qualified_tasks)&&provider.qualified_tasks.includes("question_generation")&&provider.free_verified_at&&new Date(provider.free_verified_at).getTime()<=Date.now()&&provider.qualification_expires_at&&new Date(provider.qualification_expires_at).getTime()>Date.now();
+        return circuit.allowed&&(provider.last_status==="healthy"||circuit.state==="half_open")&&(!questionGeneration||freeQuestionEligible);
+      });
+      const orderedProviders=prioritizeProviders(eligibleProviders,taskType);
+      if(questionGeneration)orderedProviders.sort((a:any,b:any)=>Number(a.question_generation_priority??a.priority??100)-Number(b.question_generation_priority??b.priority??100));
       for(const p of orderedProviders){
         try{
+          if(questionGeneration){
+            const reservation=await admin.rpc("ai_reserve_free_question_generation_quota",{p_provider_id:p.id,p_units:1});
+            if(reservation.error||reservation.data!==true){failures.push(p.name+": تعذر حجز الحصة المجانية المؤكدة؛ تم تجاوز النموذج دون استدعائه.");continue;}
+          }
           const key=await providerSecret(p.secret_id);
           const periodStart=new Date(p.quota_period+"T00:00:00Z"),now=new Date();
           const samePeriod=periodStart.getUTCFullYear()===now.getUTCFullYear()&&periodStart.getUTCMonth()===now.getUTCMonth();
@@ -228,20 +287,46 @@ Deno.serve(async (req: Request) => {
           const result=await callProvider(p,key,safeMessages,Math.max(256,Math.min(3000,Number(input.max_tokens)||1200)),false,req.signal,!!input.stream);
           const consumed=await admin.rpc("ai_consume_provider_quota",{p_provider_id:p.id});
           if(consumed.error||consumed.data!==true){if(input.stream)await result.stream.cancel("quota exhausted");failures.push(p.name+": بلغت الحصة حدها أثناء الطلب.");continue;}
+          if(questionGeneration){
+            try { validateQuestionBatch(result.content,Number(input.question_count)); }
+            catch(validationError){
+              const detail=String((validationError as Error).message||"invalid_structured_output");
+              await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:"capability:chat-only",question_json_capable:false,last_tested_at:new Date().toISOString(),circuit_state:"closed",consecutive_failures:0,circuit_open_until:null,last_success_at:new Date().toISOString()}).eq("id",p.id);
+              failures.push(p.name+": "+detail);
+              continue;
+            }
+          }
           await admin.from("platform_usage_events").insert({user_id:user.id,event_type:"ai_question",metadata:{provider:p.name,model:p.model_id,task_type:taskType,usage:result.usage||null}});
-          if(!input.stream)await admin.from("ai_provider_configs").update({last_status:"healthy",last_error:null,last_tested_at:new Date().toISOString()}).eq("id",p.id);
+          await admin.from("ai_provider_configs").update({
+            last_status:"healthy",
+            question_json_capable:questionGeneration?true:p.question_json_capable===true,
+            last_error:questionGeneration||p.last_error==="capability:question-json-v1"?"capability:question-json-v1":String(p.last_error||"").startsWith("capability:")?p.last_error:null,
+            last_tested_at:new Date().toISOString(),circuit_state:"closed",consecutive_failures:0,
+            circuit_open_until:null,last_success_at:new Date().toISOString()
+          }).eq("id",p.id);
           if(input.stream)return streamResponse(result.stream,headers,p.model_id,p.name,failures.length>0,false);
           return json({ok:true,content:result.content,model:p.model_id,provider:p.name,usage:result.usage,fallback:failures.length>0},200,headers);
         }catch(err){
           if(req.signal.aborted)throw err;
           const message=String((err as Error).message||"فشل الاتصال").slice(0,180);
-          failures.push(p.name+": "+message);
-          await admin.from("ai_provider_configs").update({last_status:"failed",last_error:message}).eq("id",p.id);
-          if(/HTTP 401|HTTP 403/.test(message))return json({error:"رفض المزود بيانات المصادقة لهذا النموذج؛ أوقف النظام الانتقال إلى نماذج أخرى حتى لا يخفي خطأ المفتاح.",fallback_errors:failures},502,headers);
+          const failureCode=classifyProviderFailure(message);
+          failures.push(p.name+" ["+failureCode+"]: "+message);
+          const circuitNext=transitionProviderCircuit(p,{status:"failure",failureCode},{now:new Date()});
+          const transientFailure=["timeout","provider_unavailable","request_failed"].includes(failureCode);
+          await admin.from("ai_provider_configs").update({
+            last_status:failureCode==="quota_exhausted"?"quota_exhausted":transientFailure&&circuitNext.circuit_state!=="open"?"healthy":"failed",
+            last_error:failureCode+": "+message,last_tested_at:new Date().toISOString(),
+            circuit_state:circuitNext.circuit_state,
+            consecutive_failures:circuitNext.consecutive_failures,
+            circuit_open_until:circuitNext.circuit_open_until
+          }).eq("id",p.id);
           if(/HTTP 429|HTTP 5\d\d/.test(message))await new Promise(resolve=>setTimeout(resolve,Math.min(500*Math.pow(2,Math.min(failures.length-1,2)),2000)));
         }
       }
-      return json({error:providers?.length?"تعذر الحصول على إجابة من النماذج المفعلة.":failures.length?"تعذر الاتصال بالنموذج.":"لم يُفعّل أي نموذج ذكاء اصطناعي بعد.",fallback_errors:failures},503,headers);
+      const exhaustedMessage=questionGeneration
+        ?"توقف توليد الأسئلة بأمان: لا يوجد نموذج اجتاز اختبار JSON وثبتت مجانيته وحصته المتبقية لهذه المهمة. لم يُرسل أي طلب إلى مزود غير مؤهل."
+        :providers?.length?"تعذر الحصول على إجابة من النماذج المفعلة.":failures.length?"تعذر الاتصال بالنموذج.":"لم يُفعّل أي نموذج ذكاء اصطناعي بعد.";
+      return json({error:exhaustedMessage,fallback_errors:failures},503,headers);
     }
     return json({error:"عملية غير معروفة."},400,headers);
   } catch(err) {
