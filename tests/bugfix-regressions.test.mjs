@@ -92,5 +92,8 @@ test('browser QA fixes: history drawer close button, modal dark mode, Escape key
   assert.match(learning, /const pluralAr =/);
   assert.match(seo, /const renderMd =/);
   assert.match(seo, /const stripMd =/);
+  assert.match(html, /id="aiCameraModal"/);
+  assert.match(main, /async function openAiCamera/);
+  assert.match(main, /getUserMedia\(\{video:\{facingMode:/);
   assert.match(practice, /بنك الأسئلة جاهز/);
 });
