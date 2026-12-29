@@ -197,8 +197,9 @@ export const learningTools = [
       required: ['subject_id', 'skill_code', 'title', 'description'],
     },
     async handler(ctx, args) {
-      const targetStudentId =
-        ctx.profile.role === 'student' ? ctx.profile.id : args?.student_id || ctx.profile.id;
+      const resolved = resolveStudentTarget(ctx, args?.student_id);
+      if (resolved.error) return toolError(resolved.error, 'forbidden_student_scope');
+      const targetStudentId = resolved.studentId;
       if (!isUuid(targetStudentId) || !isUuid(args?.subject_id)) {
         return toolError('معرف التلميذ أو المادة غير صالح.', 'invalid_ids');
       }

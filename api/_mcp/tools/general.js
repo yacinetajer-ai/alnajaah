@@ -1,7 +1,9 @@
 import {
   BLOCKED_TABLES,
   KNOWN_BUSINESS_TABLES,
+  SUPABASE_ANON_KEY,
   SUPABASE_URL,
+  getServiceRoleKey,
   isSensitiveColumnName,
   redactRow,
 } from '../config.js';
@@ -72,10 +74,11 @@ export const generalTools = [
       let discoveredTables = [...KNOWN_BUSINESS_TABLES];
       // Dynamically discover any newly added public tables via PostgREST OpenAPI schema
       try {
+        const apiKey = getServiceRoleKey() || SUPABASE_ANON_KEY;
         const res = await fetch(`${SUPABASE_URL}/rest/v1/`, {
           headers: {
-            apikey: process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || '',
-            Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY || ''}`,
+            apikey: apiKey,
+            Authorization: `Bearer ${apiKey}`,
           },
         });
         if (res.ok) {
@@ -131,7 +134,7 @@ export const generalTools = [
 
       // Introspect via PostgREST OpenAPI definitions
       try {
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || '';
+        const key = getServiceRoleKey() || SUPABASE_ANON_KEY;
         const res = await fetch(`${SUPABASE_URL}/rest/v1/`, {
           headers: { apikey: key, Authorization: `Bearer ${key}` },
         });
@@ -175,7 +178,7 @@ export const generalTools = [
       properties: {
         table_name: { type: 'string', description: 'اسم الجدول في public' },
         filters: { type: 'object', description: 'فلاتر مساواة بسيطة { column: value }' },
-        order_by: { type: 'string', default: 'created_at' },
+        order_by: { type: 'string', description: 'اختياري: اسم العمود للترتيب' },
         ascending: { type: 'boolean', default: false },
         limit: { type: 'integer', default: 25, maximum: 100 },
         offset: { type: 'integer', default: 0 },

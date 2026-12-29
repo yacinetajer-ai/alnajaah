@@ -507,8 +507,12 @@ export const userTools = [
       const db = ctx.profile.role === 'super_admin' ? await ctx.assertSuperAdmin() : ctx.userClient;
 
       const updates = { updated_at: new Date().toISOString() };
-      for (const f of ['name', 'grade', 'academic_year', 'teacher_id', 'description', 'is_active']) {
+      for (const f of ['name', 'grade', 'academic_year', 'description', 'is_active']) {
         if (args[f] !== undefined) updates[f] = args[f];
+      }
+      if (args.teacher_id !== undefined) {
+        if (!isUuid(args.teacher_id)) return toolError('معرف الأستاذ غير صالح.', 'invalid_teacher_id');
+        updates.teacher_id = args.teacher_id;
       }
 
       let query = db.from('class_groups').update(updates).eq('id', args.group_id);

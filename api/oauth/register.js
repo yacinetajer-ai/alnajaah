@@ -54,16 +54,18 @@ export async function handleRegister(req, res, deps = {}) {
 
   const clientName = String(body.client_name || 'ChatGPT Alnajaah Client').slice(0, 120);
   const iat = Math.floor(Date.now() / 1000);
-  const clientId = signObject(
-    {
-      cid: randomId(8),
-      client_name: clientName,
-      redirect_uris: redirectUris,
-      iat,
-    },
-    secret,
-    'dcr-client'
-  );
+  const clientId =
+    'aln_dcr_' +
+    signObject(
+      {
+        cid: randomId(8),
+        client_name: clientName,
+        redirect_uris: redirectUris,
+        iat,
+      },
+      secret,
+      'dcr-client'
+    );
 
   return sendJson(res, 201, {
     client_id: clientId,

@@ -26,9 +26,12 @@ function validateClientAndRedirect(clientId, redirectUri, secret) {
   if (!redirectUri || !isAllowedRedirectUri(redirectUri)) {
     return { ok: false, error: 'عنوان إعادة التوجيه (redirect_uri) غير مسموح به.' };
   }
-  if (clientId && clientId.includes('.')) {
+  if (!clientId) {
+    return { ok: false, error: 'معرف العميل (client_id) مطلوب.' };
+  }
+  if (clientId.startsWith('aln_dcr_')) {
     try {
-      const parsed = verifySignedObject(clientId, secret, 'dcr-client');
+      const parsed = verifySignedObject(clientId.slice('aln_dcr_'.length), secret, 'dcr-client');
       if (!Array.isArray(parsed.redirect_uris) || !parsed.redirect_uris.includes(redirectUri)) {
         return { ok: false, error: 'redirect_uri لا يطابق العميل المسجل.' };
       }
@@ -36,9 +39,6 @@ function validateClientAndRedirect(clientId, redirectUri, secret) {
     } catch {
       return { ok: false, error: 'معرف العميل (client_id) غير صالح.' };
     }
-  }
-  if (!clientId) {
-    return { ok: false, error: 'معرف العميل (client_id) مطلوب.' };
   }
   return { ok: true, clientName: 'ChatGPT' };
 }

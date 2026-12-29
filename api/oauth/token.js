@@ -1,6 +1,21 @@
 import { createAnonClient, getOAuthSecret } from '../_mcp/config.js';
 import { randomId, sealPayload, unsealPayload, verifyPkceS256 } from '../_mcp/crypto.js';
 
+const usedAuthCodes = new Map();
+
+function markAuthCodeUsed(jti, exp) {
+  if (!jti) return true;
+  const now = Date.now();
+  if (usedAuthCodes.has(jti)) return false;
+  usedAuthCodes.set(jti, exp || now + 5 * 60_000);
+  if (usedAuthCodes.size > 2000) {
+    for (const [k, v] of usedAuthCodes.entries()) {
+      if (now > v) usedAuthCodes.delete(k);
+    }
+  }
+  return true;
+}
+
 function sendJson(res, status, data) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -68,6 +83,9 @@ export async function handleToken(req, res, deps = {}) {
     }
     if (body.resource && payload.resource && String(body.resource) !== payload.resource) {
       return sendJson(res, 400, { error: 'invalid_target', error_description: 'Resource mismatch' });
+    }
+    if (!markAuthCodeUsed(payload.jti, payload.exp)) {
+      return sendJson(res, 400, { error: 'invalid_grant', error_description: 'Authorization code already used' });
     }
 
     const accessToken = sealPayload(

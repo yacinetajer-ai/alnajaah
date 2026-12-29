@@ -43,6 +43,9 @@ export const commsTools = [
     async handler(ctx, args) {
       ctx.assertRoles(['super_admin', 'institution_admin']);
       if (!args?.title || !args?.body) return toolError('عنوان الإعلان ونصه مطلوبان.', 'invalid_announcement');
+      if (ctx.profile.role === 'institution_admin' && !ctx.profile.institution_id) {
+        return toolError('حساب مدير المؤسسة غير مرتبط بمؤسسة.', 'forbidden_no_institution');
+      }
       const instId =
         ctx.profile.role === 'super_admin'
           ? isUuid(args.institution_id)
@@ -100,7 +103,10 @@ export const commsTools = [
       if (!Object.keys(updates).length) return toolError('لا توجد تعديلات محددة.', 'no_updates');
 
       let query = db.from('announcements').update(updates).eq('id', args.announcement_id);
-      if (ctx.profile.role === 'institution_admin') query = query.eq('institution_id', ctx.profile.institution_id);
+      if (ctx.profile.role === 'institution_admin') {
+        if (!ctx.profile.institution_id) return toolError('حساب مدير المؤسسة غير مرتبط بمؤسسة.', 'forbidden_no_institution');
+        query = query.eq('institution_id', ctx.profile.institution_id);
+      }
       const { data, error } = await query.select('*').maybeSingle();
       if (error) return toolError(`تعذر تحديث الإعلان: ${error.message}`, 'announcement_update_failed');
       if (!data) return toolError('الإعلان غير موجود.', 'announcement_not_found');
@@ -136,7 +142,10 @@ export const commsTools = [
         .from('announcements')
         .update({ is_published: publish, published_at: publish ? new Date().toISOString() : null })
         .eq('id', args.announcement_id);
-      if (ctx.profile.role === 'institution_admin') query = query.eq('institution_id', ctx.profile.institution_id);
+      if (ctx.profile.role === 'institution_admin') {
+        if (!ctx.profile.institution_id) return toolError('حساب مدير المؤسسة غير مرتبط بمؤسسة.', 'forbidden_no_institution');
+        query = query.eq('institution_id', ctx.profile.institution_id);
+      }
       const { data, error } = await query.select('*').maybeSingle();
       if (error) return toolError(`تعذر نشر الإعلان: ${error.message}`, 'announcement_publish_failed');
       if (!data) return toolError('الإعلان غير موجود.', 'announcement_not_found');

@@ -109,8 +109,9 @@ export const examTools = [
     },
     async handler(ctx, args) {
       const db = await ctx.assertSuperAdmin();
-      if (!args?.title || !isUuid(args?.subject_id) || !Number.isFinite(Number(args?.year))) {
-        return toolError('الحقول title و subject_id و year مطلوبة ويجب أن تكون صالحة.', 'invalid_exam_input');
+      const year = Number(args?.year);
+      if (!args?.title || !isUuid(args?.subject_id) || !Number.isInteger(year) || year < 1990 || year > 2100) {
+        return toolError('الحقول title و subject_id و year (1990-2100) مطلوبة ويجب أن تكون صالحة.', 'invalid_exam_input');
       }
 
       return withIdempotency(ctx, 'create_exam_paper', args, async () => {
@@ -345,8 +346,14 @@ async function attachExamAsset(ctx, args, kind) {
   if (!isUuid(args?.exam_id)) return toolError('معرف الامتحان غير صالح.', 'invalid_exam_id');
   const storagePath = String(args?.storage_path || '').trim().replace(/^\/+/, '');
   const expectedPrefix = kind === 'paper' ? 'papers/' : 'solutions/';
-  if (!storagePath.startsWith(expectedPrefix) || storagePath.includes('..')) {
-    return toolError(`يجب أن يبدأ المسار بـ ${expectedPrefix} وألا يحتوي على '..'`, 'invalid_storage_path');
+  if (
+    !storagePath.startsWith(expectedPrefix) ||
+    storagePath.includes('..') ||
+    storagePath.includes('\\') ||
+    storagePath.includes('\0') ||
+    !/\.(pdf|png|jpe?g|webp)$/i.test(storagePath)
+  ) {
+    return toolError(`يجب أن يبدأ المسار بـ ${expectedPrefix} وينتهي بـ pdf/png/jpg/webp دون '..'`, 'invalid_storage_path');
   }
 
   const { data: existing, error: fetchErr } = await db

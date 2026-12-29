@@ -153,8 +153,16 @@ export async function handleMcpRequest(req, res, deps = {}) {
 
   if (method === 'tools/call') {
     const toolName = params?.name;
-    const toolArgs = params?.arguments || {};
-    const result = await callTool(ctx, toolName, toolArgs);
+    if (typeof toolName !== 'string' || !toolName.trim()) {
+      return sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        error: { code: -32602, message: 'Invalid params: tool name is required' },
+      });
+    }
+    const rawArgs = params?.arguments;
+    const toolArgs = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs : {};
+    const result = await callTool(ctx, toolName.trim(), toolArgs);
     return sendJson(res, 200, {
       jsonrpc: '2.0',
       id,

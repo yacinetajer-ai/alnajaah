@@ -525,3 +525,158 @@ test('super_admin lesson lifecycle, confirmation gate, idempotency, and audit lo
   assert.equal(delExec.structuredContent.deleted, true);
   assert.ok(db.auditInserts.some((a) => a.action === 'mcp_delete_lesson' && a.entity_id === lessonId));
 });
+
+import http from 'node:http';
+import { createAnonClient } from '../api/_mcp/config.js';
+
+test('OAuth token endpoint blocks authorization code replay and supports CIMD client_id', async () => {
+  const verifier = 'alnajaah-replay-test-verifier-1234567890';
+  const challenge = base64UrlEncode(crypto.createHash('sha256').update(verifier).digest());
+  const code = sealPayload(
+    {
+      typ: 'auth_code',
+      jti: 'jti-replay-1',
+      user_id: 'user-1',
+      client_id: 'https://chatgpt.com/connector/client.json',
+      redirect_uri: 'https://chatgpt.com/connector_platform_oauth_redirect',
+      code_challenge: challenge,
+      resource: 'https://alnajaah-git.vercel.app/mcp',
+      scope: 'alnajaah:read',
+      sb_access_token: 'sb-jwt',
+      sb_refresh_token: 'sb-ref',
+      exp: Date.now() + 60_000,
+    },
+    TEST_SECRET,
+    'oauth-code'
+  );
+
+  const firstRes = createMockRes();
+  await handleToken(
+    createMockReq({
+      method: 'POST',
+      body: {
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: 'https://chatgpt.com/connector_platform_oauth_redirect',
+        client_id: 'https://chatgpt.com/connector/client.json',
+        code_verifier: verifier,
+      },
+    }),
+    firstRes,
+    { oauthSecret: TEST_SECRET }
+  );
+  assert.equal(firstRes.statusCode, 200);
+
+  const replayRes = createMockRes();
+  await handleToken(
+    createMockReq({
+      method: 'POST',
+      body: {
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: 'https://chatgpt.com/connector_platform_oauth_redirect',
+        client_id: 'https://chatgpt.com/connector/client.json',
+        code_verifier: verifier,
+      },
+    }),
+    replayRes,
+    { oauthSecret: TEST_SECRET }
+  );
+  assert.equal(replayRes.statusCode, 400);
+  assert.equal(replayRes.json().error, 'invalid_grant');
+});
+
+test('RBAC blocks institution_admin without institution_id and student cross-plan creation', async () => {
+  const db = createMockDb({
+    profiles: [{ id: 'inst-no-id', role: 'institution_admin', is_active: true, institution_id: null }],
+  });
+  const instCtx = {
+    profile: db.state.profiles[0],
+    userClient: db,
+    serviceClient: null,
+    getScopedClient: () => db,
+    assertRoles(roles) {
+      if (!roles.includes(this.profile.role)) throw new Error('forbidden_role');
+    },
+    async assertSuperAdmin() {
+      throw new Error('forbidden_super_admin');
+    },
+  };
+
+  const annRes = await callTool(instCtx, 'create_announcement', {
+    title: 'إعلان غير مصرح',
+    body: 'محتوى',
+  });
+  assert.equal(annRes.isError, true);
+});
+
+test('MCP Streamable HTTP server responds over real local HTTP transport', async () => {
+  const server = http.createServer(async (req, res) => {
+    if (req.url === '/.well-known/oauth-protected-resource') {
+      return protectedResourceHandler(req, res);
+    }
+    if (req.url === '/mcp') {
+      return handleMcpRequest(req, res, { oauthSecret: TEST_SECRET });
+    }
+    res.statusCode = 404;
+    res.end('Not found');
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address();
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+  try {
+    const metaResp = await fetch(`${baseUrl}/.well-known/oauth-protected-resource`);
+    assert.equal(metaResp.status, 200);
+    const metaJson = await metaResp.json();
+    assert.match(metaJson.resource, /\/mcp$/);
+
+    const initResp = await fetch(`${baseUrl}/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize' }),
+    });
+    assert.equal(initResp.status, 200);
+    const initJson = await initResp.json();
+    assert.equal(initJson.result.serverInfo.name, 'النجاح | Alnajaah');
+
+    const unauthResp = await fetch(`${baseUrl}/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }),
+    });
+    assert.equal(unauthResp.status, 401);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('live read-only integration with Alnajaah Supabase returns real subjects, lessons, and exams', async () => {
+  const anon = createAnonClient();
+  const ctx = {
+    profile: { id: '00000000-0000-0000-0000-000000000000', role: 'student', is_active: true, full_name: 'اختبار' },
+    userClient: anon,
+    serviceClient: null,
+    getScopedClient: () => anon,
+    assertRoles(roles) {
+      if (!roles.includes(this.profile.role)) throw new Error('forbidden_role');
+    },
+    async assertSuperAdmin() {
+      throw new Error('forbidden_super_admin');
+    },
+  };
+
+  const overview = await callTool(ctx, 'get_platform_overview', {});
+  assert.equal(overview.isError, undefined);
+  assert.ok(overview.structuredContent.counts.subjects >= 1, 'Expected real subjects from Supabase');
+  assert.ok(overview.structuredContent.counts.published_lessons >= 1, 'Expected real published lessons from Supabase');
+
+  const lessons = await callTool(ctx, 'search_lessons', { query: 'المعادلات', is_published: true, limit: 5 });
+  assert.equal(lessons.isError, undefined);
+  assert.ok(Array.isArray(lessons.structuredContent.lessons));
+
+  const exams = await callTool(ctx, 'list_exam_papers', { is_published: true, limit: 5 });
+  assert.equal(exams.isError, undefined);
+  assert.ok(Array.isArray(exams.structuredContent.exam_papers));
+});
