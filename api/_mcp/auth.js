@@ -131,8 +131,9 @@ export async function authenticateMcpRequest(req, expectedResource, deps = {}) {
     scopes: String(claims.scope || 'alnajaah:read').split(/\s+/).filter(Boolean),
     /**
      * Re-verifies super_admin status directly against the database before privileged operations.
+     * Uses serviceClient when configured, otherwise falls back to the authenticated userClient (enforcing RLS).
      */
-    async assertSuperAdmin() {
+    async assertSuperAdmin({ requireServiceRole = false } = {}) {
       const reader = serviceClient || userClient;
       const { data: fresh, error } = await reader
         .from('profiles')
@@ -142,14 +143,14 @@ export async function authenticateMcpRequest(req, expectedResource, deps = {}) {
       if (error || !fresh || fresh.role !== 'super_admin' || !fresh.is_active) {
         throw new AuthError('هذه العملية محصورة بالمسؤول الأعلى (super_admin) النشط فقط.', 403, 'forbidden_super_admin');
       }
-      if (!serviceClient) {
+      if (requireServiceRole && !serviceClient) {
         throw new AuthError(
-          'مفتاح الخدمة الخادمي (SUPABASE_SERVICE_ROLE_KEY) غير مضبوط في بيئة الخادم لتنفيذ العمليات الإدارية الشاملة.',
+          'هذه العملية الإدارية تتطلب صلاحية خادمية (SUPABASE_SERVICE_ROLE_KEY) غير مضبوطة في بيئة الخادم.',
           503,
           'service_role_not_configured'
         );
       }
-      return serviceClient;
+      return serviceClient || userClient;
     },
     assertRoles(allowedRoles) {
       if (!allowedRoles.includes(profile.role)) {

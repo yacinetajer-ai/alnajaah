@@ -61,7 +61,7 @@ export const adminTools = [
       properties: { limit: { type: 'integer', default: 20, maximum: 50 } },
     },
     async handler(ctx, args) {
-      const db = await ctx.assertSuperAdmin();
+      const db = await ctx.assertSuperAdmin({ requireServiceRole: true });
       const limit = clampLimit(args?.limit, 20, 50);
 
       const [deadLettersRes, workerRunsRes] = await Promise.all([

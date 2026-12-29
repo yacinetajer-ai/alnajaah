@@ -177,7 +177,7 @@ export const commsTools = [
       required: ['user_id', 'title', 'body'],
     },
     async handler(ctx, args) {
-      const db = await ctx.assertSuperAdmin();
+      const db = await ctx.assertSuperAdmin({ requireServiceRole: true });
       if (!isUuid(args?.user_id)) return toolError('معرف المستخدم غير صالح.', 'invalid_user_id');
 
       return withIdempotency(ctx, 'create_notification', args, async () => {

@@ -680,3 +680,35 @@ test('live read-only integration with Alnajaah Supabase returns real subjects, l
   assert.equal(exams.isError, undefined);
   assert.ok(Array.isArray(exams.structuredContent.exam_papers));
 });
+
+import { authenticateMcpRequest } from '../api/_mcp/auth.js';
+
+test('super_admin works via user-scoped client (RLS) without service_role, while requireServiceRole fails closed', async () => {
+  const token = sealPayload(
+    {
+      typ: 'access',
+      user_id: 'sa-1',
+      resource: 'https://alnajaah-git.vercel.app/mcp',
+      sb_access_token: 'sb-jwt-sa',
+      exp: Date.now() + 60_000,
+    },
+    TEST_SECRET,
+    'mcp-access-token'
+  );
+  const db = createMockDb({
+    profiles: [{ id: 'sa-1', username: 'rootadmin', role: 'super_admin', is_active: true }],
+  });
+  const ctx = await authenticateMcpRequest(
+    createMockReq({ headers: { authorization: `Bearer ${token}` } }),
+    'https://alnajaah-git.vercel.app/mcp',
+    { oauthSecret: TEST_SECRET, userClient: db, serviceClient: null }
+  );
+
+  const rlsClient = await ctx.assertSuperAdmin();
+  assert.equal(rlsClient, db);
+
+  await assert.rejects(
+    () => ctx.assertSuperAdmin({ requireServiceRole: true }),
+    (err) => err.status === 503 && err.code === 'service_role_not_configured'
+  );
+});
