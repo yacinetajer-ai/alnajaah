@@ -17,7 +17,7 @@
 - وظيفة Validate شغّلت 40 اختبار Playwright للمتصفح؛ نجحت كلها دون فشل.
 - وظيفتا PostgreSQL 16 و17 نفذتا اختبارات الأمان والتزامن ومخزون الأسئلة في قواعد اختبار محلية معزولة، وانتهتا بنجاح.
 - يوجد Vercel Preview لهذا الفرع والرأس الحالي، وحالته READY:
-  https://alnajaah-edhgcj8mg-yacinetajer-8675.vercel.app
+  https://alnajaah-879soe17j-yacinetajer-8675.vercel.app
   هدف النشر Preview وليس Production. لم تتم ترقية أي نشر إلى Production.
 - Workflow سجل الترحيلات في PR #8 أصبح للقراءة فقط، وأضيف اختبار مصدر يمنع إعادة إدخال migration repair أو db push أو db reset إليه.
 
