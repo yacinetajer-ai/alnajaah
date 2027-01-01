@@ -131,3 +131,46 @@ The latest commit at report creation is `4f58d13ad37ec9aecbceefe2f265ee10748224c
 7. Wait for GitHub CI and Vercel Preview readiness on the newest SHA.
 
 No production action, migration, merge, or promotion was performed.
+
+## 11. Follow-up verification — 2027-01-01 (after the initial report)
+
+This section supersedes the stale CI and Preview statements in sections 1 and 9.
+
+- Verified PR #8 head: `3de02e04e20bf695fbf88d0526c64750b2c5da0c`; PR remains **open / Draft / unmerged**.
+- GitHub Actions run `53199533213` completed with conclusion **success** on that exact SHA.
+- Its three jobs all completed successfully:
+  - `validate`: dependency audit, JavaScript syntax, inventory worker TypeScript checks, smoke tests, Browser integration tests, production build, and built-app-shell verification.
+  - `PostgreSQL 16 security`: all listed migration and security/concurrency/quota/review lifecycle steps passed.
+  - `PostgreSQL 17 security`: same listed integration/security steps passed.
+- Vercel Preview for the same SHA is **READY**: https://alnajaah-hrcknasl2-yacinetajer-8675.vercel.app
+- The successful Vercel Preview Comments check is not used as deployment evidence; the READY state above came from the deployment record itself.
+
+### Additional live SECURITY DEFINER inspection
+
+A read-only catalog query confirmed 96 public SECURITY DEFINER functions. The six anon-executable findings were inspected by full definition and ACL:
+
+- `current_institution_id()`, `current_profile_role()`, and `is_super_admin()` return values derived from `auth.uid()` and an active profile; with an anonymous request, `auth.uid()` is null and these return null/false-like results. They remain callable by anon and are still lint findings.
+- `ensure_class_group_owner_before_update()`, `sync_class_group_owner_membership()`, and `transfer_disabled_profile_class_groups()` are trigger-returning functions, not ordinary data-returning RPCs. Their direct EXECUTE ACLs are still broader than ideal; their trigger invocation context and function ACL design require a migration-reviewed correction, not an ad hoc production change.
+- The review also identified authenticated-callable SECURITY DEFINER functions whose authorization is delegated to helper functions such as `can_review_practice_lesson()` or `can_manage_class_group()`. Their scope checks must be evaluated from the helper definitions and role semantics, not by counting textual occurrences of `auth.uid()` or `is_super_admin()`.
+
+This was a targeted inspection, **not** completion of the requested line-by-line review of all 96 definitions. No EXECUTE grants, function definitions, policies, or production settings were changed.
+
+### Live Supabase security findings reconfirmed
+
+The Security Issues and Advisor reads continue to report:
+- 6 anon-executable SECURITY DEFINER functions.
+- 70 authenticated-executable SECURITY DEFINER functions.
+- Leaked-password protection disabled.
+- 13 RLS-enabled tables without policies. These may be service-role-only, but table grants and all exposed access paths still require verification.
+
+The 13 tables include provider configuration and user provider keys, practice answer keys, inventory jobs/worker records, practice sessions/answers/questions, and student question exposure records. No access was attempted using production user credentials and no production changes were made.
+
+### Remaining completion gates
+
+- Full manual semantic review and per-function authorization evidence for all 96 definitions remains incomplete.
+- Full runtime positive/negative matrix for anon, student, teacher, institution_admin, and super_admin remains incomplete; the passing CI suites are not equivalent to that complete matrix.
+- Branch-protection state remains unverified because the GitHub integration's protection endpoint returned 403.
+- Leaked-password protection still requires owner action in Supabase Dashboard.
+- The Security & Integrity Center remains a read-only first iteration and does not yet collect or persist findings from GitHub, Vercel, or Supabase Advisor.
+
+**Safety reaffirmed:** no Production deployment/promotion, PR merge, Supabase production migration, schema/data/Auth/Storage/RLS/ACL change, AI provider activation, paid AI call, or Scheduler activation was performed.
