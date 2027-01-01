@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import './style.css';
 import { initPracticeLab } from './practice-lab.js';
 import { initLearningPaths } from './learning-paths.js';
+import { initSecurityCenter } from './security-center.js';
 (()=>{'use strict';
 const SITE_ORIGIN='https://alnajaah-git.vercel.app';
 const SUPABASE_URL='https://znmlvcgtjnafnzditbhn.supabase.co',KEY='sb_publishable_p8QetbIsUsedUl8QYJjjaA_u0JeBjK-';
@@ -406,7 +407,7 @@ $('accountBtn').textContent=!user?'دخول / حساب جديد':(profile?.full_
 $('accountActionBtn').classList.toggle('hidden',!user);$('accountBtn').classList.toggle('primary',!user);
 $('notifyBtn').classList.toggle('hidden',!user);$('chatLocked').classList.toggle('hidden',!!user);$('chatApp').classList.toggle('hidden',!user);$('chatLogin').classList.toggle('hidden',!!user);$('teacherTools').classList.toggle('hidden',!['student','teacher','institution_admin','super_admin'].includes(profile?.role));
 $('aiPersonalPanel').classList.add('hidden');$('aiModeWrap').classList.toggle('hidden',!user||!canUsePersonalAI);$('managePersonalKey').classList.toggle('hidden',!user||!canUsePersonalAI);if(!canUsePersonalAI)$('aiMode').value='platform';
-if(user){await loadAiHistory(true);await loadGroups();await loadNotifications();subscribeNotifications();if(profile?.role==='super_admin')loadAdminOverview().catch(e=>console.warn('admin overview',e))}else{aiCurrentConversationId=null;aiConversation=[];renderAiConversation();renderAiHistoryList([]);$('groupList').innerHTML='';if(groupChannel)db.removeChannel(groupChannel);if(notificationChannel)db.removeChannel(notificationChannel)}authReady=true;window.dispatchEvent(new Event('alnajaah:account-ready'))}
+if(user){await loadAiHistory(true);await loadGroups();await loadNotifications();subscribeNotifications();if(profile?.role==='super_admin'){loadAdminOverview().catch(e=>console.warn('admin overview',e));initSecurityCenter({db,user,profile}).catch(e=>console.warn('security center',e))}else{initSecurityCenter({db,user:null,profile:null})}}else{aiCurrentConversationId=null;aiConversation=[];renderAiConversation();renderAiHistoryList([]);$('groupList').innerHTML='';if(groupChannel)db.removeChannel(groupChannel);if(notificationChannel)db.removeChannel(notificationChannel)}authReady=true;window.dispatchEvent(new Event('alnajaah:account-ready'))}
 async function refreshSession(){const r=await db.auth.getSession();user=r.data.session?.user||null;await refreshAccount()}
 function canManageClassGroup(group){
  return !!user&&!!group&&(
