@@ -65,3 +65,12 @@ test('owner bootstrap migration does not hard-code a personal email', () => {
   assert.match(owner, /current_setting[(]'app[.]bootstrap_owner_email', true[)]/);
   assert.doesNotMatch(owner, /[A-Z0-9._%+-]+@[A-Z0-9.-]+[.][A-Z]{2,}/i);
 });
+
+test('migration history workflow is strictly read-only', () => {
+  const workflow = readFileSync(join(root, '.github', 'workflows', 'reconcile-supabase-migration-history.yml'), 'utf8');
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /read-only/i);
+  assert.doesNotMatch(workflow, /supabase migration repair\b/i);
+  assert.doesNotMatch(workflow, /supabase db push\b/i);
+  assert.doesNotMatch(workflow, /supabase db reset\b/i);
+});
